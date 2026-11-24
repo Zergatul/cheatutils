@@ -32,14 +32,14 @@ public class CrystalAuraDamageCalculatorTests {
         player.setPos(19.5, -63, 20.5);
         level.addFreshEntity(player);
 
-        CrystalAuraConfig config = CrystalAuraConfig.defaults().withPlaceRange(4).withBreakRange(4);
+        CrystalAuraConfig config = CrystalAuraConfig.defaults();
 
         CrystalAuraDamageCalculator calculator1 = new VanillaCrystalAuraDamageCalculator();
         CrystalAuraDamageCalculator calculator2 = new FastCrystalAuraDamageCalculator();
-        calculator1.begin(level, config, player.getEyePosition());
-        calculator2.begin(level, config, player.getEyePosition());
+        calculator1.begin(level, config, player.getEyePosition(), 4);
+        calculator2.begin(level, config, player.getEyePosition(), 4);
         float dmg1 = calculator1.calculateEndCrystalDamage(new Vec3(22.5, -63, 20.5), player);
-        float dmg2 = calculator1.calculateEndCrystalDamage(new Vec3(22.5, -63, 20.5), player);
+        float dmg2 = calculator2.calculateEndCrystalDamage(new Vec3(22.5, -63, 20.5), player);
 
         Assertions.assertEquals(1.5f, dmg1);
         Assertions.assertEquals(1.5f, dmg2);
@@ -55,14 +55,14 @@ public class CrystalAuraDamageCalculatorTests {
         player.setPos(19.5, -63, 20.5);
         level.addFreshEntity(player);
 
-        CrystalAuraConfig config = CrystalAuraConfig.defaults().withPlaceRange(4).withBreakRange(4);
+        CrystalAuraConfig config = CrystalAuraConfig.defaults();
 
         CrystalAuraDamageCalculator calculator1 = new VanillaCrystalAuraDamageCalculator();
         CrystalAuraDamageCalculator calculator2 = new FastCrystalAuraDamageCalculator();
-        calculator1.begin(level, config, player.getEyePosition());
-        calculator2.begin(level, config, player.getEyePosition());
+        calculator1.begin(level, config, player.getEyePosition(), 4);
+        calculator2.begin(level, config, player.getEyePosition(), 4);
         float dmg1 = calculator1.calculateEndCrystalDamage(new Vec3(23.5, -63, 20.5), player);
-        float dmg2 = calculator1.calculateEndCrystalDamage(new Vec3(23.5, -63, 20.5), player);
+        float dmg2 = calculator2.calculateEndCrystalDamage(new Vec3(23.5, -63, 20.5), player);
 
         Assertions.assertEquals(4.4244447f, dmg1);
         Assertions.assertEquals(4.4244447f, dmg2);
@@ -78,14 +78,14 @@ public class CrystalAuraDamageCalculatorTests {
         player.setPos(19.5, -63, 20.5);
         level.addFreshEntity(player);
 
-        CrystalAuraConfig config = CrystalAuraConfig.defaults().withPlaceRange(4).withBreakRange(4);
+        CrystalAuraConfig config = CrystalAuraConfig.defaults();
 
         CrystalAuraDamageCalculator calculator1 = new VanillaCrystalAuraDamageCalculator();
         CrystalAuraDamageCalculator calculator2 = new FastCrystalAuraDamageCalculator();
-        calculator1.begin(level, config, player.getEyePosition());
-        calculator2.begin(level, config, player.getEyePosition());
+        calculator1.begin(level, config, player.getEyePosition(), 4);
+        calculator2.begin(level, config, player.getEyePosition(), 4);
         float dmg1 = calculator1.calculateEndCrystalDamage(new Vec3(21.5, -63, 20.5), player);
-        float dmg2 = calculator1.calculateEndCrystalDamage(new Vec3(21.5, -63, 20.5), player);
+        float dmg2 = calculator2.calculateEndCrystalDamage(new Vec3(21.5, -63, 20.5), player);
 
         Assertions.assertEquals(1.5f, dmg1);
         Assertions.assertEquals(1.5f, dmg2);
@@ -101,14 +101,14 @@ public class CrystalAuraDamageCalculatorTests {
         player.setPos(19.5, -63, 20.5);
         level.addFreshEntity(player);
 
-        CrystalAuraConfig config = CrystalAuraConfig.defaults().withPlaceRange(4).withBreakRange(4);
+        CrystalAuraConfig config = CrystalAuraConfig.defaults();
 
         CrystalAuraDamageCalculator calculator1 = new VanillaCrystalAuraDamageCalculator();
         CrystalAuraDamageCalculator calculator2 = new FastCrystalAuraDamageCalculator();
-        calculator1.begin(level, config, player.getEyePosition());
-        calculator2.begin(level, config, player.getEyePosition());
+        calculator1.begin(level, config, player.getEyePosition(), 4);
+        calculator2.begin(level, config, player.getEyePosition(), 4);
         float dmg1 = calculator1.calculateEndCrystalDamage(new Vec3(22.5, -63, 20.5), player);
-        float dmg2 = calculator1.calculateEndCrystalDamage(new Vec3(22.5, -63, 20.5), player);
+        float dmg2 = calculator2.calculateEndCrystalDamage(new Vec3(22.5, -63, 20.5), player);
 
         Assertions.assertEquals(26.070002f, dmg1);
         Assertions.assertEquals(26.070002f, dmg2);
@@ -126,14 +126,14 @@ public class CrystalAuraDamageCalculatorTests {
         player.setPos(19.5, -63, 20.5);
         level.addFreshEntity(player);
 
-        CrystalAuraConfig config = CrystalAuraConfig.defaults().withPlaceRange(4).withBreakRange(4);
+        CrystalAuraConfig config = CrystalAuraConfig.defaults();
 
         CrystalAuraDamageCalculator calculator1 = new VanillaCrystalAuraDamageCalculator();
         CrystalAuraDamageCalculator calculator2 = new FastCrystalAuraDamageCalculator();
-        calculator1.begin(level, config, player.getEyePosition());
-        calculator2.begin(level, config, player.getEyePosition());
+        calculator1.begin(level, config, player.getEyePosition(), 4);
+        calculator2.begin(level, config, player.getEyePosition(), 4);
         float dmg1 = calculator1.calculateEndCrystalDamage(new Vec3(22.5, -62, 19.5), player);
-        float dmg2 = calculator1.calculateEndCrystalDamage(new Vec3(22.5, -62, 19.5), player);
+        float dmg2 = calculator2.calculateEndCrystalDamage(new Vec3(22.5, -62, 19.5), player);
 
         Assertions.assertEquals(10.647066f, dmg1);
         Assertions.assertEquals(10.647066f, dmg2);

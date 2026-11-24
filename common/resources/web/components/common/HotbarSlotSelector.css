@@ -1,0 +1,85 @@
+.hotbar-slot-selector {
+    anchor-scope: --hotbar-trigger;
+}
+
+.hotbar-slot-selector > button {
+    anchor-name: --hotbar-trigger;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    padding: 0.1em 0.45em;
+    border: 1px solid var(--color1);
+    border-radius: 0.25em;
+    background: var(--color2);
+    color: var(--color1);
+    font: inherit;
+    cursor: pointer;
+}
+
+.hotbar-slot-selector > button::after {
+    content: '';
+    border: 0.24em solid transparent;
+    border-bottom: 0;
+    border-top-color: currentColor;
+}
+
+.hotbar-slots {
+    --hotbar-width: min(17.7em, 100vw - 8px);
+    box-sizing: border-box;
+    width: var(--hotbar-width);
+    padding: 0.15em;
+    border: 0;
+    background: var(--color8);
+    color: var(--color1);
+    user-select: none;
+}
+
+@supports (top: anchor(bottom)) {
+    .hotbar-slots {
+        position-anchor: --hotbar-trigger;
+        inset: auto;
+        top: anchor(bottom);
+        left: clamp(4px, anchor(left), calc(100% - var(--hotbar-width) - 4px));
+        margin: 0.15em 0;
+        position-try-fallbacks: flip-block;
+    }
+}
+
+.hotbar-slots:popover-open {
+    display: grid;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 0.15em;
+}
+
+.hotbar-slots label {
+    position: relative;
+    cursor: pointer;
+}
+
+.hotbar-slots input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    margin: 0;
+    cursor: inherit;
+}
+
+.hotbar-slots span {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    height: 1.8em;
+    background: var(--color1);
+    color: var(--color2);
+}
+
+.hotbar-slots input:checked + span {
+    background: var(--color7);
+    font-weight: bold;
+}
+
+.hotbar-slots label:hover > span,
+.hotbar-slots input:focus-visible + span {
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
+}

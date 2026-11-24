@@ -151,7 +151,7 @@ public record BlockEspEntry(
         return Builder.from(this).scriptEnabled(scriptEnabled).build();
     }
 
-    public BlockEspEntry withCode(String code) {
+    public BlockEspEntry withCode(@Nullable String code) {
         return Builder.from(this).code(code).build();
     }
 
@@ -208,7 +208,7 @@ public record BlockEspEntry(
         private boolean drawOverlay;
         private Color overlayColor;
         private boolean scriptEnabled;
-        private String code;
+        private @Nullable String code;
 
         private Builder() {}
 
@@ -301,7 +301,7 @@ public record BlockEspEntry(
             return this;
         }
 
-        public Builder code(String code) {
+        public Builder code(@Nullable String code) {
             this.code = code;
             return this;
         }

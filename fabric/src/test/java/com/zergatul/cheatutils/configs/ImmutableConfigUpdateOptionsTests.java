@@ -3,6 +3,8 @@ package com.zergatul.cheatutils.configs;
 import com.google.gson.Gson;
 import com.zergatul.cheatutils.configs.modules.EventsScriptingConfig;
 import com.zergatul.cheatutils.configs.modules.VillagerRollerConfig;
+import com.zergatul.cheatutils.configs.utility.AimMode;
+import com.zergatul.cheatutils.configs.utility.InteractionConfig;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -13,11 +15,11 @@ public class ImmutableConfigUpdateOptionsTests {
     public void villagerOptionsPreserveTheLatestCode() {
         VillagerRollerConfig original = VillagerRollerConfig.defaults().withCode("old code");
         VillagerRollerConfig updated = original.withCode("new code")
-                .withOptions(new VillagerRollerConfig.UpdateOptions(true));
+                .withOptions(new VillagerRollerConfig.UpdateOptions(InteractionConfig.defaults().withAimMode(AimMode.INSTANT)));
 
-        assertTrue(updated.autoRotate());
+        assertEquals(AimMode.INSTANT, updated.interaction().aimMode());
         assertEquals("new code", updated.code());
-        assertFalse(original.autoRotate());
+        assertEquals(AimMode.NONE, original.interaction().aimMode());
         assertEquals("old code", original.code());
     }
 
@@ -37,11 +39,11 @@ public class ImmutableConfigUpdateOptionsTests {
     @Test
     public void optionsJsonCannotSupplyCode() {
         VillagerRollerConfig.UpdateOptions options = new Gson().fromJson(
-                "{\"autoRotate\":true,\"code\":\"uncompiled code\"}",
+                "{\"interaction\":{\"aimMode\":\"INSTANT\"},\"code\":\"uncompiled code\"}",
                 VillagerRollerConfig.UpdateOptions.class);
         VillagerRollerConfig updated = VillagerRollerConfig.defaults().withCode("compiled code").withOptions(options);
 
-        assertTrue(updated.autoRotate());
+        assertEquals(AimMode.INSTANT, updated.interaction().aimMode());
         assertEquals("compiled code", updated.code());
     }
 }

@@ -10,7 +10,19 @@ import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
 public interface CrystalAuraDamageCalculator {
-    void begin(Level level, CrystalAuraConfig config, Vec3 center);
+
+    /**
+     * How far from crystal positions in reach targets are searched. Crystal damages entities up to 12 blocks away
+     * (twice {@link DamageUtils#END_CRYSTAL_EXPLOSION_RADIUS}), but damage more than 6 blocks away is too low to matter
+     * in crystal PvP, and smaller margin keeps target list and level slice small.
+     */
+    double TARGET_SEARCH_MARGIN = 6;
+
+    /**
+     * @param center eye position
+     * @param reach max distance from eyes to positions where crystals are placed or attacked
+     */
+    void begin(Level level, CrystalAuraConfig config, Vec3 center, double reach);
     void end();
     BlockGetter getBlockGetter();
     float calculateEndCrystalDamage(Vec3 crystalPosition, LivingEntity entity);

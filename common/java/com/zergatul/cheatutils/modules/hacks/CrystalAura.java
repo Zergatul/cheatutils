@@ -1,16 +1,25 @@
 package com.zergatul.cheatutils.modules.hacks;
 
+import com.zergatul.cheatutils.blocks.itemuse.ItemSelector;
+import com.zergatul.cheatutils.blocks.itemuse.ItemSource;
+import com.zergatul.cheatutils.blocks.itemuse.ItemUseRequest;
+import com.zergatul.cheatutils.calculators.*;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.concurrent.ClientTickEndExecutor;
 import com.zergatul.cheatutils.configs.SettingHandle;
 import com.zergatul.cheatutils.configs.Settings;
 import com.zergatul.cheatutils.configs.modules.CrystalAuraConfig;
-import com.zergatul.cheatutils.controllers.FakeRotation;
+import com.zergatul.cheatutils.configs.utility.AimMode;
+import com.zergatul.cheatutils.configs.utility.InteractionConfig;
 import com.zergatul.cheatutils.mixins.common.accessors.MultiPlayerGameModeAccessor;
 import com.zergatul.cheatutils.modules.Module;
-import com.zergatul.cheatutils.utils.*;
+import com.zergatul.cheatutils.utils.CrystalAuraDamageCalculator;
+import com.zergatul.cheatutils.utils.CrystalAuraPositionCalculator;
+import com.zergatul.cheatutils.utils.FastCrystalAuraDamageCalculator;
 import com.zergatul.cheatutils.web.WebApiBase;
 import com.zergatul.cheatutils.web.WebApiRegistry;
+import it.unimi.dsi.fastutil.ints.Int2FloatMap;
+import it.unimi.dsi.fastutil.ints.Int2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2IntArrayMap;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
@@ -19,41 +28,65 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
+import java.util.*;
+import java.util.concurrent.Future;
 
+/**
+ * Places end crystals near targets and breaks them. Crystals are broken with {@link AttackTargetCalculator} using
+ * {@code attack} interaction settings, crystals and support obsidian are placed with {@link ItemUseCalculator} using
+ * {@code place} interaction settings. Module ranks crystals and positions by damage, calculators check if they can be
+ * reached and aimed at.
+ * <p>
+ * Both calculators share server rotation, which can be claimed once per tick. Break ticks first, placement gets
+ * positions only when break has nothing to do, and rotation returns to client rotation only after both ticked,
+ * otherwise idle calculator would claim rotation before the other one.
+ * <p>
+ * Fast-Break attacks crystals right after they spawn, during packet processing, so it works only without rotation.
+ */
 public class CrystalAura implements Module {
 
     public static final CrystalAura INSTANCE = new CrystalAura();
+
+    private static final ItemSource END_CRYSTAL = ItemSource.item(Items.END_CRYSTAL);
+    private static final ItemUseRequest PLACE_CRYSTAL = new ItemUseRequest.UseOnBlock(END_CRYSTAL);
+    private static final ItemUseRequest PLACE_SUPPORT = ItemUseRequest.PlaceBlock.of(Blocks.OBSIDIAN.defaultBlockState());
 
     private final SettingHandle<CrystalAuraConfig> settings = Settings.get(CrystalAuraConfig.class);
     private final Minecraft mc = Minecraft.getInstance();
     private final List<LivingEntity> targets = new ArrayList<>();
     private final List<EndCrystal> spawnedCrystals = new ArrayList<>();
     private final Int2IntMap recentlyAttackedCrystals = new Int2IntArrayMap();
+    /** Damage of crystals in attack reach, calculated on first request in the current tick or packet batch */
+    private final Int2FloatMap crystalDamage = new Int2FloatOpenHashMap();
+    /** Placement positions for the current tick, best first */
+    private final List<BlockPos> placePositions = new ArrayList<>();
+    private final Map<BlockPos, ItemUseRequest> placeRequests = new HashMap<>();
+    /** Only for availability checks, calculator has its own selector for item use */
+    private final ItemSelector itemSelector = new ItemSelector();
     private final CrystalAuraDamageCalculator calculator = new FastCrystalAuraDamageCalculator();
     private CrystalAuraConfig config; // config captured for the current packet batch or tick
-    private int placeCountdown;
+    // captured together with config
+    private Vec3 eyePos = Vec3.ZERO;
+    private double placeReach;
+    private double attackReach;
+    /** Break calculator gets targets only when this is set */
+    private boolean breakActive;
     private int breakCountdown;
-    private Runnable afterPositionSentAction;
-    private CompletableFuture<Boolean> supportPlacingProcess;
+    private @Nullable Future<Entity> breakFuture;
+    private @Nullable CachedCalculator<AttackTargetCalculator> breakCalculator;
+    private @Nullable CachedCalculator<ItemUseCalculator> placeCalculator;
     private boolean shouldResetState;
 
     private CrystalAura() {
@@ -64,8 +97,8 @@ public class CrystalAura implements Module {
         Events.AfterProcessQueuedPackets.add(this::onAfterProcessQueuedPackets);
         Events.InGameTickStart.add(this::onTickStart);
         Events.AfterPlayerAiStep.add(this::onAfterPlayerAiStep);
-        Events.AfterSendPlayerPos.add(this::onAfterSendPlayerPos);
         Events.InGameTickEnd.add(this::onTickEnd);
+        Events.ClientPlayerLoggingOut.add(this::onPlayerLoggingOut);
 
         WebApiRegistry.INSTANCE.register("crystal-aura", settings, CrystalAuraConfig.class);
         WebApiRegistry.INSTANCE.register(new EntityTypesWebApi());
@@ -73,6 +106,25 @@ public class CrystalAura implements Module {
 
     public SettingHandle<CrystalAuraConfig> getSettings() {
         return settings;
+    }
+
+    /**
+     * Existing crystal should be broken before placing another one, otherwise module places multiple crystals.
+     * Crystal which break calculator can't attack, because of line of sight, crosshair limits or manual aim, doesn't
+     * block placement once break is ready.
+     * @param breakBusy break calculator attacked or is aiming at crystal in this tick
+     * @param goodCrystalExists crystal in attack reach which deals damage, not attacked recently
+     * @param youngGoodCrystalExists such crystal is younger than {@code crystalAge}
+     */
+    public static boolean canPlace(boolean breakBusy, boolean autoBreak, boolean breakReady, boolean goodCrystalExists, boolean youngGoodCrystalExists) {
+        if (breakBusy) {
+            return false;
+        }
+        if (!goodCrystalExists) {
+            return true;
+        }
+        // with Auto-Break disabled crystal is left for the player, otherwise wait for break delay or crystal age
+        return autoBreak && breakReady && !youngGoodCrystalExists;
     }
 
     private void onConfigChanged(CrystalAuraConfig prev, CrystalAuraConfig curr) {
@@ -93,7 +145,7 @@ public class CrystalAura implements Module {
 
         spawnedCrystals.clear();
         if (isFastBreakEnabled()) {
-            calculator.begin(mc.level, config, mc.player.getEyePosition());
+            beginCalculations(mc.level, mc.player);
         }
     }
 
@@ -102,19 +154,13 @@ public class CrystalAura implements Module {
             return;
         }
 
-        if (!(entity instanceof EndCrystal crystal)) {
-            return;
+        if (entity instanceof EndCrystal crystal) {
+            spawnedCrystals.add(crystal);
         }
-
-        if (supportPlacingProcess != null && !supportPlacingProcess.isDone()) {
-            return;
-        }
-
-        spawnedCrystals.add(crystal);
     }
 
     private void onAfterProcessQueuedPackets() {
-        if (mc.level == null || mc.player == null) {
+        if (mc.level == null || mc.player == null || mc.gameMode == null) {
             return;
         }
 
@@ -127,30 +173,31 @@ public class CrystalAura implements Module {
             return;
         }
 
-        assert mc.gameMode != null;
-
-        findTargets();
+        LocalPlayer player = mc.player;
+        findTargets(mc.level, player, mc.gameMode);
         if (targets.isEmpty()) {
             calculator.end();
             return;
         }
 
+        // same checks as SimpleAttackTargetCalculator, aim mode is NONE
+        RotationLimits limits = RotationLimits.from(config.attack());
+        Vec3 direction = player.getHeadLookAngle();
         for (EndCrystal crystal : spawnedCrystals) {
             if (recentlyAttackedCrystals.containsKey(crystal.getId())) {
                 // should not happen
                 continue;
             }
 
-            if (!inBreakRange(crystal.getBoundingBox(), mc.player.getEyePosition(), config)) {
+            if (getCrystalDamage(player, crystal) <= 0) {
                 continue;
             }
 
-            float damage = calculator.calculatePossibleDamage(mc.player, targets, crystal.position());
-            if (damage == 0) {
+            if (limits != null && DeltaRotationCalculator.calculate(eyePos, direction, crystal.getBoundingBox(), limits) == null) {
                 continue;
             }
 
-            mc.gameMode.attack(mc.player, crystal);
+            EntityAction.ATTACK.perform(mc.gameMode, player, crystal);
             recentlyAttackedCrystals.put(crystal.getId(), 0);
             break;
         }
@@ -163,19 +210,16 @@ public class CrystalAura implements Module {
         resetStateIfRequired();
         config = settings.get();
         if (!config.enabled()) {
+            dropCalculators();
             return;
         }
 
         assert mc.level != null;
         assert mc.player != null;
 
-        calculator.begin(mc.level, config, mc.player.getEyePosition());
+        beginCalculations(mc.level, mc.player);
         targets.clear();
-        afterPositionSentAction = null;
 
-        if (placeCountdown > 0) {
-            placeCountdown--;
-        }
         if (breakCountdown > 0) {
             breakCountdown--;
         }
@@ -186,51 +230,191 @@ public class CrystalAura implements Module {
             return;
         }
 
+        assert mc.level != null;
+        assert mc.player != null;
+        assert mc.gameMode != null;
+
+        ClientLevel level = mc.level;
+        LocalPlayer player = mc.player;
+        MultiPlayerGameMode gameMode = mc.gameMode;
+
         tickRecentlyAttackedCrystals();
+        // position changed during aiStep
+        eyePos = player.getEyePosition();
+        crystalDamage.clear();
+        findTargets(level, player, gameMode);
 
-        if (supportPlacingProcess != null && supportPlacingProcess.isDone()) {
-            supportPlacingProcess = null;
-        }
-        if (supportPlacingProcess != null) {
-            return;
-        }
-
-        findTargets();
-
-        if (tryBreakCrystal()) {
+        AttackTargetCalculator breakCalculator = getBreakCalculator(level, gameMode, player, config.attack());
+        breakActive = config.autoBreak() && !targets.isEmpty();
+        Future<Entity> future = breakCalculator.tick(breakActive && breakCountdown == 0);
+        if (future != null) {
             breakCountdown = config.breakDelay();
-        } else if (tryPlaceCrystal()) {
-            placeCountdown = config.placeDelay();
+            breakFuture = future;
         }
-    }
 
-    private void onAfterSendPlayerPos() {
-        if (afterPositionSentAction != null) {
-            afterPositionSentAction.run();
-            afterPositionSentAction = null;
+        ItemUseCalculator placeCalculator = getPlaceCalculator(level, gameMode, player, config.place());
+        placePositions.clear();
+        placeRequests.clear();
+        boolean breakBusy = future != null || breakCalculator.hasTarget();
+        if (shouldCollectPlacePositions(level, player, placeCalculator, breakBusy)) {
+            collectPlacePositions(level, player);
         }
+        placeCalculator.tick(true);
+
+        // only calculator with nothing to do has rotation to return, and only when nobody claimed rotation in this tick
+        breakCalculator.returnToClient();
+        placeCalculator.returnToClient();
     }
 
     private void onTickEnd() {
+        if (breakFuture != null && breakFuture.isDone()) {
+            if (breakFuture.state() == Future.State.SUCCESS) {
+                recentlyAttackedCrystals.put(breakFuture.resultNow().getId(), 0);
+            }
+            breakFuture = null;
+        }
+
         if (config.enabled()) {
             calculator.end();
         }
     }
 
-    private void findTargets() {
-        assert mc.level != null;
-        assert mc.player != null;
-        assert mc.gameMode != null;
-
+    private void onPlayerLoggingOut() {
+        // calculators hold references to level and player
+        dropCalculators();
         targets.clear();
-        if (isPaused(mc.player, mc.gameMode)) {
+        spawnedCrystals.clear();
+        recentlyAttackedCrystals.clear();
+        breakCountdown = 0;
+        breakFuture = null;
+    }
+
+    private void beginCalculations(ClientLevel level, LocalPlayer player) {
+        eyePos = player.getEyePosition();
+        placeReach = RangeCalculator.getBlockInteractionRange(player, config.place());
+        attackReach = EntityAction.ATTACK.getMaxReach(player, config.attack());
+        crystalDamage.clear();
+        calculator.begin(level, config, eyePos, Math.max(placeReach, attackReach));
+    }
+
+    private boolean shouldCollectPlacePositions(ClientLevel level, LocalPlayer player, ItemUseCalculator placeCalculator, boolean breakBusy) {
+        // cheap checks first
+        if (breakBusy || !config.autoPlace() || targets.isEmpty()) {
+            return false;
+        }
+
+        InteractionConfig place = config.place();
+        if (!itemSelector.isAvailable(player, END_CRYSTAL, place.inventoryTransferSlots(), true)) {
+            return false;
+        }
+
+        // aim modes which prepare before item use need positions while waiting for action interval
+        if (!placeCalculator.isIntervalReady() && (place.aimMode() == AimMode.NONE || place.aimMode() == AimMode.INSTANT)) {
+            return false;
+        }
+
+        // crystal damage is calculated here, early exit when result is known
+        boolean breakReady = breakCountdown == 0;
+        boolean good = false;
+        boolean young = false;
+        for (Entity entity : level.entitiesForRendering()) {
+            if (!(entity instanceof EndCrystal crystal) || recentlyAttackedCrystals.containsKey(crystal.getId())) {
+                continue;
+            }
+            if (getCrystalDamage(player, crystal) <= 0) {
+                continue;
+            }
+
+            good = true;
+            if (crystal.tickCount < config.crystalAge()) {
+                young = true;
+                break;
+            }
+            if (!config.autoBreak() || !breakReady) {
+                break;
+            }
+        }
+
+        return canPlace(false, config.autoBreak(), breakReady, good, young);
+    }
+
+    private void collectPlacePositions(ClientLevel level, LocalPlayer player) {
+        Double attackReach = config.autoBreak() ? this.attackReach : null;
+        List<CrystalAuraPositionCalculator.Candidate> candidates = CrystalAuraPositionCalculator.findCrystalPlacements(
+                level, player, eyePos, placeReach, attackReach, targets, calculator);
+        ItemUseRequest request = PLACE_CRYSTAL;
+
+        // support only when there is no crystal position at all, support damage is expensive
+        if (candidates.isEmpty() && config.autoPlaceSupport()) {
+            InteractionConfig place = config.place();
+            if (!itemSelector.isAvailable(player, PLACE_SUPPORT.item(), place.inventoryTransferSlots(), true)) {
+                return;
+            }
+
+            candidates = CrystalAuraPositionCalculator.findSupportPlacements(
+                    level, player, eyePos, placeReach, attackReach, place.attachToAir(), targets, calculator);
+            request = PLACE_SUPPORT;
+        }
+
+        for (CrystalAuraPositionCalculator.Candidate candidate : candidates) {
+            placePositions.add(candidate.pos());
+            placeRequests.put(candidate.pos(), request);
+        }
+    }
+
+    private @Nullable ItemUseRequest getPlaceRequest(BlockPos pos) {
+        return placeRequests.get(pos);
+    }
+
+    private int getBreakPriority(Entity entity) {
+        if (!breakActive || !(entity instanceof EndCrystal crystal)) {
+            return -1;
+        }
+        if (recentlyAttackedCrystals.containsKey(crystal.getId())) {
+            return -1;
+        }
+
+        assert mc.player != null;
+        float damage = getCrystalDamage(mc.player, crystal);
+        if (damage <= 0) {
+            return -1;
+        }
+
+        // lower priority is better
+        return Integer.MAX_VALUE - (int) (damage * 1000);
+    }
+
+    private boolean canBreak(Entity entity) {
+        return entity.tickCount >= config.crystalAge();
+    }
+
+    /** @return 0 when crystal is out of attack reach or doesn't satisfy damage settings */
+    private float getCrystalDamage(LocalPlayer player, EndCrystal crystal) {
+        // calculators call priority function before checking distance, so reach is checked here before damage
+        if (crystal.getBoundingBox().distanceToSqr(eyePos) > attackReach * attackReach) {
+            return 0;
+        }
+
+        int id = crystal.getId();
+        if (crystalDamage.containsKey(id)) {
+            return crystalDamage.get(id);
+        }
+
+        float damage = calculator.calculatePossibleDamage(player, targets, crystal.position());
+        crystalDamage.put(id, damage);
+        return damage;
+    }
+
+    private void findTargets(ClientLevel level, LocalPlayer player, MultiPlayerGameMode gameMode) {
+        targets.clear();
+        if (isPaused(player, gameMode)) {
             return;
         }
 
-        double maxRange = config.breakRange() + DamageUtils.END_CRYSTAL_EXPLOSION_RADIUS;
+        double maxRange = Math.max(placeReach, attackReach) + CrystalAuraDamageCalculator.TARGET_SEARCH_MARGIN;
         double maxRangeSqr = maxRange * maxRange;
-        for (Entity entity : mc.level.entitiesForRendering()) {
-            if (entity == mc.player) {
+        for (Entity entity : level.entitiesForRendering()) {
+            if (entity == player) {
                 continue;
             }
 
@@ -238,7 +422,7 @@ public class CrystalAura implements Module {
                 continue;
             }
 
-            if (entity instanceof Player player && player.isCreative()) {
+            if (entity instanceof Player other && other.isCreative()) {
                 continue;
             }
 
@@ -246,7 +430,7 @@ public class CrystalAura implements Module {
                 continue;
             }
 
-            if (mc.player.getEyePosition().distanceToSqr(entity.position()) > maxRangeSqr) {
+            if (eyePos.distanceToSqr(entity.position()) > maxRangeSqr) {
                 continue;
             }
 
@@ -272,174 +456,6 @@ public class CrystalAura implements Module {
         }
     }
 
-    private boolean tryPlaceCrystal() {
-        if (!config.autoPlace() || targets.isEmpty() || placeCountdown > 0) {
-            return false;
-        }
-
-        assert mc.level != null;
-        assert mc.player != null;
-        assert mc.gameMode != null;
-
-        ClientLevel level = mc.level;
-        LocalPlayer player = mc.player;
-
-        if (!HotbarUtils.hasItem(player, Items.END_CRYSTAL)) {
-            return false;
-        }
-
-        Vec3 eyePos = player.getEyePosition();
-
-        // check if there is at least one crystal that's good for blowing up
-        for (Entity entity : level.entitiesForRendering()) {
-            if (entity instanceof EndCrystal crystal) {
-                if (recentlyAttackedCrystals.containsKey(crystal.getId())) {
-                    continue;
-                }
-                AABB bb = crystal.getBoundingBox();
-                if (inBreakRange(bb, eyePos, config) && calculator.calculatePossibleDamage(player, targets, crystal.position()) > 0) {
-                    return false;
-                }
-            }
-        }
-
-        BlockPos crystalPos = CrystalAuraPositionCalculator.calculatePotentialPlacement(
-                level,
-                player,
-                eyePos,
-                targets,
-                calculator,
-                config);
-        if (crystalPos == null) {
-            if (!config.autoPlaceSupport()) {
-                return false;
-            }
-
-            Optional<HotbarSlot> slot = HotbarUtils.findItem(player, Items.OBSIDIAN);
-            if (slot.isEmpty()) {
-                return false;
-            }
-
-            CrystalAuraPositionCalculator.SupportPlacement sp = CrystalAuraPositionCalculator.calculatePotentialSupportPlacement(
-                    level,
-                    player,
-                    eyePos,
-                    targets,
-                    calculator,
-                    config);
-            if (sp == null) {
-                return false;
-            }
-
-            // theoretically selected item may get changed by the time of sending UseItemOn packet
-            // but this is too exotic case for now
-            // also for simplicity we forget about potential crystal placement, and hope next tryPlaceCrystal call
-            // picks up this spot, or chooses better one
-            supportPlacingProcess = sp.placePlan().apply(slot.get(), isHotbarSilentSwitch());
-            placeCountdown = config.placeSupportDelay();
-            return false;
-        }
-
-        if (config.autoRotate()) {
-            // look at support center for now
-            FakeRotation.INSTANCE.setServerRotation(Vec3.atCenterOf(crystalPos.below()));
-        }
-
-        // TODO: proper HitResult calculation
-        BlockHitResult hit = new BlockHitResult(
-                Vec3.atBottomCenterOf(crystalPos),
-                Direction.UP,
-                crystalPos.below(),
-                false);
-
-        afterPositionSentAction = () -> {
-            Optional<HotbarSlot> slot = HotbarUtils.findItem(player, Items.END_CRYSTAL);
-            if (slot.isEmpty()) {
-                // rollback countdown: crystals disappeared from hotbar
-                placeCountdown = 0;
-                return;
-            }
-
-            int uiSlot = -1;
-            if (slot.get().getHand() == InteractionHand.MAIN_HAND) {
-                if (isHotbarSilentSwitch()) {
-                    if (slot.get().getSlot() != player.getInventory().getSelectedSlot()) {
-                        uiSlot = player.getInventory().getSelectedSlot();
-                    }
-                }
-                player.getInventory().setSelectedSlot(slot.get().getSlot());
-            }
-
-            InteractionResult result = mc.gameMode.useItemOn(player, slot.get().getHand(), hit);
-
-            if (uiSlot >= 0) {
-                player.getInventory().setSelectedSlot(uiSlot);
-            }
-
-            if (!result.consumesAction()) {
-                // rollback countdown: action failed on client
-                placeCountdown = 0;
-            }
-        };
-
-        return true;
-    }
-
-    private boolean tryBreakCrystal() {
-        if (!config.autoBreak() || targets.isEmpty() || breakCountdown > 0) {
-            return false;
-        }
-
-        assert mc.level != null;
-        assert mc.player != null;
-        assert mc.gameMode != null;
-
-        ClientLevel level = mc.level;
-        LocalPlayer player = mc.player;
-        Vec3 eyePos = player.getEyePosition();
-
-        EndCrystal bestCrystal = null;
-        float bestDamage = 0;
-        for (Entity entity : level.entitiesForRendering()) {
-            if (!(entity instanceof EndCrystal crystal)) {
-                continue;
-            }
-            if (crystal.tickCount < config.crystalAge()) {
-                continue;
-            }
-            if (recentlyAttackedCrystals.containsKey(crystal.getId())) {
-                continue;
-            }
-
-            if (!inBreakRange(crystal.getBoundingBox(), eyePos, config)) {
-                continue;
-            }
-
-            float damage = calculator.calculatePossibleDamage(player, targets, crystal.position());
-            if (damage > bestDamage) {
-                bestCrystal = crystal;
-                bestDamage = damage;
-            }
-        }
-
-        if (bestCrystal == null) {
-            return false;
-        }
-
-        if (config.autoRotate()) {
-            // look at bottom-center position for now
-            FakeRotation.INSTANCE.setServerRotation(bestCrystal.position());
-        }
-
-        EndCrystal crystal = bestCrystal;
-        afterPositionSentAction = () -> {
-            mc.gameMode.attack(player, crystal);
-            recentlyAttackedCrystals.put(crystal.getId(), 0);
-        };
-
-        return true;
-    }
-
     private boolean isPaused(LocalPlayer player, MultiPlayerGameMode gameMode) {
         if (config.pauseOnItemUse() && player.isUsingItem()) {
             return true;
@@ -455,17 +471,53 @@ public class CrystalAura implements Module {
         return false;
     }
 
-    private boolean inBreakRange(AABB crystalBB, Vec3 eyePos, CrystalAuraConfig config) {
-        return crystalBB.distanceToSqr(eyePos) <= config.breakRange() * config.breakRange();
-    }
-
     private boolean isFastBreakEnabled() {
-        // TODO: for now Fast-Break is disabled when Auto-Rotate is ON
-        return config.enabled() && config.autoBreak() && config.fastBreak() && !config.autoRotate();
+        // attack happens during packet processing, there is no rotation packet before it
+        return config.enabled() && config.autoBreak() && config.fastBreak() && config.attack().aimMode() == AimMode.NONE;
     }
 
-    private boolean isHotbarSilentSwitch() {
-        return CrystalAuraConfig.HOTBAR_SWITCH_SILENT.equals(config.hotbarSwitchMode());
+    // calculators are reused between ticks, so they can keep working on the same target
+    private AttackTargetCalculator getBreakCalculator(ClientLevel level, MultiPlayerGameMode gameMode, LocalPlayer player, InteractionConfig config) {
+        CachedCalculator<AttackTargetCalculator> cached = breakCalculator;
+        if (cached != null && cached.matches(level, gameMode, player, config)) {
+            return cached.calculator();
+        }
+
+        AttackTargetCalculator calculator = AttackTargetCalculator.create(
+                level, gameMode, player,
+                this::getBreakPriority,
+                this::canBreak,
+                config,
+                EntityAction.ATTACK);
+        calculator.setReturnsWhenIdle(false);
+        breakCalculator = new CachedCalculator<>(level, gameMode, player, config, calculator);
+        return calculator;
+    }
+
+    private ItemUseCalculator getPlaceCalculator(ClientLevel level, MultiPlayerGameMode gameMode, LocalPlayer player, InteractionConfig config) {
+        CachedCalculator<ItemUseCalculator> cached = placeCalculator;
+        if (cached != null && cached.matches(level, gameMode, player, config)) {
+            return cached.calculator();
+        }
+
+        if (cached != null) {
+            cached.calculator().stop();
+        }
+        ItemUseCalculator calculator = ItemUseCalculator.create(level, gameMode, player, this::getPlaceRequest, () -> placePositions, config);
+        calculator.setReturnsWhenIdle(false);
+        placeCalculator = new CachedCalculator<>(level, gameMode, player, config, calculator);
+        return calculator;
+    }
+
+    private void dropCalculators() {
+        CachedCalculator<ItemUseCalculator> cached = placeCalculator;
+        if (cached != null) {
+            cached.calculator().stop();
+        }
+        placeCalculator = null;
+        breakCalculator = null;
+        placePositions.clear();
+        placeRequests.clear();
     }
 
     private void resetStateIfRequired() {
@@ -473,12 +525,23 @@ public class CrystalAura implements Module {
             targets.clear();
             spawnedCrystals.clear();
             recentlyAttackedCrystals.clear();
-            placeCountdown = 0;
             breakCountdown = 0;
-            afterPositionSentAction = null;
-            supportPlacingProcess = null;
+            breakFuture = null;
+            dropCalculators();
 
             shouldResetState = false;
+        }
+    }
+
+    private record CachedCalculator<T>(
+            ClientLevel level,
+            MultiPlayerGameMode gameMode,
+            LocalPlayer player,
+            InteractionConfig config,
+            T calculator
+    ) {
+        public boolean matches(ClientLevel level, MultiPlayerGameMode gameMode, LocalPlayer player, InteractionConfig config) {
+            return this.level == level && this.gameMode == gameMode && this.player == player && this.config.equals(config);
         }
     }
 
