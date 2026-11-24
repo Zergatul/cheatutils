@@ -28,7 +28,7 @@ public record EventsScriptingConfig(
         return Builder.from(this).enabled(enabled).build();
     }
 
-    public EventsScriptingConfig withCode(String code) {
+    public EventsScriptingConfig withCode(@Nullable String code) {
         return Builder.from(this).code(code).build();
     }
 
@@ -46,7 +46,7 @@ public record EventsScriptingConfig(
     public static class Builder {
 
         private boolean enabled;
-        private String code;
+        private @Nullable String code;
 
         private Builder() {}
 
@@ -61,7 +61,7 @@ public record EventsScriptingConfig(
             return this;
         }
 
-        public Builder code(String code) {
+        public Builder code(@Nullable String code) {
             this.code = code;
             return this;
         }

@@ -107,7 +107,7 @@ public record BlockAutomationConfig(
         return Builder.from(this).debugMode(debugMode).build();
     }
 
-    public BlockAutomationConfig withCode(String code) {
+    public BlockAutomationConfig withCode(@Nullable String code) {
         return Builder.from(this).code(code).build();
     }
 
@@ -146,7 +146,7 @@ public record BlockAutomationConfig(
         private double placementRate;
         private boolean autoRotate;
         private boolean debugMode;
-        private String code;
+        private @Nullable String code;
 
         private Builder() {}
 
@@ -203,7 +203,7 @@ public record BlockAutomationConfig(
             return this;
         }
 
-        public Builder code(String code) {
+        public Builder code(@Nullable String code) {
             this.code = code;
             return this;
         }

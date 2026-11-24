@@ -39,7 +39,7 @@ public record StatusOverlayConfig(
         return Builder.from(this).font(font).build();
     }
 
-    public StatusOverlayConfig withCode(String code) {
+    public StatusOverlayConfig withCode(@Nullable String code) {
         return Builder.from(this).code(code).build();
     }
 
@@ -60,7 +60,7 @@ public record StatusOverlayConfig(
 
         private boolean enabled;
         private FontConfig font;
-        private String code;
+        private @Nullable String code;
 
         private Builder() {}
 
@@ -81,7 +81,7 @@ public record StatusOverlayConfig(
             return this;
         }
 
-        public Builder code(String code) {
+        public Builder code(@Nullable String code) {
             this.code = code;
             return this;
         }

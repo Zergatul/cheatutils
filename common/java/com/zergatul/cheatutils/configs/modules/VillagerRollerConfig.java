@@ -38,7 +38,7 @@ public record VillagerRollerConfig(
         return Builder.from(this).autoRotate(autoRotate).build();
     }
 
-    public VillagerRollerConfig withCode(String code) {
+    public VillagerRollerConfig withCode(@Nullable String code) {
         return Builder.from(this).code(code).build();
     }
 
@@ -56,7 +56,7 @@ public record VillagerRollerConfig(
     public static class Builder {
 
         private boolean autoRotate;
-        private String code;
+        private @Nullable String code;
 
         private Builder() {}
 
@@ -71,7 +71,7 @@ public record VillagerRollerConfig(
             return this;
         }
 
-        public Builder code(String code) {
+        public Builder code(@Nullable String code) {
             this.code = code;
             return this;
         }
