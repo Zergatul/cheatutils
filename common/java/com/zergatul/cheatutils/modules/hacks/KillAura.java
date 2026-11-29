@@ -1,5 +1,7 @@
 package com.zergatul.cheatutils.modules.hacks;
 
+import com.zergatul.cheatutils.calculators.AttackTargetCalculator;
+import com.zergatul.cheatutils.calculators.EntityFilter;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.concurrent.ClientTickEndExecutor;
 import com.zergatul.cheatutils.configs.SettingHandle;
@@ -8,28 +10,19 @@ import com.zergatul.cheatutils.configs.modules.KillAuraConfig;
 import com.zergatul.cheatutils.configs.modules.KillAuraPredefinedPriority;
 import com.zergatul.cheatutils.configs.modules.KillAuraPredefinedPriorityEntry;
 import com.zergatul.cheatutils.configs.modules.KillAuraPriorityEntry;
-import com.zergatul.cheatutils.controllers.FakeRotation;
 import com.zergatul.cheatutils.modules.Module;
 import com.zergatul.cheatutils.modules.scripting.EventsScripting;
 import com.zergatul.cheatutils.utils.ClassUtils;
-import com.zergatul.cheatutils.utils.MathUtils;
-import com.zergatul.cheatutils.utils.PacketUtils;
 import com.zergatul.cheatutils.web.*;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.Connection;
-import net.minecraft.network.protocol.game.ServerboundAttackPacket;
-import net.minecraft.network.protocol.game.ServerboundPunchPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.Future;
 
 public class KillAura implements Module {
 
@@ -37,16 +30,15 @@ public class KillAura implements Module {
 
     private final SettingHandle<KillAuraConfig> settings = Settings.get(KillAuraConfig.class);
     private final Minecraft mc = Minecraft.getInstance();
-    private final List<Entity> targets = new ArrayList<>();
     private long ticks;
     private long lastAttackTick;
-    private Entity target;
     private TargetPredicate targetPredicate;
+    private Future<?> currentAttackTask;
 
     private KillAura() {
-        Events.AfterPlayerAiStep.add(this::onAfterPlayerAiStep);
-        Events.AfterSendPlayerPos.add(this::onAfterSendPlayerPos);
         Events.InGameTickStart.add(this::onClientTickStart);
+        Events.AfterPlayerAiStep.add(this::onAfterPlayerAiStep);
+        Events.InGameTickEnd.add(this::onClientTickEnd);
         Events.ClientPlayerLoggingIn.add(this::onPlayerLoggingIn);
         Events.DimensionChange.add(this::onDimensionChange);
         settings.onChanged(this::onConfigChanged);
@@ -66,14 +58,20 @@ public class KillAura implements Module {
 
     public void setTargetPredicate(TargetPredicate predicate) {
         targetPredicate = predicate;
-        target = null;
-        targets.clear();
     }
 
     private void onConfigChanged(KillAuraConfig prev, KillAuraConfig curr) {
         ClientTickEndExecutor.INSTANCE.execute(() -> {
-            if (!prev.enabled() && curr.enabled()) {
+            boolean justEnabled = !prev.enabled() && curr.enabled();
+            boolean justDisabled = prev.enabled() && !curr.enabled();
+            if (justEnabled) {
                 lastAttackTick = 0;
+            }
+            if (justDisabled || !prev.attack().equals(curr.attack())) {
+                if (currentAttackTask != null) {
+                    currentAttackTask.cancel(false);
+                    currentAttackTask = null;
+                }
             }
         });
     }
@@ -83,14 +81,16 @@ public class KillAura implements Module {
     }
 
     private void onAfterPlayerAiStep() {
-        // calculate targets
-        assert mc.player != null;
         assert mc.level != null;
+        assert mc.gameMode != null;
+        assert mc.player != null;
 
         KillAuraConfig config = settings.get();
         if (!config.enabled()) {
-            target = null;
-            targets.clear();
+            return;
+        }
+
+        if (currentAttackTask != null) {
             return;
         }
 
@@ -98,111 +98,37 @@ public class KillAura implements Module {
             return;
         }
 
-        LocalPlayer player = mc.player;
-        ClientLevel level = mc.level;
-
-        target = null;
-        targets.clear();
-        int targetPriority = Integer.MAX_VALUE;
-        double targetDistance2 = Double.MAX_VALUE;
-
-        double maxRange2 = getRangeSquared(config);
-        Vec3 eyePos = player.getEyePosition();
-
-        for (Entity entity : level.entitiesForRendering()) {
-            double distance2 = getEntityInteractionDistance2(mc.player, entity);
-            if (distance2 > maxRange2) {
-                continue;
-            }
-
-            if (entity instanceof LivingEntity living) {
-                if (!living.isAlive()) {
-                    continue;
-                }
-            }
-
-            int priority = getPriority(config, entity);
-            if (priority < 0) {
-                continue;
-            }
-
-            if (config.maxHorizontalAngle() != null || config.maxVerticalAngle() != null) {
-                Vec3 attackPoint = getAttackPoint(entity);
-                Vec3 diff = attackPoint.subtract(eyePos);
-                double diffXZ = Math.sqrt(diff.x * diff.x + diff.y * diff.y);
-
-                if (config.maxHorizontalAngle() != null) {
-                    double targetYRot = Math.toDegrees(Math.atan2(diff.z, diff.x)) - 90F;
-                    double delta = MathUtils.deltaAngle180((float) targetYRot, player.getYRot());
-                    if (delta > config.maxHorizontalAngle()) {
-                        continue;
-                    }
-                }
-
-                if (config.maxVerticalAngle() != null) {
-                    double targetXRot = Math.toDegrees(-Math.atan2(diff.y, diffXZ));
-                    double delta = MathUtils.deltaAngle180((float) targetXRot, player.getXRot());
-                    if (delta > config.maxVerticalAngle()) {
-                        continue;
-                    }
-                }
-            }
-
-            TargetPredicate predicate = targetPredicate;
-            if (predicate != null && EventsScripting.INSTANCE.getSettings().get().enabled()) {
-                boolean matches = predicate.test(entity.getId());
-                // Failure replaces the predicate and clears pending attacks; abort this selection pass too.
-                if (targetPredicate != predicate) return;
-                if (!matches) continue;
-            }
-
-            if (config.attackAll()) {
-                targets.add(entity);
-            } else {
-                if (priority < targetPriority || (priority == targetPriority && distance2 < targetDistance2)) {
-                    target = entity;
-                    targetPriority = priority;
-                    targetDistance2 = distance2;
-                }
-            }
+        EntityFilter entityFilter;
+        if (targetPredicate != null && EventsScripting.INSTANCE.getSettings().get().enabled()) {
+            entityFilter = entity -> targetPredicate.test(entity.getId());
+        } else {
+            entityFilter = _ -> true;
         }
+        AttackTargetCalculator calculator = AttackTargetCalculator.create(
+                mc.level, mc.gameMode, mc.player,
+                entity -> getPriority(config, entity),
+                entityFilter,
+                config.attack());
+        currentAttackTask = calculator.calculate();
 
-        if (!targets.isEmpty()) {
-            targets.sort(Comparator.comparingDouble(e -> getEntityInteractionDistance2(mc.player, e)));
-        }
-
-        if (config.autoRotate()) {
-            if (target != null) {
-                FakeRotation.INSTANCE.setServerRotation(getAttackPoint(target));
-            }
-        }
+        // TODO: disable manual attack in this tick, so we don't send 2 attacks per tick?
+        // but we actually work after handleKeybindings, so it is tricky to make work
     }
 
-    private void onAfterSendPlayerPos() {
-        // perform attack
-        assert mc.gameMode != null;
-        assert mc.player != null;
-
-        if (target != null) {
-            LocalPlayer player = mc.player;
-            mc.gameMode.attack(player, target);
-            mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
-            mc.player.connection.send(ServerboundPunchPacket.INSTANCE);
-            target = null;
-
-            lastAttackTick = ticks;
-        }
-        if (!targets.isEmpty()) {
-            LocalPlayer player = mc.player;
-            mc.gameMode.attack(player, targets.getFirst());
-            for (int i = 1; i < targets.size(); i++) {
-                PacketUtils.send(mc.player, new ServerboundAttackPacket(targets.get(i).getId()));
+    private void onClientTickEnd() {
+        // any attack should happen between AfterPlayerAiStep and ClientTickEnd
+        if (currentAttackTask != null) {
+            switch (currentAttackTask.state()) {
+                case RUNNING -> {}
+                case SUCCESS -> {
+                    currentAttackTask = null;
+                    lastAttackTick = ticks;
+                }
+                case FAILED, CANCELLED -> {
+                    // assume attack didn't happen
+                    currentAttackTask = null;
+                }
             }
-            mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
-            mc.player.connection.send(ServerboundPunchPacket.INSTANCE);
-            targets.clear();
-
-            lastAttackTick = ticks;
         }
     }
 
@@ -215,10 +141,6 @@ public class KillAura implements Module {
         lastAttackTick = 0;
     }
 
-    private Vec3 getAttackPoint(Entity entity) {
-        return entity.getBoundingBox().getCenter();
-    }
-
     private int getPriority(KillAuraConfig config, Entity entity) {
         for (int i = 0; i < config.priorities().size(); i++) {
             KillAuraPriorityEntry entry = config.priorities().get(i);
@@ -227,13 +149,6 @@ public class KillAura implements Module {
             }
         }
         return -1;
-    }
-
-    private double getRangeSquared(KillAuraConfig config) {
-        assert mc.player != null;
-
-        double range = config.overrideAttackRange() ? config.maxRange() : mc.player.entityInteractionRange();
-        return range * range;
     }
 
     private boolean shouldAttackNow(KillAuraConfig config) {
@@ -254,11 +169,6 @@ public class KillAura implements Module {
         } else {
             return ticks - lastAttackTick >= config.attackTickInterval();
         }
-    }
-
-    // copied from Player.canInteractWithEntity(AABB p_329456_, double p_332906_)
-    private double getEntityInteractionDistance2(LocalPlayer player, Entity entity) {
-        return entity.getBoundingBox().distanceToSqr(player.getEyePosition());
     }
 
     @FunctionalInterface

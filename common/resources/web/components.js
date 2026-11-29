@@ -19,6 +19,7 @@ const components = {
     CodeBlock: getComponent('common/CodeBlock'),
     FontPicker: getComponent('common/FontPicker'),
     Description: getComponent('common/Description'),
+    InteractionSelector: getComponent('common/InteractionSelector'),
 };
 
 export { components }

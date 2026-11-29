@@ -44,7 +44,11 @@ public class MockLevelEntityStorage implements LevelEntityGetter<Entity> {
 
     @Override
     public void get(AABB bb, Consumer<Entity> output) {
-        throw new UnsupportedOperationException();
+        for (Entity entity : entities) {
+            if (bb.intersects(entity.getBoundingBox())) {
+                output.accept(entity);
+            }
+        }
     }
 
     @Override

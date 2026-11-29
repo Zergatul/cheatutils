@@ -22,21 +22,31 @@ public class FakeRotation {
         Events.AfterSendPlayerPos.add(this::onAfterSendPosition);
     }
 
-    public void setServerRotation(Vec3 pos) {
+    public boolean isAvailable() {
+        return !fake;
+    }
+
+    public boolean setServerRotation(Vec3 pos) {
         assert mc.player != null;
 
         Rotation rotation = RotationUtils.getRotation(mc.player.getEyePosition(), pos);
-        setServerRotation(rotation.xRot(), rotation.yRot());
+        return setServerRotation(rotation.xRot(), rotation.yRot());
     }
 
-    public void setServerRotation(Rotation rotation) {
-        setServerRotation(rotation.xRot(), rotation.yRot());
+    public boolean setServerRotation(Rotation rotation) {
+        return setServerRotation(rotation.xRot(), rotation.yRot());
     }
 
-    public void setServerRotation(float xRot, float yRot) {
-        fake = true;
-        serverXRot = xRot;
-        serverYRot = yRot;
+    public boolean setServerRotation(float xRot, float yRot) {
+        if (fake) {
+            // other module set rotation
+            return false;
+        } else {
+            fake = true;
+            serverXRot = xRot;
+            serverYRot = yRot;
+            return true;
+        }
     }
 
     private void onTickStart() {

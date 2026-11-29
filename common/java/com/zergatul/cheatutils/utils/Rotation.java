@@ -5,6 +5,12 @@ import net.minecraft.util.Mth;
 
 public record Rotation(float xRot, float yRot) {
 
+    public static final Rotation ZERO = new Rotation(0, 0);
+
+    public Rotation add(Rotation other) {
+        return new Rotation(xRot + other.xRot, yRot + other.yRot);
+    }
+
     public Rotation addXRot(float delta) {
         return new Rotation(xRot + delta, yRot);
     }

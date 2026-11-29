@@ -1,0 +1,78 @@
+package com.zergatul.cheatutils.calculators;
+
+import com.zergatul.cheatutils.concurrent.AfterSendPlayerPosExecutor;
+import com.zergatul.cheatutils.configs.utility.InteractionConfig;
+import com.zergatul.cheatutils.utils.FutureHelper;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.protocol.game.ServerboundPunchPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.component.AttackRange;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.phys.AABB;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+
+import java.util.concurrent.Future;
+
+@NullMarked
+public abstract class AttackTargetCalculator {
+
+    public abstract @Nullable Future<Void> calculate();
+
+    public static AttackTargetCalculator create(
+            Level level, MultiPlayerGameMode gameMode, LocalPlayer player,
+            PriorityFunction priorityFunction,
+            EntityFilter entityFilter,
+            InteractionConfig config
+    ) {
+        return switch (config.aimMode()) {
+            case NONE -> new SimpleAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
+            case INSTANT_AUTO -> {
+                if (config.requiresLineOfSight()) {
+                    yield new LineOfSightInstantRotationAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
+                } else {
+                    yield new SimpleInstantRotationAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
+                }
+            }
+            case PLAYER -> new PlayerAimModeAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
+            default -> new SearchAttackTargetCalculator(level, player, config);
+        };
+    }
+
+    protected static Iterable<Entity> getEntities(Level level) {
+        if (level instanceof ClientLevel clientLevel) {
+            return clientLevel.entitiesForRendering();
+        } else {
+            // for tests
+            return level.getEntities(
+                    EntityTypeTest.forClass(Entity.class),
+                    new AABB(
+                            -1e9, -1e9, -1e9,
+                            +1e9, +1e9, +1e9),
+                    _ -> true);
+        }
+    }
+
+    protected static AttackRange getAttackRange(LocalPlayer player, InteractionConfig config) {
+        AttackRange attackRange = player.getActiveItem().get(DataComponents.ATTACK_RANGE);
+        if (attackRange == null) {
+            attackRange = AttackRange.defaultFor(player);
+        }
+        return RangeCalculator.withInteractionConfig(attackRange, config);
+    }
+
+    protected static Future<Void> createSimpleAttackFuture(MultiPlayerGameMode gameMode, LocalPlayer player, Entity target) {
+        Future<?> future = AfterSendPlayerPosExecutor.INSTANCE.submit(() -> {
+            gameMode.attack(player, target);
+            player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), false);
+            player.connection.send(ServerboundPunchPacket.INSTANCE);
+        });
+        return FutureHelper.asVoidFuture(future);
+    }
+}

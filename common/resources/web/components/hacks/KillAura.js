@@ -146,7 +146,9 @@ export function createComponent(template) {
     };
     components.add(args, 'Radio');
     components.add(args, 'SwitchCheckbox');
+    components.add(args, 'Description');
     components.add(args, 'CodeBlock');
     components.add(args, 'AutoComplete');
+    components.add(args, 'InteractionSelector');
     return withCss(import.meta.url, args);
 }
