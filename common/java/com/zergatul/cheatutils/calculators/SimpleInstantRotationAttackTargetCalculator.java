@@ -1,7 +1,6 @@
 package com.zergatul.cheatutils.calculators;
 
 import com.zergatul.cheatutils.configs.utility.InteractionConfig;
-import com.zergatul.cheatutils.controllers.FakeRotation;
 import com.zergatul.cheatutils.utils.Rotation;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
@@ -16,6 +15,9 @@ import org.jspecify.annotations.Nullable;
 import java.util.concurrent.Future;
 
 public class SimpleInstantRotationAttackTargetCalculator extends AttackTargetCalculator {
+
+    /** Rotations exactly at box edges can miss the box after float rounding */
+    private static final double MAX_INSET = 0.015625;
 
     private final Level level;
     private final MultiPlayerGameMode gameMode;
@@ -77,7 +79,7 @@ public class SimpleInstantRotationAttackTargetCalculator extends AttackTargetCal
             if (config.limitDeltaRotation()) {
                 // DeltaRotationCalculator aims at edges, so we deflate BB a bit
                 // server approximate fast math by lookup tables may still reject valid at exact edge points
-                deltaRotation = DeltaRotationCalculator.calculate(eyePosition, direction, boundingBox.deflate(0.05));
+                deltaRotation = DeltaRotationCalculator.calculate(eyePosition, direction, inset(boundingBox));
                 if (Math.abs(deltaRotation.xRot()) > config.xRotDelta()) {
                     continue;
                 }
@@ -103,20 +105,17 @@ public class SimpleInstantRotationAttackTargetCalculator extends AttackTargetCal
         }
 
         if (bestTarget != null) {
-            if (bestDeltaRotation.equals(Rotation.ZERO)) {
-                return createSimpleAttackFuture(gameMode, player, bestTarget);
-            } else {
-                if (FakeRotation.INSTANCE.isAvailable()) {
-                    Rotation targetRotation = new Rotation(player.getXRot(), player.getYHeadRot()).add(bestDeltaRotation);
-                    FakeRotation.INSTANCE.setServerRotation(targetRotation);
-                    return createSimpleAttackFuture(gameMode, player, bestTarget);
-                } else {
-                    // other module already set fake rotation
-                    return null;
-                }
-            }
+            Rotation current = new Rotation(player.getXRot(), player.getYHeadRot());
+            return createRotateAndAttackFuture(gameMode, player, bestTarget, current, bestDeltaRotation);
         } else {
             return null;
         }
+    }
+
+    private static AABB inset(AABB bb) {
+        return bb.deflate(
+                Math.min(MAX_INSET, bb.getXsize() / 4),
+                Math.min(MAX_INSET, bb.getYsize() / 4),
+                Math.min(MAX_INSET, bb.getZsize() / 4));
     }
 }

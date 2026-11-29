@@ -2,7 +2,9 @@ package com.zergatul.cheatutils.calculators;
 
 import com.zergatul.cheatutils.concurrent.AfterSendPlayerPosExecutor;
 import com.zergatul.cheatutils.configs.utility.InteractionConfig;
+import com.zergatul.cheatutils.controllers.FakeRotation;
 import com.zergatul.cheatutils.utils.FutureHelper;
+import com.zergatul.cheatutils.utils.Rotation;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
@@ -74,5 +76,28 @@ public abstract class AttackTargetCalculator {
             player.connection.send(ServerboundPunchPacket.INSTANCE);
         });
         return FutureHelper.asVoidFuture(future);
+    }
+
+    /**
+     * Attacks with current rotation when {@code delta} is zero, otherwise sets server rotation to
+     * {@code current + delta} first. Returns {@code null} if other module already set fake rotation.
+     */
+    protected static @Nullable Future<Void> createRotateAndAttackFuture(
+            MultiPlayerGameMode gameMode,
+            LocalPlayer player,
+            Entity target,
+            Rotation current,
+            Rotation delta
+    ) {
+        if (delta.equals(Rotation.ZERO)) {
+            return createSimpleAttackFuture(gameMode, player, target);
+        }
+
+        if (!FakeRotation.INSTANCE.setServerRotation(current.add(delta))) {
+            // other module already set fake rotation
+            return null;
+        }
+
+        return createSimpleAttackFuture(gameMode, player, target);
     }
 }
