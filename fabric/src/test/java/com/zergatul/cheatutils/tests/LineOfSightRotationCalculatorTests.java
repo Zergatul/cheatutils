@@ -2,7 +2,7 @@ package com.zergatul.cheatutils.tests;
 
 import com.zergatul.cheatutils.calculators.DeltaRotationCalculator;
 import com.zergatul.cheatutils.calculators.LineOfSightRotationCalculator;
-import com.zergatul.cheatutils.calculators.LineOfSightRotationCalculator.Limits;
+import com.zergatul.cheatutils.calculators.RotationLimits;
 import com.zergatul.cheatutils.calculators.RayCastCalculator;
 import com.zergatul.cheatutils.tests.utility.MockLevel;
 import com.zergatul.cheatutils.tests.utility.MockPlayer;
@@ -117,7 +117,7 @@ public class LineOfSightRotationCalculatorTests {
         target.setBoundingBox(new AABB(-3, 0, 4.2, 4, 1.8, 4.8));
         Vec3 eye = new Vec3(0.5, -1, 3.5);
         Rotation current = Rotation.ZERO;
-        Limits limits = new Limits(38, 60);
+        RotationLimits limits = new RotationLimits(38, 60);
 
         Rotation unobstructed = DeltaRotationCalculator.calculate(
                 eye,
@@ -141,7 +141,7 @@ public class LineOfSightRotationCalculatorTests {
         MockPlayer target = addPlayer(level, 0.5, 4.5);
         Rotation current = new Rotation(0, 90);
 
-        assertNull(calculate(level, player, EYE, current, target, RANGE, new Limits(90, 45)));
+        assertNull(calculate(level, player, EYE, current, target, RANGE, new RotationLimits(90, 45)));
     }
 
     @Test
@@ -176,7 +176,7 @@ public class LineOfSightRotationCalculatorTests {
     }
 
     private static @Nullable Rotation calculate(
-            MockLevel level, MockPlayer player, Vec3 eye, Rotation current, Entity target, double range, @Nullable Limits limits
+            MockLevel level, MockPlayer player, Vec3 eye, Rotation current, Entity target, double range, @Nullable RotationLimits limits
     ) {
         return new LineOfSightRotationCalculator(level).calculate(player, eye, current, target, range, limits);
     }

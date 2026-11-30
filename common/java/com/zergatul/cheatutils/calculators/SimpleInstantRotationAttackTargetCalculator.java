@@ -16,9 +16,6 @@ import java.util.concurrent.Future;
 
 public class SimpleInstantRotationAttackTargetCalculator extends AttackTargetCalculator {
 
-    /** Rotations exactly at box edges can miss the box after float rounding */
-    private static final double MAX_INSET = 0.015625;
-
     private final Level level;
     private final MultiPlayerGameMode gameMode;
     private final LocalPlayer player;
@@ -48,6 +45,7 @@ public class SimpleInstantRotationAttackTargetCalculator extends AttackTargetCal
         Vec3 direction = player.getHeadLookAngle();
         AttackRange attackRange = getAttackRange(player, config);
         double maxReachSqr = attackRange.maxReach() * attackRange.maxReach();
+        RotationLimits limits = RotationLimits.from(config);
 
         Entity bestTarget = null;
         int bestPriority = Integer.MAX_VALUE;
@@ -75,17 +73,11 @@ public class SimpleInstantRotationAttackTargetCalculator extends AttackTargetCal
                 continue;
             }
 
-            Rotation deltaRotation = null;
-            if (config.limitDeltaRotation()) {
-                // DeltaRotationCalculator aims at edges, so we deflate BB a bit
-                // server approximate fast math by lookup tables may still reject valid at exact edge points
-                deltaRotation = DeltaRotationCalculator.calculate(eyePosition, direction, inset(boundingBox));
-                if (Math.abs(deltaRotation.xRot()) > config.xRotDelta()) {
-                    continue;
-                }
-                if (Math.abs(deltaRotation.yRot()) > config.yRotDelta()) {
-                    continue;
-                }
+            // DeltaRotationCalculator aims at edges, so we deflate BB a bit
+            Rotation deltaRotation = DeltaRotationCalculator.calculate(eyePosition, direction, DeltaRotationCalculator.inset(boundingBox), limits);
+            if (deltaRotation == null) {
+                // no rotation within limits
+                continue;
             }
 
             // run user code at the very end, assuming it may be the slowest
@@ -96,12 +88,7 @@ public class SimpleInstantRotationAttackTargetCalculator extends AttackTargetCal
             bestTarget = entity;
             bestPriority = priority;
             bestDistanceSqr = distanceSqr;
-
-            if (config.limitDeltaRotation()) {
-                bestDeltaRotation = deltaRotation;
-            } else {
-                bestDeltaRotation = DeltaRotationCalculator.calculate(eyePosition, direction, boundingBox);
-            }
+            bestDeltaRotation = deltaRotation;
         }
 
         if (bestTarget != null) {
@@ -110,12 +97,5 @@ public class SimpleInstantRotationAttackTargetCalculator extends AttackTargetCal
         } else {
             return null;
         }
-    }
-
-    private static AABB inset(AABB bb) {
-        return bb.deflate(
-                Math.min(MAX_INSET, bb.getXsize() / 4),
-                Math.min(MAX_INSET, bb.getYsize() / 4),
-                Math.min(MAX_INSET, bb.getZsize() / 4));
     }
 }

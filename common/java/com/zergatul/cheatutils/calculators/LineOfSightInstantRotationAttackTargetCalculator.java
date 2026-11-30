@@ -76,9 +76,7 @@ public class LineOfSightInstantRotationAttackTargetCalculator extends AttackTarg
                 .thenComparingDouble(Candidate::distanceSqr));
 
         LineOfSightRotationCalculator lineOfSight = new LineOfSightRotationCalculator(level);
-        LineOfSightRotationCalculator.Limits limits = config.limitDeltaRotation()
-                ? new LineOfSightRotationCalculator.Limits(config.xRotDelta(), config.yRotDelta())
-                : null;
+        RotationLimits limits = RotationLimits.from(config);
         for (Candidate candidate : candidates) {
             // user filter goes before line of sight search, so rejected entities don't cost ray casts
             if (!entityFilter.matches(candidate.entity())) {

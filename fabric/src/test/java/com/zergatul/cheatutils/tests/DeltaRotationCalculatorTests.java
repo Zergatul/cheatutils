@@ -1,9 +1,11 @@
 package com.zergatul.cheatutils.tests;
 
 import com.zergatul.cheatutils.calculators.DeltaRotationCalculator;
+import com.zergatul.cheatutils.calculators.RotationLimits;
 import com.zergatul.cheatutils.utils.Rotation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.Random;
@@ -129,13 +131,181 @@ public class DeltaRotationCalculatorTests {
         assertTrue(nonZeroCases > 150);
     }
 
+    @Test
+    public void limitsDontChangeResultWhenUnconstrainedMinimumFits() {
+        AABB bb = new AABB(-3, 1.5, 3, -2, 2.5, 4);
+        Rotation current = new Rotation(5, 10);
+
+        Rotation unconstrained = DeltaRotationCalculator.calculate(ORIGIN, direction(current), bb);
+        Rotation limited = DeltaRotationCalculator.calculate(ORIGIN, direction(current), bb, new RotationLimits(90, 90));
+
+        assertEquals(unconstrained, limited);
+    }
+
+    @Test
+    public void nullLimitsSameAsUnconstrained() {
+        AABB bb = new AABB(-3, 1.5, 3, -2, 2.5, 4);
+        Rotation current = new Rotation(5, 10);
+
+        assertEquals(
+                DeltaRotationCalculator.calculate(ORIGIN, direction(current), bb),
+                DeltaRotationCalculator.calculate(ORIGIN, direction(current), bb, null));
+    }
+
+    @Test
+    public void zeroWithLimitsWhenLookingThroughBox() {
+        AABB bb = new AABB(-0.3, -0.9, 4, 0.3, 0.9, 4.6);
+
+        assertEquals(Rotation.ZERO, DeltaRotationCalculator.calculate(ORIGIN, direction(0, 0), bb, new RotationLimits(0, 0)));
+    }
+
+    @Test
+    public void nullWhenOutsideLimits() {
+        AABB bb = new AABB(-0.3, -0.9, -4.6, 0.3, 0.9, -4);
+
+        assertNull(DeltaRotationCalculator.calculate(ORIGIN, direction(0, 0), bb, new RotationLimits(90, 170)));
+    }
+
+    @Test
+    public void findsCrossingWithLimitWhenUnconstrainedMinimumExceedsIt() {
+        // long thin box above: closest point is straight up at xRot=-45, but the farther along X, the smaller xRot is needed
+        AABB bb = new AABB(-5, 1, 0.9, 5, 2, 1);
+        Rotation current = Rotation.ZERO;
+        RotationLimits limits = new RotationLimits(40, 70);
+
+        Rotation unconstrained = DeltaRotationCalculator.calculate(ORIGIN, direction(current), bb);
+        assertEquals(-45, unconstrained.xRot(), EPSILON);
+        assertEquals(0, unconstrained.yRot(), EPSILON);
+
+        Rotation delta = DeltaRotationCalculator.calculate(ORIGIN, direction(current), bb, limits);
+
+        assertNotNull(delta);
+        assertEquals(-40, delta.xRot(), EPSILON);
+        // xRot=-40 is reached at x = sqrt(1 / tan(40)^2 - 1)
+        double x = Math.sqrt(1 / Math.pow(Math.tan(Math.toRadians(40)), 2) - 1);
+        assertEquals(Math.toDegrees(Math.atan(x)), Math.abs(delta.yRot()), EPSILON);
+        assertMinimal(ORIGIN, current, bb, delta, limits);
+    }
+
+    @Test
+    public void wideTargetAboveWithLimits() {
+        Vec3 eye = new Vec3(0.5, -1, 3.5);
+        AABB bb = new AABB(-3, 0, 4.2, 4, 1.8, 4.8);
+        Rotation current = Rotation.ZERO;
+        RotationLimits limits = new RotationLimits(38, 60);
+
+        Rotation delta = DeltaRotationCalculator.calculate(eye, direction(current), bb, limits);
+
+        assertNotNull(delta);
+        assertMinimal(eye, current, bb, delta, limits);
+    }
+
+    @Test
+    public void zeroXRotLimit() {
+        // box to the east, reachable with yRot change only
+        AABB bb = new AABB(2, -1, 4, 3, 1, 5);
+        Rotation current = Rotation.ZERO;
+
+        Rotation delta = DeltaRotationCalculator.calculate(ORIGIN, direction(current), bb, new RotationLimits(0, 30));
+
+        assertNotNull(delta);
+        assertEquals(0, delta.xRot());
+        assertEquals(-Math.toDegrees(Math.atan2(2, 5)), delta.yRot(), EPSILON);
+    }
+
+    @Test
+    public void zeroYRotLimit() {
+        // box right above, unconstrained minimum rotates towards box corner on both axes;
+        // with yRot fixed, no edge sample is within limits, so result comes from limit line crossing
+        AABB bb = new AABB(-1, 3, -1, 1, 4, 1);
+        Rotation current = new Rotation(0, 30);
+        RotationLimits limits = new RotationLimits(90, 0);
+
+        Rotation delta = DeltaRotationCalculator.calculate(ORIGIN, direction(current), bb, limits);
+
+        assertNotNull(delta);
+        assertEquals(0, delta.yRot());
+        // along yRot=30 ray reaches bottom face edge z=1 at horizontal distance 1 / cos(30)
+        assertEquals(-Math.toDegrees(Math.atan(3 * Math.cos(Math.toRadians(30)))), delta.xRot(), EPSILON);
+        assertMinimal(ORIGIN, current, bb, delta, limits);
+    }
+
+    @Test
+    public void staysWithinXRotRange() {
+        // looking almost straight up, box is behind and above
+        AABB bb = new AABB(-0.5, 3, -2, 0.5, 4, -1);
+        Rotation current = new Rotation(-85, 0);
+        RotationLimits limits = new RotationLimits(180, 180);
+
+        Rotation delta = DeltaRotationCalculator.calculate(ORIGIN, direction(current), bb, limits);
+
+        assertNotNull(delta);
+        assertTrue(current.xRot() + delta.xRot() >= -90);
+        assertMinimal(ORIGIN, current, bb, delta, limits);
+    }
+
+    @Test
+    public void randomCasesWithLimits() {
+        Random random = new Random(54321);
+        int nonZeroCases = 0;
+        int nullCases = 0;
+        for (int i = 0; i < 200; i++) {
+            Vec3 position = new Vec3(random.nextDouble() * 4 - 2, random.nextDouble() * 4 - 2, random.nextDouble() * 4 - 2);
+            Vec3 center = new Vec3(random.nextDouble() * 12 - 6, random.nextDouble() * 12 - 6, random.nextDouble() * 12 - 6);
+            AABB bb = AABB.ofSize(center, 0.1 + random.nextDouble() * 2, 0.1 + random.nextDouble() * 2, 0.1 + random.nextDouble() * 2);
+            Rotation current = new Rotation(random.nextFloat() * 180 - 90, random.nextFloat() * 360 - 180);
+            RotationLimits limits = new RotationLimits(random.nextDouble() * 60, random.nextDouble() * 120);
+
+            Rotation delta = DeltaRotationCalculator.calculate(position, direction(current), bb, limits);
+
+            if (bb.contains(position) || hits(position, direction(current), bb)) {
+                assertEquals(Rotation.ZERO, delta);
+            } else if (delta == null) {
+                nullCases++;
+                assertNoHitsWithin(position, current, bb, limits);
+            } else {
+                nonZeroCases++;
+                assertMinimal(position, current, bb, delta, limits);
+            }
+        }
+
+        assertTrue(nonZeroCases >= 20, "Non-zero cases: " + nonZeroCases);
+        assertTrue(nullCases >= 20, "Null cases: " + nullCases);
+    }
+
     private static void assertZero(Rotation rotation) {
         assertEquals(0, rotation.xRot());
         assertEquals(0, rotation.yRot());
     }
 
-    // checks that rotating by delta hits the box, and no smaller rotation hits it
+    // checks that no rotation within limits hits the box, using grid
+    private static void assertNoHitsWithin(Vec3 position, Rotation current, AABB bb, RotationLimits limits) {
+        int steps = 100;
+        for (int i = -steps; i <= steps; i++) {
+            for (int j = -steps; j <= steps; j++) {
+                double dx = limits.xRotDelta() * i / steps;
+                double dy = limits.yRotDelta() * j / steps;
+                double x = current.xRot() + dx;
+                if (x < -90 || x > 90) {
+                    continue;
+                }
+
+                assertFalse(
+                        hits(position, direction(x, current.yRot() + dy), bb),
+                        "Found rotation delta (" + dx + ", " + dy + ") within limits");
+            }
+        }
+    }
+
     private static void assertMinimal(Vec3 position, Rotation current, AABB bb, Rotation delta) {
+        assertMinimal(position, current, bb, delta, null);
+    }
+
+    // checks that rotating by delta hits the box, and no smaller rotation within limits hits it
+    private static void assertMinimal(Vec3 position, Rotation current, AABB bb, Rotation delta, @Nullable RotationLimits limits) {
+        if (limits != null) {
+            assertTrue(limits.contains(delta), "Delta (" + delta.xRot() + ", " + delta.yRot() + ") is outside limits");
+        }
         assertTrue(Math.abs(delta.yRot()) <= 180);
         double xRot = current.xRot() + delta.xRot();
         double yRot = current.yRot() + delta.yRot();
@@ -151,6 +321,9 @@ public class DeltaRotationCalculatorTests {
                 double dx = radius * i / steps;
                 double dy = radius * j / steps;
                 if (dx * dx + dy * dy > limit * limit) {
+                    continue;
+                }
+                if (limits != null && (Math.abs(dx) > limits.xRotDelta() || Math.abs(dy) > limits.yRotDelta())) {
                     continue;
                 }
 

@@ -22,7 +22,8 @@ import java.util.List;
  * Search order:
  * <ol>
  *     <li>Current rotation.</li>
- *     <li>Unobstructed minimal rotation from {@link DeltaRotationCalculator}, if it fits the limits.</li>
+ *     <li>Unobstructed minimal rotation within limits from {@link DeltaRotationCalculator}. If there is no such
+ *     rotation, the search stops.</li>
  *     <li>Grid of points on target bounding box faces facing the eye, limited by {@link #SAMPLE_BUDGET}. Points are
  *     checked in order of rotation distance, and the first visible point wins.</li>
  * </ol>
@@ -34,8 +35,6 @@ public class LineOfSightRotationCalculator {
 
     private static final int SAMPLE_BUDGET = 64;
     private static final int MIN_FACE_SAMPLES = 4;
-    /** Rotations exactly at box edges can miss the box after float rounding */
-    private static final double MAX_INSET = 0.015625;
 
     private final RayCastCalculator rayCasts;
 
@@ -53,15 +52,19 @@ public class LineOfSightRotationCalculator {
      * @return rotation delta that should be added to current rotation, {@link Rotation#ZERO} if current rotation
      * already picks the target, {@code null} if no visible rotation was found
      */
-    public @Nullable Rotation calculate(Entity exclude, Vec3 eye, Rotation current, Entity target, double range, @Nullable Limits limits) {
+    public @Nullable Rotation calculate(Entity exclude, Vec3 eye, Rotation current, Entity target, double range, @Nullable RotationLimits limits) {
         if (picks(exclude, eye, current, target, range)) {
             return Rotation.ZERO;
         }
 
-        AABB box = inset(target.getBoundingBox());
+        AABB box = DeltaRotationCalculator.inset(target.getBoundingBox());
         Vec3 direction = Entity.calculateViewVector(current.xRot(), current.yRot());
-        Rotation delta = DeltaRotationCalculator.calculate(eye, direction, box);
-        if (!delta.equals(Rotation.ZERO) && fits(delta, limits) && picks(exclude, eye, current.add(delta), target, range)) {
+        Rotation delta = DeltaRotationCalculator.calculate(eye, direction, box, limits);
+        if (delta == null) {
+            // no rotation within limits hits the box, so no sample can be visible
+            return null;
+        }
+        if (!delta.equals(Rotation.ZERO) && picks(exclude, eye, current.add(delta), target, range)) {
             return delta;
         }
 
@@ -81,18 +84,11 @@ public class LineOfSightRotationCalculator {
         return iterator.hasNext() && iterator.next() instanceof RayCastCalculator.EntityEntry entry && entry.getEntity() == target;
     }
 
-    private static boolean fits(Rotation delta, @Nullable Limits limits) {
-        return limits == null || (Math.abs(delta.xRot()) <= limits.xRotDelta() && Math.abs(delta.yRot()) <= limits.yRotDelta());
+    private static boolean fits(Rotation delta, @Nullable RotationLimits limits) {
+        return limits == null || limits.contains(delta);
     }
 
-    private static AABB inset(AABB bb) {
-        return bb.deflate(
-                Math.min(MAX_INSET, bb.getXsize() / 4),
-                Math.min(MAX_INSET, bb.getYsize() / 4),
-                Math.min(MAX_INSET, bb.getZsize() / 4));
-    }
-
-    private static List<Sample> createSamples(Vec3 eye, Rotation current, AABB box, @Nullable Limits limits) {
+    private static List<Sample> createSamples(Vec3 eye, Rotation current, AABB box, @Nullable RotationLimits limits) {
         List<Face> faces = new ArrayList<>(3);
         Vec3 sizeX = new Vec3(box.getXsize(), 0, 0);
         Vec3 sizeY = new Vec3(0, box.getYsize(), 0);
@@ -141,7 +137,7 @@ public class LineOfSightRotationCalculator {
         faces.add(new Face(origin, u, v, area * axisDistance / (distance * distance * distance)));
     }
 
-    private static void addSamples(List<Sample> samples, Vec3 eye, Rotation current, Face face, int count, @Nullable Limits limits) {
+    private static void addSamples(List<Sample> samples, Vec3 eye, Rotation current, Face face, int count, @Nullable RotationLimits limits) {
         double lu = face.u().length();
         double lv = face.v().length();
         int cols, rows;
@@ -178,9 +174,6 @@ public class LineOfSightRotationCalculator {
             }
         }
     }
-
-    /** Max allowed rotation delta per axis, in degrees */
-    public record Limits(double xRotDelta, double yRotDelta) {}
 
     private record Face(Vec3 origin, Vec3 u, Vec3 v, double weight) {}
 

@@ -1,7 +1,6 @@
 package com.zergatul.cheatutils.calculators;
 
 import com.zergatul.cheatutils.configs.utility.InteractionConfig;
-import com.zergatul.cheatutils.utils.Rotation;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
@@ -45,6 +44,7 @@ public class SimpleAttackTargetCalculator extends AttackTargetCalculator {
         Vec3 direction = player.getHeadLookAngle();
         AttackRange attackRange = getAttackRange(player, config);
         double maxReachSqr = attackRange.maxReach() * attackRange.maxReach();
+        RotationLimits limits = RotationLimits.from(config);
 
         Entity bestTarget = null;
         int bestPriority = Integer.MAX_VALUE;
@@ -71,14 +71,9 @@ public class SimpleAttackTargetCalculator extends AttackTargetCalculator {
                 continue;
             }
 
-            if (config.limitDeltaRotation()) {
-                Rotation delta = DeltaRotationCalculator.calculate(eyePosition, direction, boundingBox);
-                if (Math.abs(delta.xRot()) > config.xRotDelta()) {
-                    continue;
-                }
-                if (Math.abs(delta.yRot()) > config.yRotDelta()) {
-                    continue;
-                }
+            // no rotation is performed, we only check if target is within limits
+            if (limits != null && DeltaRotationCalculator.calculate(eyePosition, direction, boundingBox, limits) == null) {
+                continue;
             }
 
             // run user code at the very end, assuming it may be the slowest
