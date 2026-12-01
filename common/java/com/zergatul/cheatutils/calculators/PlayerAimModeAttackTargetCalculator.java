@@ -41,7 +41,11 @@ public class PlayerAimModeAttackTargetCalculator extends AttackTargetCalculator 
     }
 
     @Override
-    public @Nullable Future<Void> calculate() {
+    public @Nullable Future<Void> tick(boolean allowAttack) {
+        if (!allowAttack) {
+            return null;
+        }
+
         Vec3 eyePosition = player.getEyePosition();
         Vec3 direction = player.getHeadLookAngle();
         RayCastCalculator rayCasts = new RayCastCalculator(level);

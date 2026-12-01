@@ -10,6 +10,7 @@ import com.zergatul.cheatutils.utils.Rotation;
 import com.zergatul.cheatutils.utils.RotationUtils;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
@@ -56,8 +57,10 @@ public class LineOfSightRotationCalculatorTests {
 
         Rotation expected = DeltaRotationCalculator.calculate(
                 EYE,
-                Entity.calculateViewVector(current.xRot(), current.yRot()),
-                target.getBoundingBox().deflate(0.015625));
+                current,
+                target.getBoundingBox().deflate(0.015625),
+                current,
+                null);
         assertEquals(expected, delta);
         assertPicks(level, player, EYE, current, delta, target, RANGE);
     }
@@ -173,6 +176,49 @@ public class LineOfSightRotationCalculatorTests {
         // only the lower part of the target is visible through the hole
         Vec3 hit = firstHit(level, player, EYE, current.add(delta), RANGE).getLocation();
         assertTrue(hit.y < 1, "Hit location: " + hit);
+    }
+
+    @Test
+    public void limitsAreRelativeToCenter() {
+        MockLevel level = MockLevel.create();
+        MockPlayer player = addPlayer(level, 0.5, 0.5);
+        MockPlayer target = addPlayer(level, 0.5, 4.5);
+        // server rotation looks east, client rotation looks at the target
+        Rotation from = new Rotation(0, -90);
+        Rotation center = new Rotation(0, 0);
+        RotationLimits limits = new RotationLimits(30, 30);
+
+        assertNull(calculate(level, player, EYE, from, target, RANGE, limits));
+
+        Rotation delta = new LineOfSightRotationCalculator(level).calculate(player, EYE, from, center, target, RANGE, limits);
+
+        assertNotNull(delta);
+        assertWithin(from.add(delta), center, limits);
+        assertPicks(level, player, EYE, from, delta, target, RANGE);
+    }
+
+    @Test
+    public void notZeroWhenFromPicksTargetOutsideLimits() {
+        MockLevel level = MockLevel.create();
+        MockPlayer player = addPlayer(level, 0.5, 0.5);
+        MockPlayer target = addPlayer(level, 0.5, 4.5);
+        // server rotation picks the target, but only the target edge is within limits around client rotation
+        Rotation from = RotationUtils.getRotation(EYE, target.getBoundingBox().getCenter());
+        Rotation center = new Rotation(0, 60);
+        RotationLimits limits = new RotationLimits(30, 57);
+
+        Rotation delta = new LineOfSightRotationCalculator(level).calculate(player, EYE, from, center, target, RANGE, limits);
+
+        assertNotNull(delta);
+        assertNotEquals(Rotation.ZERO, delta);
+        assertTrue(delta.yRot() > 2.5 && delta.yRot() < 4.5, "yRot delta: " + delta.yRot());
+        assertWithin(from.add(delta), center, limits);
+        assertPicks(level, player, EYE, from, delta, target, RANGE);
+    }
+
+    private static void assertWithin(Rotation rotation, Rotation center, RotationLimits limits) {
+        assertTrue(Math.abs(rotation.xRot() - center.xRot()) <= limits.xRotDelta());
+        assertTrue(Math.abs(Mth.wrapDegrees(rotation.yRot() - center.yRot())) <= limits.yRotDelta());
     }
 
     private static @Nullable Rotation calculate(

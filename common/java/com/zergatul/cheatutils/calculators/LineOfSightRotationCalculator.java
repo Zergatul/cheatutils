@@ -53,25 +53,36 @@ public class LineOfSightRotationCalculator {
      * already picks the target, {@code null} if no visible rotation was found
      */
     public @Nullable Rotation calculate(Entity exclude, Vec3 eye, Rotation current, Entity target, double range, @Nullable RotationLimits limits) {
-        if (picks(exclude, eye, current, target, range)) {
+        return calculate(exclude, eye, current, current, target, range, limits);
+    }
+
+    /**
+     * Same as {@link #calculate(Entity, Vec3, Rotation, Entity, double, RotationLimits)}, but limits are relative to
+     * {@code center} instead of {@code from}.
+     * @param from rotation the delta is measured from
+     * @param center rotation the limits are relative to
+     * @return rotation delta that should be added to {@code from}, {@link Rotation#ZERO} if {@code from} already picks
+     * the target and is within limits, {@code null} if no visible rotation was found
+     */
+    public @Nullable Rotation calculate(Entity exclude, Vec3 eye, Rotation from, Rotation center, Entity target, double range, @Nullable RotationLimits limits) {
+        if (fits(from, center, limits) && picks(exclude, eye, from, target, range)) {
             return Rotation.ZERO;
         }
 
         AABB box = DeltaRotationCalculator.inset(target.getBoundingBox());
-        Vec3 direction = Entity.calculateViewVector(current.xRot(), current.yRot());
-        Rotation delta = DeltaRotationCalculator.calculate(eye, direction, box, limits);
+        Rotation delta = DeltaRotationCalculator.calculate(eye, from, box, center, limits);
         if (delta == null) {
             // no rotation within limits hits the box, so no sample can be visible
             return null;
         }
-        if (!delta.equals(Rotation.ZERO) && picks(exclude, eye, current.add(delta), target, range)) {
+        if (!delta.equals(Rotation.ZERO) && picks(exclude, eye, from.add(delta), target, range)) {
             return delta;
         }
 
-        List<Sample> samples = createSamples(eye, current, box, limits);
+        List<Sample> samples = createSamples(eye, from, center, box, limits);
         samples.sort(Comparator.comparingDouble(Sample::distanceSqr));
         for (Sample sample : samples) {
-            if (picks(exclude, eye, current.add(sample.delta()), target, range)) {
+            if (picks(exclude, eye, from.add(sample.delta()), target, range)) {
                 return sample.delta();
             }
         }
@@ -79,16 +90,19 @@ public class LineOfSightRotationCalculator {
         return null;
     }
 
-    private boolean picks(Entity exclude, Vec3 eye, Rotation rotation, Entity target, double range) {
+    /** Checks if the first ray cast hit within range is the target */
+    public boolean picks(Entity exclude, Vec3 eye, Rotation rotation, Entity target, double range) {
         Iterator<RayCastCalculator.Entry> iterator = rayCasts.calculate(exclude, eye, rotation, range).iterator();
         return iterator.hasNext() && iterator.next() instanceof RayCastCalculator.EntityEntry entry && entry.getEntity() == target;
     }
 
-    private static boolean fits(Rotation delta, @Nullable RotationLimits limits) {
-        return limits == null || limits.contains(delta);
+    private static boolean fits(Rotation rotation, Rotation center, @Nullable RotationLimits limits) {
+        return limits == null || limits.contains(new Rotation(
+                rotation.xRot() - center.xRot(),
+                Mth.wrapDegrees(rotation.yRot() - center.yRot())));
     }
 
-    private static List<Sample> createSamples(Vec3 eye, Rotation current, AABB box, @Nullable RotationLimits limits) {
+    private static List<Sample> createSamples(Vec3 eye, Rotation from, Rotation center, AABB box, @Nullable RotationLimits limits) {
         List<Face> faces = new ArrayList<>(3);
         Vec3 sizeX = new Vec3(box.getXsize(), 0, 0);
         Vec3 sizeY = new Vec3(0, box.getYsize(), 0);
@@ -123,7 +137,7 @@ public class LineOfSightRotationCalculator {
         for (Face face : faces) {
             double share = totalWeight > 0 ? face.weight() / totalWeight : 1.0 / faces.size();
             int count = MIN_FACE_SAMPLES + (int) (distributed * share);
-            addSamples(samples, eye, current, face, count, limits);
+            addSamples(samples, eye, from, center, face, count, limits);
         }
 
         return samples;
@@ -137,7 +151,7 @@ public class LineOfSightRotationCalculator {
         faces.add(new Face(origin, u, v, area * axisDistance / (distance * distance * distance)));
     }
 
-    private static void addSamples(List<Sample> samples, Vec3 eye, Rotation current, Face face, int count, @Nullable RotationLimits limits) {
+    private static void addSamples(List<Sample> samples, Vec3 eye, Rotation from, Rotation center, Face face, int count, @Nullable RotationLimits limits) {
         double lu = face.u().length();
         double lv = face.v().length();
         int cols, rows;
@@ -165,10 +179,10 @@ public class LineOfSightRotationCalculator {
                 double dz = point.z - eye.z;
                 double xRot = Math.toDegrees(-Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
                 double yRot = Math.toDegrees(Math.atan2(dz, dx)) - 90;
-                Rotation delta = new Rotation(
-                        (float) (xRot - current.xRot()),
-                        (float) Mth.wrapDegrees(yRot - current.yRot()));
-                if (fits(delta, limits)) {
+                if (fits(new Rotation((float) xRot, (float) yRot), center, limits)) {
+                    Rotation delta = new Rotation(
+                            (float) (xRot - from.xRot()),
+                            (float) Mth.wrapDegrees(yRot - from.yRot()));
                     samples.add(new Sample(delta, delta.xRot() * delta.xRot() + delta.yRot() * delta.yRot()));
                 }
             }

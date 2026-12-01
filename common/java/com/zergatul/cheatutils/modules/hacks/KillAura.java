@@ -1,7 +1,6 @@
 package com.zergatul.cheatutils.modules.hacks;
 
 import com.zergatul.cheatutils.calculators.AttackTargetCalculator;
-import com.zergatul.cheatutils.calculators.EntityFilter;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.concurrent.ClientTickEndExecutor;
 import com.zergatul.cheatutils.configs.SettingHandle;
@@ -10,15 +9,19 @@ import com.zergatul.cheatutils.configs.modules.KillAuraConfig;
 import com.zergatul.cheatutils.configs.modules.KillAuraPredefinedPriority;
 import com.zergatul.cheatutils.configs.modules.KillAuraPredefinedPriorityEntry;
 import com.zergatul.cheatutils.configs.modules.KillAuraPriorityEntry;
+import com.zergatul.cheatutils.configs.utility.InteractionConfig;
 import com.zergatul.cheatutils.modules.Module;
 import com.zergatul.cheatutils.modules.scripting.EventsScripting;
 import com.zergatul.cheatutils.utils.ClassUtils;
 import com.zergatul.cheatutils.web.*;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.Connection;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,12 +37,14 @@ public class KillAura implements Module {
     private long lastAttackTick;
     private TargetPredicate targetPredicate;
     private Future<?> currentAttackTask;
+    private CachedCalculator cachedCalculator;
 
     private KillAura() {
         Events.InGameTickStart.add(this::onClientTickStart);
         Events.AfterPlayerAiStep.add(this::onAfterPlayerAiStep);
         Events.InGameTickEnd.add(this::onClientTickEnd);
         Events.ClientPlayerLoggingIn.add(this::onPlayerLoggingIn);
+        Events.ClientPlayerLoggingOut.add(this::onPlayerLoggingOut);
         Events.DimensionChange.add(this::onDimensionChange);
         settings.onChanged(this::onConfigChanged);
 
@@ -67,6 +72,10 @@ public class KillAura implements Module {
             if (justEnabled) {
                 lastAttackTick = 0;
             }
+            if (justDisabled) {
+                // don't remember target until next enable
+                cachedCalculator = null;
+            }
             if (justDisabled || !prev.attack().equals(curr.attack())) {
                 if (currentAttackTask != null) {
                     currentAttackTask.cancel(false);
@@ -90,29 +99,45 @@ public class KillAura implements Module {
             return;
         }
 
-        if (currentAttackTask != null) {
-            return;
+        // calculator is ticked even when attack is not possible, so continuous rotation can aim in advance
+        boolean allowAttack = currentAttackTask == null && shouldAttackNow(config);
+        Future<Void> future = getCalculator(config.attack()).tick(allowAttack);
+        if (allowAttack) {
+            currentAttackTask = future;
         }
-
-        if (!shouldAttackNow(config)) {
-            return;
-        }
-
-        EntityFilter entityFilter;
-        if (targetPredicate != null && EventsScripting.INSTANCE.getSettings().get().enabled()) {
-            entityFilter = entity -> targetPredicate.test(entity.getId());
-        } else {
-            entityFilter = _ -> true;
-        }
-        AttackTargetCalculator calculator = AttackTargetCalculator.create(
-                mc.level, mc.gameMode, mc.player,
-                entity -> getPriority(config, entity),
-                entityFilter,
-                config.attack());
-        currentAttackTask = calculator.calculate();
 
         // TODO: disable manual attack in this tick, so we don't send 2 attacks per tick?
         // but we actually work after handleKeybindings, so it is tricky to make work
+    }
+
+    // calculator is reused between ticks, so it can remember target
+    private AttackTargetCalculator getCalculator(InteractionConfig config) {
+        assert mc.level != null;
+        assert mc.gameMode != null;
+        assert mc.player != null;
+
+        CachedCalculator cached = cachedCalculator;
+        if (cached != null && cached.level() == mc.level && cached.gameMode() == mc.gameMode && cached.player() == mc.player && cached.config().equals(config)) {
+            return cached.calculator();
+        }
+
+        // priority and filter read current state, so calculator doesn't need recreation when they change
+        AttackTargetCalculator calculator = AttackTargetCalculator.create(
+                mc.level, mc.gameMode, mc.player,
+                entity -> getPriority(settings.get(), entity),
+                this::matchesTargetPredicate,
+                config);
+        cachedCalculator = new CachedCalculator(mc.level, mc.gameMode, mc.player, config, calculator);
+        return calculator;
+    }
+
+    private boolean matchesTargetPredicate(Entity entity) {
+        TargetPredicate predicate = targetPredicate;
+        if (predicate != null && EventsScripting.INSTANCE.getSettings().get().enabled()) {
+            return predicate.test(entity.getId());
+        } else {
+            return true;
+        }
     }
 
     private void onClientTickEnd() {
@@ -135,6 +160,11 @@ public class KillAura implements Module {
     private void onPlayerLoggingIn(Connection connection) {
         ticks = 0;
         lastAttackTick = 0;
+    }
+
+    private void onPlayerLoggingOut() {
+        // calculator holds references to level and player
+        cachedCalculator = null;
     }
 
     private void onDimensionChange() {
@@ -175,6 +205,13 @@ public class KillAura implements Module {
     public interface TargetPredicate {
         boolean test(int entityId);
     }
+
+    private record CachedCalculator(
+            Level level,
+            MultiPlayerGameMode gameMode,
+            LocalPlayer player,
+            InteractionConfig config,
+            AttackTargetCalculator calculator) {}
 
     private static final class PredefinedPrioritiesWebApi extends WebApiBase {
 

@@ -12,7 +12,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.game.ServerboundPunchPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.component.AttackRange;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.entity.EntityTypeTest;
@@ -25,7 +24,13 @@ import java.util.concurrent.Future;
 @NullMarked
 public abstract class AttackTargetCalculator {
 
-    public abstract @Nullable Future<Void> calculate();
+    /**
+     * Called every tick after player aiStep while Kill Aura is enabled. Calculators with continuous rotation update
+     * rotation every tick, others do nothing when attack is not allowed.
+     * @param allowAttack {@code false} when attack is not possible in this tick, for example because of cooldown
+     * @return attack future, always {@code null} when {@code allowAttack} is {@code false}
+     */
+    public abstract @Nullable Future<Void> tick(boolean allowAttack);
 
     public static AttackTargetCalculator create(
             Level level, MultiPlayerGameMode gameMode, LocalPlayer player,
@@ -42,8 +47,14 @@ public abstract class AttackTargetCalculator {
                     yield new SimpleInstantRotationAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
                 }
             }
+            case CONTINUOUS_AUTO -> {
+                if (config.requiresLineOfSight()) {
+                    yield new LineOfSightContinuousRotationAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
+                } else {
+                    yield new SimpleContinuousRotationAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
+                }
+            }
             case PLAYER -> new PlayerAimModeAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
-            default -> new SearchAttackTargetCalculator(level, player, config);
         };
     }
 
