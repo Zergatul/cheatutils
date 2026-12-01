@@ -5,9 +5,9 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Counts consecutive ticks when rotation sent to the server hit the same entity. Vanilla sends attack before rotation
- * of the same tick, so requiring at least one previous tick means server already has rotation that hits the target
- * when attack arrives.
+ * Counts consecutive ticks when rotation sent to the server hit the same entity. Kill Aura sends attack after rotation
+ * of the same tick, so server always has rotation that hits the target when attack arrives. Requiring previous ticks
+ * means rotation was on the target for some time before the attack.
  */
 @NullMarked
 public final class TicksOnTarget {

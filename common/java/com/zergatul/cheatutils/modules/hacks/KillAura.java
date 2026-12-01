@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.modules.hacks;
 
 import com.zergatul.cheatutils.calculators.AttackTargetCalculator;
+import com.zergatul.cheatutils.calculators.AttackTracker;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.concurrent.ClientTickEndExecutor;
 import com.zergatul.cheatutils.configs.SettingHandle;
@@ -17,6 +18,7 @@ import com.zergatul.cheatutils.web.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.Connection;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -105,9 +107,6 @@ public class KillAura implements Module {
         if (allowAttack) {
             currentAttackTask = future;
         }
-
-        // TODO: disable manual attack in this tick, so we don't send 2 attacks per tick?
-        // but we actually work after handleKeybindings, so it is tricky to make work
     }
 
     // calculator is reused between ticks, so it can remember target
@@ -184,9 +183,18 @@ public class KillAura implements Module {
     private boolean shouldAttackNow(KillAuraConfig config) {
         assert mc.player != null;
 
-        ItemStack stack = mc.player.getItemInHand(InteractionHand.MAIN_HAND);
+        if (AttackTracker.INSTANCE.hasAttackedThisTick()) {
+            return false;
+        }
+
+        ItemStack heldItem = mc.player.getItemInHand(InteractionHand.MAIN_HAND);
+        if (heldItem.has(DataComponents.PIERCING_WEAPON)) {
+            // from Minecraft.startAttack(), piercing weapons use another packet
+            return false;
+        }
+
         // but server uses threshold 5?
-        if (mc.player.cannotAttackWithItem(stack, 0)) {
+        if (mc.player.cannotAttackWithItem(heldItem, 0)) {
             return false;
         }
 

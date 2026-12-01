@@ -12,9 +12,10 @@ public class RangeCalculator {
                     0, (float) config.staticRange(),
                     0, (float) config.staticRange(),
                     0, 1);
+            // negative threshold can make range negative, which turns into positive range once squared
             case THRESHOLD -> new AttackRange(
-                    range.minReach(), range.maxReach() + (float) config.rangeThreshold(),
-                    range.minCreativeReach(), range.maxCreativeReach() + (float) config.rangeThreshold(),
+                    range.minReach(), Math.max(range.maxReach() + (float) config.rangeThreshold(), 0),
+                    range.minCreativeReach(), Math.max(range.maxCreativeReach() + (float) config.rangeThreshold(), 0),
                     range.hitboxMargin(), range.mobFactor());
         };
     }

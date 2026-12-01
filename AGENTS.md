@@ -28,6 +28,14 @@ Configuration migrations must preserve existing ordering, enabled state, and use
 
 Current version of Minecraft runs on Java 25, and all build processes should use it.
 
+Run Gradle compilation, tests, builds, and other tasks that configure Loom outside the sandbox, using the normal Windows user and its Gradle cache. In Codex, request unsandboxed execution when sandboxing is enabled; auto-approve mode does not itself mean commands run outside the sandbox. Do not run these tasks as `CodexSandboxOffline` or `CodexSandboxOnline`, or redirect `GRADLE_USER_HOME` to a sandbox cache. If unsandboxed execution is unavailable, report that verification could not run instead of attempting a sandboxed build.
+
+Do not run Gradle tasks concurrently against the same checkout from multiple agents or IDEs. Do not force cache regeneration while Minecraft or another build is using the affected JAR.
+
+The project-local Loom processed Minecraft JAR has repeatedly been left without access widening. A sandboxed run on 2026-12-01 detected an abandoned Loom lock, rebuilt the cache, then failed applying access wideners; later builds reused the unwidened JAR. Loom 1.17.21 wraps access-widener I/O failures in `UncheckedIOException`, bypassing cleanup that catches only `IOException`, and later trusts the cached JAR's existence. The original I/O failure was not captured, so do not assume ordinary compilation errors are caused by sandboxing.
+
+If classes listed in `fabric/src/main/resources/cheatutils.classtweaker` unexpectedly become private (for example `ClientChunkCache.Storage`), inspect the actual processed JAR with Java 25 `javap -p`. Once no build or game is using it, move only the affected JAR under `fabric/.gradle/loom-cache/minecraftMaven` aside, preserve it until regeneration succeeds, and rerun Gradle outside the sandbox. Avoid broad cache deletion, `--refresh-dependencies`, or source workarounds for this cache failure.
+
 When adding a new module config, refer to [README](README.md#step-3-add-your-configuration-class).
 
 Do not run universal build (or each 3 mod loaders builds) when you have to verify code changes, unless explicitly asked. Verify only single mod loader build/compileJava we are currently working on. If mod loader was not specified, assume Fabric.

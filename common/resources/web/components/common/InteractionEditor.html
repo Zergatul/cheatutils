@@ -167,13 +167,13 @@
                         for this many ticks in a row.
                     </div>
                     <div>
-                        0 attacks right away, like vanilla click does.
-                        Vanilla sends attack before rotation of the same tick,
-                        so server receives rotation that hits the target only after the attack.
+                        0 attacks in the same tick rotation reaches the target.
+                        Server always receives rotation before the attack.
                     </div>
                     <div>
-                        1 or more makes sure server already has rotation that hits the target when attack arrives.
-                        This may help with strict anti-cheats, but delays every attack.
+                        1 or more keeps rotation on the target for previous ticks too, before attacking.
+                        This may help with anti-cheats that check how long you looked at the target,
+                        but delays attacks.
                     </div>
                 </template>
             </description>

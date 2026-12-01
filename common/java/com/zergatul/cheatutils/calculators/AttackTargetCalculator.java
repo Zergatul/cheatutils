@@ -90,8 +90,9 @@ public abstract class AttackTargetCalculator {
     }
 
     /**
-     * Attacks with current rotation when {@code delta} is zero, otherwise sets server rotation to
-     * {@code current + delta} first. Returns {@code null} if other module already set fake rotation.
+     * Sets server rotation to {@code current + delta} and attacks. Rotation is claimed even when {@code delta} is zero,
+     * so other modules don't replace rotation the attack relies on. Returns {@code null} if other module already set
+     * fake rotation.
      */
     protected static @Nullable Future<Void> createRotateAndAttackFuture(
             MultiPlayerGameMode gameMode,
@@ -100,10 +101,6 @@ public abstract class AttackTargetCalculator {
             Rotation current,
             Rotation delta
     ) {
-        if (delta.equals(Rotation.ZERO)) {
-            return createSimpleAttackFuture(gameMode, player, target);
-        }
-
         if (!FakeRotation.INSTANCE.setServerRotation(current.add(delta))) {
             // other module already set fake rotation
             return null;

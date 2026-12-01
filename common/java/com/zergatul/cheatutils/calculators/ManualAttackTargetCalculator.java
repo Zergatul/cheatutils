@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.calculators;
 
 import com.zergatul.cheatutils.configs.utility.InteractionConfig;
+import com.zergatul.cheatutils.controllers.FakeRotation;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
@@ -51,6 +52,13 @@ public class ManualAttackTargetCalculator extends AttackTargetCalculator {
 
         // counted even when attack is not allowed, so they accumulate during cooldown
         Entity target = findTarget();
+        if (target != null && !FakeRotation.INSTANCE.setServerRotation(player.getXRot(), player.getYHeadRot())) {
+            // other module sends another rotation in this tick, claiming player rotation keeps it from doing so
+            // later in the tick, since attack relies on player rotation
+            ticksOnTarget.update(null);
+            return null;
+        }
+
         int previousTicksOnTarget = ticksOnTarget.update(target);
         if (!allowAttack || target == null || previousTicksOnTarget < config.requiredTicksOnTarget()) {
             return null;

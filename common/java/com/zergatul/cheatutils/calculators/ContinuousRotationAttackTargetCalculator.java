@@ -141,8 +141,10 @@ public abstract class ContinuousRotationAttackTargetCalculator extends AttackTar
         }
         next = RotationStep.sameTurn(next, client);
 
-        // when next rotation is client rotation, vanilla sends it without our help
-        if (!next.equals(client) && !FakeRotation.INSTANCE.setServerRotation(next)) {
+        // when there is no target and next rotation is client rotation, vanilla sends it without our help;
+        // with target rotation is claimed even if it equals client rotation, because attack relies on it
+        boolean claim = aim != null || !next.equals(client);
+        if (claim && !FakeRotation.INSTANCE.setServerRotation(next)) {
             // other module owns rotation in this tick, next tick starts from what was actually sent
             ticksOnTarget.update(null);
             return null;
