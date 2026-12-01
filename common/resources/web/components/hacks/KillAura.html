@@ -15,12 +15,12 @@
             </legend>
             <div>
                 <div>
-                    <radio name="method" value="ConstDelay" v-model="config.delayMode" @change="update()">Constant Tick Delay</radio>
+                    <radio name="method" value="CONST_DELAY" v-model="config.delayMode" @change="update()">Constant Tick Delay</radio>
                 </div>
                 <div>
-                    <radio name="method" value="Cooldown" v-model="config.delayMode" @change="update()">Item Cooldown</radio>
+                    <radio name="method" value="COOLDOWN" v-model="config.delayMode" @change="update()">Item Cooldown</radio>
                 </div>
-                <div v-if="config.delayMode == 'ConstDelay'">
+                <div v-if="config.delayMode == 'CONST_DELAY'">
                     <div class="flex-row">
                         <span class="field-description">Tick Interval:</span>
                         <input type="text" class="w3" v-model="config.attackTickInterval" @change="update()">
@@ -34,7 +34,7 @@
                         </description>
                     </div>
                 </div>
-                <div v-if="config.delayMode == 'Cooldown'">
+                <div v-if="config.delayMode == 'COOLDOWN'">
                     <div class="flex-row">
                         <span class="field-description">Extra Ticks:</span>
                         <input type="text" class="w3" v-model="config.extraTicks" @change="update()">

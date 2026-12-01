@@ -14,19 +14,19 @@ import java.util.Objects;
 public record KillAuraConfig(
         boolean enabled,
         InteractionConfig attack,
-        String delayMode,
+        KillAuraDelayMode delayMode,
         int attackTickInterval,
         double extraTicks,
         ImmutableList<KillAuraPriorityEntry> priorities,
         boolean doNotAttackOnItemUse
 ) implements ImmutableConfig, ToggleableConfig<KillAuraConfig> {
 
-    public static final String ConstDelay = "ConstDelay";
-    public static final String Cooldown = "Cooldown";
-
     public KillAuraConfig {
         if (attack == null) {
             attack = InteractionConfig.defaults();
+        }
+        if (delayMode == null) {
+            delayMode = KillAuraDelayMode.CONST_DELAY;
         }
 
         attackTickInterval = MathUtils.clamp(attackTickInterval, 1, 100);
@@ -45,7 +45,7 @@ public record KillAuraConfig(
         return new Builder()
                 .enabled(false)
                 .attack(InteractionConfig.defaults())
-                .delayMode(ConstDelay)
+                .delayMode(KillAuraDelayMode.CONST_DELAY)
                 .attackTickInterval(5)
                 .extraTicks(0)
                 .priorities(ImmutableList.<KillAuraPriorityEntry>empty()
@@ -76,7 +76,7 @@ public record KillAuraConfig(
         return Builder.from(this).attack(attack).build();
     }
 
-    public KillAuraConfig withDelayMode(String delayMode) {
+    public KillAuraConfig withDelayMode(KillAuraDelayMode delayMode) {
         return Builder.from(this).delayMode(delayMode).build();
     }
 
@@ -100,7 +100,7 @@ public record KillAuraConfig(
 
         private boolean enabled;
         private InteractionConfig attack;
-        private String delayMode;
+        private KillAuraDelayMode delayMode;
         private int attackTickInterval;
         private double extraTicks;
         private ImmutableList<KillAuraPriorityEntry> priorities;
@@ -129,7 +129,7 @@ public record KillAuraConfig(
             return this;
         }
 
-        public Builder delayMode(String delayMode) {
+        public Builder delayMode(KillAuraDelayMode delayMode) {
             this.delayMode = delayMode;
             return this;
         }

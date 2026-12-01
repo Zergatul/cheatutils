@@ -7,6 +7,7 @@ import com.zergatul.cheatutils.concurrent.ClientTickEndExecutor;
 import com.zergatul.cheatutils.configs.SettingHandle;
 import com.zergatul.cheatutils.configs.Settings;
 import com.zergatul.cheatutils.configs.modules.KillAuraConfig;
+import com.zergatul.cheatutils.configs.modules.KillAuraDelayMode;
 import com.zergatul.cheatutils.configs.modules.KillAuraPredefinedPriority;
 import com.zergatul.cheatutils.configs.modules.KillAuraPredefinedPriorityEntry;
 import com.zergatul.cheatutils.configs.modules.KillAuraPriorityEntry;
@@ -202,7 +203,7 @@ public class KillAura implements Module {
             return false;
         }
 
-        if (KillAuraConfig.Cooldown.equals(config.delayMode())) {
+        if (config.delayMode() == KillAuraDelayMode.COOLDOWN) {
             return mc.player.getAttackStrengthScale((float) -config.extraTicks()) == 1;
         } else {
             return ticks - lastAttackTick >= config.attackTickInterval();

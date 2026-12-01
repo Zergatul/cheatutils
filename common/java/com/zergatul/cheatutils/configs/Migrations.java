@@ -10,6 +10,7 @@ import net.minecraft.world.entity.projectile.hurtingprojectile.Fireball;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -28,6 +29,7 @@ public class Migrations {
         migration8(element);
         migration9(element);
         migration10(element);
+        migration11(element);
     }
 
     private static void migration1(JsonElement element) {
@@ -339,6 +341,80 @@ public class Migrations {
         renameField(root, "logoutSpots", "logoutSpotsConfig");
         renameField(root, "monacoEditor", "monacoEditorConfig");
         renameField(root, "stepUp", "stepUpConfig");
+    }
+
+    // Kill Aura flat attack settings moved into "attack" InteractionConfig, delayMode became enum
+    private static void migration11(JsonElement element) {
+        if (!element.isJsonObject()) {
+            return;
+        }
+
+        JsonElement config = element.getAsJsonObject().get("killAuraConfig");
+        if (config == null || !config.isJsonObject()) {
+            return;
+        }
+
+        JsonObject killAura = config.getAsJsonObject();
+        String delayMode = getString(killAura, "delayMode");
+        if ("ConstDelay".equals(delayMode)) {
+            killAura.addProperty("delayMode", "CONST_DELAY");
+        }
+        if ("Cooldown".equals(delayMode)) {
+            killAura.addProperty("delayMode", "COOLDOWN");
+        }
+
+        if (killAura.has("attack")) {
+            return;
+        }
+
+        String[] oldFields = { "autoRotate", "overrideAttackRange", "maxRange", "maxHorizontalAngle", "maxVerticalAngle", "attackAll" };
+        if (Arrays.stream(oldFields).noneMatch(killAura::has)) {
+            // not created by previous version, let new defaults apply
+            return;
+        }
+
+        // fields missing or with unexpected values fall back to defaults of the old config
+        JsonObject attack = new JsonObject();
+        Boolean autoRotate = getBoolean(killAura, "autoRotate");
+        // old auto rotation sent rotation in the same tick as attack
+        attack.addProperty("aimMode", autoRotate == null || autoRotate ? "INSTANT" : "NONE");
+
+        Boolean overrideAttackRange = getBoolean(killAura, "overrideAttackRange");
+        Double maxRange = getDouble(killAura, "maxRange");
+        if (overrideAttackRange != null && overrideAttackRange) {
+            attack.addProperty("rangeMode", "STATIC");
+            attack.addProperty("staticRange", maxRange != null ? maxRange : 6);
+        }
+
+        // null means no limit
+        Double maxHorizontalAngle = getDouble(killAura, "maxHorizontalAngle");
+        Double maxVerticalAngle = getDouble(killAura, "maxVerticalAngle");
+        if (maxHorizontalAngle != null || maxVerticalAngle != null) {
+            attack.addProperty("limitAngleFromCrosshair", true);
+            attack.addProperty("maxXRotFromCrosshair", maxVerticalAngle != null ? maxVerticalAngle : 180);
+            attack.addProperty("maxYRotFromCrosshair", maxHorizontalAngle != null ? maxHorizontalAngle : 180);
+        }
+
+        killAura.add("attack", attack);
+        // attackAll has no replacement, attacking multiple entities per tick is not supported anymore
+        for (String field : oldFields) {
+            killAura.remove(field);
+        }
+    }
+
+    private static @Nullable String getString(JsonObject object, String name) {
+        JsonElement value = object.get(name);
+        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString() ? value.getAsString() : null;
+    }
+
+    private static @Nullable Boolean getBoolean(JsonObject object, String name) {
+        JsonElement value = object.get(name);
+        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean() ? value.getAsBoolean() : null;
+    }
+
+    private static @Nullable Double getDouble(JsonObject object, String name) {
+        JsonElement value = object.get(name);
+        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber() ? value.getAsDouble() : null;
     }
 
     private static @Nullable JsonObject migrateKillAuraPriorityEntry(JsonElement element) {
