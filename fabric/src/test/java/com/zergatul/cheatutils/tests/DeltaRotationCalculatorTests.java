@@ -365,7 +365,7 @@ public class DeltaRotationCalculatorTests {
         double dx = rotation.xRot() - center.xRot();
         double dy = Mth.wrapDegrees((double) rotation.yRot() - center.yRot());
         assertTrue(
-                Math.abs(dx) <= limits.xRotDelta() && Math.abs(dy) <= limits.yRotDelta(),
+                Math.abs(dx) <= limits.maxXRot() && Math.abs(dy) <= limits.maxYRot(),
                 "Rotation (" + rotation.xRot() + ", " + rotation.yRot() + ") is outside limits around (" + center.xRot() + ", " + center.yRot() + ")");
     }
 
@@ -383,8 +383,8 @@ public class DeltaRotationCalculatorTests {
         int steps = 150;
         for (int i = -steps; i <= steps; i++) {
             for (int j = -steps; j <= steps; j++) {
-                double x = center.xRot() + limits.xRotDelta() * i / steps;
-                double y = center.yRot() + limits.yRotDelta() * j / steps;
+                double x = center.xRot() + limits.maxXRot() * i / steps;
+                double y = center.yRot() + limits.maxYRot() * j / steps;
                 if (x < -90 || x > 90) {
                     continue;
                 }
@@ -412,8 +412,8 @@ public class DeltaRotationCalculatorTests {
         int steps = 100;
         for (int i = -steps; i <= steps; i++) {
             for (int j = -steps; j <= steps; j++) {
-                double dx = limits.xRotDelta() * i / steps;
-                double dy = limits.yRotDelta() * j / steps;
+                double dx = limits.maxXRot() * i / steps;
+                double dy = limits.maxYRot() * j / steps;
                 double x = current.xRot() + dx;
                 if (x < -90 || x > 90) {
                     continue;
@@ -452,7 +452,7 @@ public class DeltaRotationCalculatorTests {
                 if (dx * dx + dy * dy > limit * limit) {
                     continue;
                 }
-                if (limits != null && (Math.abs(dx) > limits.xRotDelta() || Math.abs(dy) > limits.yRotDelta())) {
+                if (limits != null && (Math.abs(dx) > limits.maxXRot() || Math.abs(dy) > limits.maxYRot())) {
                     continue;
                 }
 

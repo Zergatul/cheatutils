@@ -40,21 +40,22 @@ public abstract class AttackTargetCalculator {
     ) {
         return switch (config.aimMode()) {
             case NONE -> new SimpleAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
-            case INSTANT_AUTO -> {
+            case INSTANT -> {
                 if (config.requiresLineOfSight()) {
                     yield new LineOfSightInstantRotationAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
                 } else {
                     yield new SimpleInstantRotationAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
                 }
             }
-            case CONTINUOUS_AUTO -> {
+            // TODO: CONTINUOUS_VISIBLE is not implemented yet, it works the same as CONTINUOUS_SILENT
+            case CONTINUOUS_SILENT, CONTINUOUS_VISIBLE -> {
                 if (config.requiresLineOfSight()) {
                     yield new LineOfSightContinuousRotationAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
                 } else {
                     yield new SimpleContinuousRotationAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
                 }
             }
-            case PLAYER -> new PlayerAimModeAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
+            case MANUAL -> new ManualAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
         };
     }
 

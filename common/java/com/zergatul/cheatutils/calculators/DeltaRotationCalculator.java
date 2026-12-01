@@ -130,15 +130,15 @@ public class DeltaRotationCalculator {
             return search.result();
         }
 
-        double xRotDelta = Math.max(limits.xRotDelta() - LIMIT_EPSILON, 0);
-        double yRotDelta = Math.max(limits.yRotDelta() - LIMIT_EPSILON, 0);
-        double minXRot = Math.max(centerXRot - xRotDelta, -90);
-        double maxXRot = Math.min(centerXRot + xRotDelta, 90);
+        double maxXRotOffset = Math.max(limits.maxXRot() - LIMIT_EPSILON, 0);
+        double maxYRotOffset = Math.max(limits.maxYRot() - LIMIT_EPSILON, 0);
+        double minXRot = Math.max(centerXRot - maxXRotOffset, -90);
+        double maxXRot = Math.min(centerXRot + maxXRotOffset, 90);
         if (minXRot > maxXRot) {
             return null;
         }
 
-        Search constrained = new Search(position, xRot, yRot, centerYRot, minXRot, maxXRot, yRotDelta);
+        Search constrained = new Search(position, xRot, yRot, centerYRot, minXRot, maxXRot, maxYRotOffset);
         if (fromHits && constrained.contains(xRot, Mth.wrapDegrees(yRot - centerYRot), 0)) {
             return Rotation.ZERO;
         }

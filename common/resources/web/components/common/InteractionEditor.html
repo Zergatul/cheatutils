@@ -1,0 +1,245 @@
+<table class="interaction-editor" v-if="modelValue">
+    <tr>
+        <td>
+            <span class="field-description">Aim Mode:</span>
+        </td>
+        <td>
+            <select v-model="modelValue.aimMode" @change="update()">
+                <option value="NONE">None</option>
+                <option value="INSTANT">Instant</option>
+                <option value="CONTINUOUS_SILENT">Continuous (Silent)</option>
+                <option value="CONTINUOUS_VISIBLE">Continuous (Visible)</option>
+                <option value="MANUAL">Manual</option>
+            </select>
+        </td>
+        <td>
+            <description v-if="modelValue.aimMode == 'NONE'">
+                Attack without rotating
+                <template #additional>
+                    Attack is sent with rotation server already has.
+                    In other words, you attack the target while looking in other direction.
+                </template>
+            </description>
+            <description v-if="modelValue.aimMode == 'INSTANT'">
+                Rotate and attack in the same tick
+                <template #additional>
+                    Rotation towards the target is sent to the server only for one tick, together with the attack.
+                    Your view doesn't change.
+                </template>
+            </description>
+            <description v-if="modelValue.aimMode == 'CONTINUOUS_SILENT'">
+                Rotate with limited speed, on server only
+                <template #additional>
+                    <div>
+                        Rotation sent to the server turns towards the target with speed you specify,
+                        and attack happens when this rotation hits the target.
+                        Rotation process may span across multiple ticks.
+                    </div>
+                    <div>
+                        Your view doesn't change.
+                        When there is no target, rotation sent to the server smoothly returns to where you look.
+                    </div>
+                </template>
+            </description>
+            <description v-if="modelValue.aimMode == 'CONTINUOUS_VISIBLE'">
+                Rotate your view with limited speed
+                <template #additional>
+                    <div>
+                        Your view turns towards the target with speed you specify,
+                        and attack happens when you look at the target.
+                        Your mouse movements are added on top, similar to aim assist.
+                    </div>
+                    <div>
+                        Not implemented yet, currently works the same as Continuous (Silent).
+                    </div>
+                </template>
+            </description>
+            <description v-if="modelValue.aimMode == 'MANUAL'">
+                Attack when target is under crosshair
+                <template #additional>
+                    You aim yourself, no automatic rotations.
+                </template>
+            </description>
+        </td>
+    </tr>
+    <tr>
+        <td>
+            <span class="field-description">Range Mode:</span>
+        </td>
+        <td>
+            <select v-model="modelValue.rangeMode" @change="update()">
+                <option value="VANILLA">Vanilla</option>
+                <option value="STATIC">Static</option>
+                <option value="THRESHOLD">Threshold</option>
+            </select>
+        </td>
+        <td>
+            <description v-if="modelValue.rangeMode == 'VANILLA'">
+                Use actual attack range
+                <template #additional>
+                    Depends on item you hold, attributes, etc.
+                </template>
+            </description>
+            <description v-if="modelValue.rangeMode == 'STATIC'">
+                Use specified static attack range
+            </description>
+            <description v-if="modelValue.rangeMode == 'THRESHOLD'">
+                Use actual attack range + threshold
+                <template #additional>
+                    <div>
+                        Positive value extends attack range, negative shrinks it.
+                    </div>
+                    <div>
+                        Example: vanilla attack range with sword is 3. If threshold = 1,
+                        the module will attack when target is in 4 range.
+                    </div>
+                </template>
+            </description>
+        </td>
+    </tr>
+    <tr v-if="modelValue.rangeMode == 'STATIC'">
+        <td>
+            <span class="field-description">Static Range:</span>
+        </td>
+        <td>
+            <input type="text" class="w4" v-model="modelValue.staticRange">
+        </td>
+    </tr>
+    <tr v-if="modelValue.rangeMode == 'THRESHOLD'">
+        <td>
+            <span class="field-description">Range Threshold:</span>
+        </td>
+        <td>
+            <input type="text" class="w4" v-model="modelValue.rangeThreshold">
+        </td>
+        <td>
+            <description>
+                Vanilla server has threshold = 3
+            </description>
+        </td>
+    </tr>
+    <tr v-if="isContinuous">
+        <td>
+            <span class="field-description">X Rotation Speed:</span>
+        </td>
+        <td>
+            <input type="text" class="w4" v-model="modelValue.xRotSpeed">
+        </td>
+        <td>
+            <description>
+                Vertical speed, degrees per second
+                <template #additional>
+                    Maximum speed of rotation on X axis (up/down).
+                </template>
+            </description>
+        </td>
+    </tr>
+    <tr v-if="isContinuous">
+        <td>
+            <span class="field-description">Y Rotation Speed:</span>
+        </td>
+        <td>
+            <input type="text" class="w4" v-model="modelValue.yRotSpeed">
+        </td>
+        <td>
+            <description>
+                Horizontal speed, degrees per second
+                <template #additional>
+                    Maximum speed of rotation on Y axis (left/right).
+                </template>
+            </description>
+        </td>
+    </tr>
+    <tr v-if="usesTicksOnTarget">
+        <td>
+            <span class="field-description">Ticks on Target:</span>
+        </td>
+        <td>
+            <input type="text" class="w4" v-model="modelValue.requiredTicksOnTarget">
+        </td>
+        <td>
+            <description>
+                Ticks to look at target before attack
+                <template #additional>
+                    <div>
+                        Attack happens only after rotation sent to the server has been hitting the target
+                        for this many ticks in a row.
+                    </div>
+                    <div>
+                        0 attacks right away, like vanilla click does.
+                        Vanilla sends attack before rotation of the same tick,
+                        so server receives rotation that hits the target only after the attack.
+                    </div>
+                    <div>
+                        1 or more makes sure server already has rotation that hits the target when attack arrives.
+                        This may help with strict anti-cheats, but delays every attack.
+                    </div>
+                </template>
+            </description>
+        </td>
+    </tr>
+    <tr v-if="modelValue.aimMode != 'NONE'">
+        <td>
+            <span class="field-description">Require Line of Sight:</span>
+        </td>
+        <td>
+            <switch-checkbox v-model="modelValue.requiresLineOfSight" @change="update()"></switch-checkbox>
+        </td>
+        <td>
+            <description v-if="modelValue.requiresLineOfSight">
+                Don't attack through walls and entities
+            </description>
+            <description v-if="!modelValue.requiresLineOfSight">
+                Attack through walls and entities
+            </description>
+        </td>
+    </tr>
+    <tr v-if="modelValue.aimMode != 'MANUAL'">
+        <td>
+            <span class="field-description">Limit Angle From Crosshair:</span>
+        </td>
+        <td>
+            <switch-checkbox v-model="modelValue.limitAngleFromCrosshair" @change="update()"></switch-checkbox>
+        </td>
+        <td>
+            <description v-if="modelValue.limitAngleFromCrosshair">
+                Skip targets far from crosshair
+            </description>
+            <description v-if="!modelValue.limitAngleFromCrosshair">
+                Targets can be anywhere, even behind you
+            </description>
+        </td>
+    </tr>
+    <tr v-if="modelValue.aimMode != 'MANUAL' && modelValue.limitAngleFromCrosshair">
+        <td>
+            <span class="field-description">Max X Angle:</span>
+        </td>
+        <td>
+            <input type="text" class="w4" v-model="modelValue.maxXRotFromCrosshair">
+        </td>
+        <td>
+            <description>
+                Vertical limit, in degrees
+                <template #additional>
+                    Skip targets that require looking further than this angle up or down from your crosshair.
+                </template>
+            </description>
+        </td>
+    </tr>
+    <tr v-if="modelValue.aimMode != 'MANUAL' && modelValue.limitAngleFromCrosshair">
+        <td>
+            <span class="field-description">Max Y Angle:</span>
+        </td>
+        <td>
+            <input type="text" class="w4" v-model="modelValue.maxYRotFromCrosshair">
+        </td>
+        <td>
+            <description>
+                Horizontal limit, in degrees
+                <template #additional>
+                    Skip targets that require looking further than this angle left or right from your crosshair.
+                </template>
+            </description>
+        </td>
+    </tr>
+</table>

@@ -5,16 +5,16 @@ import com.zergatul.cheatutils.utils.Rotation;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-/** Max allowed rotation delta per axis, in degrees */
+/** Max allowed angle from the crosshair per axis, in degrees */
 @NullMarked
-public record RotationLimits(double xRotDelta, double yRotDelta) {
+public record RotationLimits(double maxXRot, double maxYRot) {
 
-    /** Returns {@code null} when {@code limitDeltaRotation} is disabled */
+    /** Returns {@code null} when {@code limitAngleFromCrosshair} is disabled */
     public static @Nullable RotationLimits from(InteractionConfig config) {
-        return config.limitDeltaRotation() ? new RotationLimits(config.xRotDelta(), config.yRotDelta()) : null;
+        return config.limitAngleFromCrosshair() ? new RotationLimits(config.maxXRotFromCrosshair(), config.maxYRotFromCrosshair()) : null;
     }
 
     public boolean contains(Rotation delta) {
-        return Math.abs(delta.xRot()) <= xRotDelta && Math.abs(delta.yRot()) <= yRotDelta;
+        return Math.abs(delta.xRot()) <= maxXRot && Math.abs(delta.yRot()) <= maxYRot;
     }
 }

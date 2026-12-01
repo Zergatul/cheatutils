@@ -149,6 +149,6 @@ export function createComponent(template) {
     components.add(args, 'Description');
     components.add(args, 'CodeBlock');
     components.add(args, 'AutoComplete');
-    components.add(args, 'InteractionSelector');
+    components.add(args, 'InteractionEditor');
     return withCss(import.meta.url, args);
 }

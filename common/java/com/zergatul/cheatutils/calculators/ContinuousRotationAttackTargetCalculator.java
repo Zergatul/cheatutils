@@ -42,6 +42,7 @@ public abstract class ContinuousRotationAttackTargetCalculator extends AttackTar
     protected final EntityFilter entityFilter;
     protected final InteractionConfig config;
 
+    private final TicksOnTarget ticksOnTarget = new TicksOnTarget();
     private @Nullable Entity target;
     private @Nullable Rotation previousClient;
 
@@ -61,7 +62,6 @@ public abstract class ContinuousRotationAttackTargetCalculator extends AttackTar
         this.config = config;
     }
 
-    // TODO: silentRotation=false is not supported yet, rotation is always silent
     @Override
     public @Nullable Future<Void> tick(boolean allowAttack) {
         Vec3 eyePosition = player.getEyePosition();
@@ -93,19 +93,29 @@ public abstract class ContinuousRotationAttackTargetCalculator extends AttackTar
         // when next rotation is client rotation, vanilla sends it without our help
         if (!next.equals(client) && !FakeRotation.INSTANCE.setServerRotation(next)) {
             // other module owns rotation in this tick, next tick starts from what was actually sent
+            ticksOnTarget.update(null);
             return null;
         }
 
-        if (!allowAttack || aim == null) {
+        if (aim == null) {
+            ticksOnTarget.update(null);
+            return null;
+        }
+
+        if (!allowAttack && config.requiredTicksOnTarget() == 0) {
+            // ticks on target are not used, skip ray cast
+            return null;
+        }
+
+        // counted even when attack is not allowed, so they accumulate during cooldown
+        boolean hits = picks(eyePosition, next, aim.entity(), maxReach);
+        int previousTicksOnTarget = ticksOnTarget.update(hits ? aim.entity() : null);
+        if (!allowAttack || !hits || previousTicksOnTarget < config.requiredTicksOnTarget()) {
             return null;
         }
 
         // server rotation can hit the target while being outside limits, for example after mouse flick
         if (limits != null && !limits.contains(RotationStep.delta(client, next))) {
-            return null;
-        }
-
-        if (!picks(eyePosition, next, aim.entity(), maxReach)) {
             return null;
         }
 

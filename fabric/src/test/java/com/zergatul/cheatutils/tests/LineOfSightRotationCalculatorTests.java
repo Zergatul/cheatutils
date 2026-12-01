@@ -126,14 +126,14 @@ public class LineOfSightRotationCalculatorTests {
                 eye,
                 Entity.calculateViewVector(current.xRot(), current.yRot()),
                 target.getBoundingBox().deflate(0.015625));
-        assertTrue(Math.abs(unobstructed.xRot()) > limits.xRotDelta());
+        assertTrue(Math.abs(unobstructed.xRot()) > limits.maxXRot());
         assertTrue(Math.abs(unobstructed.yRot()) < 1);
 
         Rotation delta = calculate(level, player, eye, current, target, RANGE, limits);
 
         assertNotNull(delta);
-        assertTrue(Math.abs(delta.xRot()) <= limits.xRotDelta());
-        assertTrue(Math.abs(delta.yRot()) <= limits.yRotDelta());
+        assertTrue(Math.abs(delta.xRot()) <= limits.maxXRot());
+        assertTrue(Math.abs(delta.yRot()) <= limits.maxYRot());
         assertPicks(level, player, eye, current, delta, target, RANGE);
     }
 
@@ -217,8 +217,8 @@ public class LineOfSightRotationCalculatorTests {
     }
 
     private static void assertWithin(Rotation rotation, Rotation center, RotationLimits limits) {
-        assertTrue(Math.abs(rotation.xRot() - center.xRot()) <= limits.xRotDelta());
-        assertTrue(Math.abs(Mth.wrapDegrees(rotation.yRot() - center.yRot())) <= limits.yRotDelta());
+        assertTrue(Math.abs(rotation.xRot() - center.xRot()) <= limits.maxXRot());
+        assertTrue(Math.abs(Mth.wrapDegrees(rotation.yRot() - center.yRot())) <= limits.maxYRot());
     }
 
     private static @Nullable Rotation calculate(
