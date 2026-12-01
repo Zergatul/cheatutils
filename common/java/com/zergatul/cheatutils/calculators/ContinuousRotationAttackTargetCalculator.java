@@ -1,10 +1,12 @@
 package com.zergatul.cheatutils.calculators;
 
+import com.zergatul.cheatutils.configs.utility.AimMode;
 import com.zergatul.cheatutils.configs.utility.InteractionConfig;
 import com.zergatul.cheatutils.controllers.FakeRotation;
 import com.zergatul.cheatutils.utils.Rotation;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
@@ -18,8 +20,9 @@ import java.util.List;
 import java.util.concurrent.Future;
 
 /**
- * Rotates server side rotation towards the target with limited speed every tick, and attacks when server rotation
- * hits the target. Rotation is silent: client rotation is never changed.
+ * Rotates towards the target with limited speed every tick, and attacks when rotation sent to the server hits the
+ * target. With {@code CONTINUOUS_VISIBLE} player view is rotated, see {@link #tickVisible}. With
+ * {@code CONTINUOUS_SILENT} only server side rotation is changed, described below.
  * <p>
  * Two rotations are involved:
  * <ul>
@@ -64,6 +67,54 @@ public abstract class ContinuousRotationAttackTargetCalculator extends AttackTar
 
     @Override
     public @Nullable Future<Void> tick(boolean allowAttack) {
+        if (config.aimMode() == AimMode.CONTINUOUS_VISIBLE) {
+            return tickVisible(allowAttack);
+        } else {
+            return tickSilent(allowAttack);
+        }
+    }
+
+    /**
+     * Rotates player view, so there is only one rotation. Limits are relative to current view, so once target is
+     * selected, it stays selected while view follows it. Player can break this by rotating away faster than module
+     * rotates towards the target.
+     */
+    private @Nullable Future<Void> tickVisible(boolean allowAttack) {
+        Vec3 eyePosition = player.getEyePosition();
+        Rotation client = new Rotation(player.getXRot(), player.getYHeadRot());
+        double maxReach = getAttackRange(player, config).maxReach();
+        RotationLimits limits = RotationLimits.from(config);
+
+        Aim aim = selectTarget(eyePosition, client, client, maxReach, limits);
+        target = aim != null ? aim.entity() : null;
+        if (aim == null) {
+            ticksOnTarget.update(null);
+            return null;
+        }
+
+        Rotation next = RotationStep.step(client, client.add(aim.delta()), config.xRotSpeed() / 20, config.yRotSpeed() / 20);
+        if (!next.equals(client)) {
+            // old rotation values are not touched, so rendering interpolates to new rotation during the next tick,
+            // while mouse movements are applied on top of it
+            float xRot = Mth.clamp(next.xRot(), -90, 90);
+            player.setXRot(xRot);
+            player.setYRot(next.yRot());
+            player.setYHeadRot(next.yRot());
+            next = new Rotation(xRot, next.yRot());
+        }
+
+        // claim rotation for this tick, so other modules don't replace rotation the attack relies on
+        if (!FakeRotation.INSTANCE.setServerRotation(next)) {
+            ticksOnTarget.update(null);
+            return null;
+        }
+
+        return readyToAttack(allowAttack, eyePosition, next, aim.entity(), maxReach)
+                ? createSimpleAttackFuture(gameMode, player, aim.entity())
+                : null;
+    }
+
+    private @Nullable Future<Void> tickSilent(boolean allowAttack) {
         Vec3 eyePosition = player.getEyePosition();
         Rotation client = new Rotation(player.getXRot(), player.getYHeadRot());
         Rotation lastSent = FakeRotation.INSTANCE.getLastSentRotation();
@@ -102,15 +153,7 @@ public abstract class ContinuousRotationAttackTargetCalculator extends AttackTar
             return null;
         }
 
-        if (!allowAttack && config.requiredTicksOnTarget() == 0) {
-            // ticks on target are not used, skip ray cast
-            return null;
-        }
-
-        // counted even when attack is not allowed, so they accumulate during cooldown
-        boolean hits = picks(eyePosition, next, aim.entity(), maxReach);
-        int previousTicksOnTarget = ticksOnTarget.update(hits ? aim.entity() : null);
-        if (!allowAttack || !hits || previousTicksOnTarget < config.requiredTicksOnTarget()) {
+        if (!readyToAttack(allowAttack, eyePosition, next, aim.entity(), maxReach)) {
             return null;
         }
 
@@ -120,6 +163,21 @@ public abstract class ContinuousRotationAttackTargetCalculator extends AttackTar
         }
 
         return createSimpleAttackFuture(gameMode, player, aim.entity());
+    }
+
+    /**
+     * Updates ticks on target with rotation sent in this tick. Ticks are counted even when attack is not allowed, so
+     * they accumulate during cooldown.
+     */
+    private boolean readyToAttack(boolean allowAttack, Vec3 eyePosition, Rotation sent, Entity entity, double maxReach) {
+        if (!allowAttack && config.requiredTicksOnTarget() == 0) {
+            // ticks on target are not used, skip ray cast
+            return false;
+        }
+
+        boolean hits = picks(eyePosition, sent, entity, maxReach);
+        int previousTicksOnTarget = ticksOnTarget.update(hits ? entity : null);
+        return allowAttack && hits && previousTicksOnTarget >= config.requiredTicksOnTarget();
     }
 
     /**

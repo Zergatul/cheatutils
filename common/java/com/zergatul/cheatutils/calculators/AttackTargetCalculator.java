@@ -47,7 +47,6 @@ public abstract class AttackTargetCalculator {
                     yield new SimpleInstantRotationAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
                 }
             }
-            // TODO: CONTINUOUS_VISIBLE is not implemented yet, it works the same as CONTINUOUS_SILENT
             case CONTINUOUS_SILENT, CONTINUOUS_VISIBLE -> {
                 if (config.requiresLineOfSight()) {
                     yield new LineOfSightContinuousRotationAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
