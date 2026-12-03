@@ -113,7 +113,7 @@ public class KillAuraConfigMigrationTests {
                 """);
 
         KillAuraConfig config = ConfigStore.INSTANCE.gson.fromJson(root.get("killAuraConfig"), KillAuraConfig.class);
-        assertEquals(KillAuraDelayMode.CONST_DELAY, config.delayMode());
+        assertEquals(KillAuraDelayMode.COOLDOWN, config.delayMode());
         assertEquals(AimMode.INSTANT, config.attack().aimMode());
         assertEquals(RangeMode.STATIC, config.attack().rangeMode());
         assertEquals(6, config.attack().staticRange());

@@ -26,7 +26,7 @@ public record KillAuraConfig(
             attack = InteractionConfig.defaults();
         }
         if (delayMode == null) {
-            delayMode = KillAuraDelayMode.CONST_DELAY;
+            delayMode = KillAuraDelayMode.COOLDOWN;
         }
 
         attackTickInterval = MathUtils.clamp(attackTickInterval, 1, 100);
@@ -45,7 +45,7 @@ public record KillAuraConfig(
         return new Builder()
                 .enabled(false)
                 .attack(InteractionConfig.defaults())
-                .delayMode(KillAuraDelayMode.CONST_DELAY)
+                .delayMode(KillAuraDelayMode.COOLDOWN)
                 .attackTickInterval(5)
                 .extraTicks(0)
                 .priorities(ImmutableList.<KillAuraPriorityEntry>empty()
