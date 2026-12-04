@@ -36,7 +36,7 @@ public final class ItemUseTicksOnTarget {
 
     private record Key(BlockPos pos, BlockPos clicked, Direction face, @Nullable RotationRequirement rotation) {
         Key(ItemUseTarget target) {
-            this(target.pos(), target.hit().getBlockPos(), target.hit().getDirection(), target.rotation());
+            this(target.pos(), target.clicked(), target.area().face(), target.rotation());
         }
     }
 }

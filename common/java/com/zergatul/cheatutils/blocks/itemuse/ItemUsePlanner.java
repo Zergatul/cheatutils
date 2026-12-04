@@ -9,15 +9,16 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Finds all ways to perform {@link ItemUseRequest} at position. Doesn't depend on aim mode and doesn't change any state.
@@ -77,35 +78,73 @@ public class ItemUsePlanner {
                 continue;
             }
 
-            Vec3 location = getHitLocation(pos, face, requirements.hitHeight());
-            targets.add(new ItemUseTarget(pos, new BlockHitResult(location, face, supportPos, false), requirements.rotation()));
+            HitArea area = getSupportArea(pos, support, supportPos, face, requirements.hitHeight());
+            targets.add(new ItemUseTarget(pos, supportPos, area, requirements.rotation()));
         }
 
         if (targets.isEmpty() && config.attachToAir() && isInRange(pos)) {
             // clicking on replaceable block places into it (BlockPlaceContext.replaceClicked),
             // clicked face and hit location affect orientation the same way as with real support
             for (Direction face : requirements.faces()) {
-                Vec3 location = getHitLocation(pos, face, requirements.hitHeight());
-                targets.add(new ItemUseTarget(pos, new BlockHitResult(location, face, pos, false), requirements.rotation()));
+                // side of the position where support would be
+                HitArea side = HitArea.of(new AABB(pos), face.getOpposite(), false);
+                HitArea area = new HitArea(face, side.box(), false).withHeight(requirements.hitHeight(), pos.getY());
+                targets.add(new ItemUseTarget(pos, pos, Objects.requireNonNull(area), requirements.rotation()));
             }
         }
 
         // TODO: better preference, for example closest to current server rotation
         Vec3 eye = player.getEyePosition();
-        targets.sort(Comparator.comparingDouble(t -> t.hit().getLocation().distanceToSqr(eye)));
+        targets.sort(Comparator.comparingDouble(t -> t.area().center().distanceToSqr(eye)));
         return targets;
     }
 
     private List<ItemUseTarget> planUseOn(BlockPos pos) {
-        if (level.getBlockState(pos).isAir() || !isInRange(pos)) {
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir() || !isInRange(pos)) {
             return List.of();
         }
 
-        // click on the face looking towards player
-        Vec3 center = Vec3.atCenterOf(pos);
-        Direction face = Direction.getApproximateNearest(player.getEyePosition().subtract(center));
-        Vec3 location = center.relative(face, 0.5);
-        return List.of(new ItemUseTarget(pos, new BlockHitResult(location, face, pos, false), null));
+        // faces player can see, face pointing towards player goes first
+        Vec3 eye = player.getEyePosition();
+        Vec3 offset = eye.subtract(Vec3.atCenterOf(pos));
+        AABB bounds = getOutlineBounds(state, pos);
+        List<ItemUseTarget> targets = new ArrayList<>();
+        for (Direction face : Direction.values()) {
+            if (getFaceOffset(offset, face) > 0.5) {
+                targets.add(new ItemUseTarget(pos, pos, HitArea.of(bounds, face, true), null));
+            }
+        }
+        targets.sort(Comparator.comparingDouble(t -> -getFaceOffset(offset, t.area().face())));
+        return targets;
+    }
+
+    /** Distance from block center to the point along face normal, more than 0.5 when point is in front of the face */
+    private static double getFaceOffset(Vec3 offset, Direction face) {
+        return offset.get(face.getAxis()) * face.getAxisDirection().getStep();
+    }
+
+    /** Clicked face of the support outline, so aim modes look at the block itself, not at empty part of its cell */
+    private HitArea getSupportArea(BlockPos pos, BlockState support, BlockPos supportPos, Direction face, HitHeight height) {
+        HitArea area = HitArea.of(getOutlineBounds(support, supportPos), face, true).withHeight(height, pos.getY());
+        if (area != null) {
+            return area;
+        }
+
+        // outline doesn't have required half, for example side of bottom slab with top half required;
+        // server accepts any location near clicked block, so use cell face
+        return Objects.requireNonNull(HitArea.of(new AABB(supportPos), face, true).withHeight(height, pos.getY()));
+    }
+
+    private AABB getOutlineBounds(BlockState state, BlockPos pos) {
+        VoxelShape shape = state.getShape(level, pos, CollisionContext.of(player));
+        AABB cell = new AABB(pos);
+        if (shape.isEmpty()) {
+            return cell;
+        }
+        // part of outline sticking out of the cell doesn't belong to clicked face
+        AABB bounds = shape.bounds().move(pos);
+        return bounds.intersects(cell) ? bounds.intersect(cell) : cell;
     }
 
     private boolean canPlace(BlockPos pos, @Nullable BlockState state) {
@@ -141,19 +180,6 @@ public class ItemUsePlanner {
                 block instanceof BellBlock ||
                 block instanceof DaylightDetectorBlock ||
                 block instanceof SignBlock;
-    }
-
-    private static Vec3 getHitLocation(BlockPos pos, Direction face, HitHeight height) {
-        // point on the boundary between supporting block and pos
-        Vec3 center = Vec3.atCenterOf(pos).relative(face.getOpposite(), 0.5);
-        if (face.getAxis().isVertical()) {
-            return center;
-        }
-        return switch (height) {
-            case ANY -> center;
-            case LOWER -> center.add(0, -0.25, 0);
-            case UPPER -> center.add(0, 0.25, 0);
-        };
     }
 
     /** Server checks distance from eyes to clicked block, with 1 block buffer we don't use */

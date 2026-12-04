@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.calculators;
 
 import com.zergatul.cheatutils.utils.Rotation;
+import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -24,6 +25,7 @@ public sealed interface ItemUseAim {
      * for {@code ItemUseCalculator.getRequiredTicks} previous ticks.
      * @param rotation {@code null} when client rotation already satisfies target. Calculator still reserves client
      *                 rotation when target has rotation requirement, so another module doesn't change it
+     * @param hit sent in {@code ServerboundUseItemOnPacket}
      */
-    record OnTarget(@Nullable Rotation rotation) implements ItemUseAim {}
+    record OnTarget(@Nullable Rotation rotation, BlockHitResult hit) implements ItemUseAim {}
 }

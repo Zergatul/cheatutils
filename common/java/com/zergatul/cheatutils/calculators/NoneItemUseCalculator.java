@@ -40,10 +40,10 @@ public class NoneItemUseCalculator extends ItemUseCalculator {
 
         RotationRequirement requirement = target.rotation();
         if (requirement == null) {
-            return new ItemUseAim.OnTarget(null);
+            return new ItemUseAim.OnTarget(null, target.hit());
         }
 
         // closest returns client rotation when it already satisfies requirement
-        return new ItemUseAim.OnTarget(requirement.closest(client));
+        return new ItemUseAim.OnTarget(requirement.closest(client), target.hit());
     }
 }

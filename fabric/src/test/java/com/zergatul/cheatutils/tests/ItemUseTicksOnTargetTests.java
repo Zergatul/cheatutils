@@ -1,5 +1,6 @@
 package com.zergatul.cheatutils.tests;
 
+import com.zergatul.cheatutils.blocks.itemuse.HitArea;
 import com.zergatul.cheatutils.blocks.itemuse.ItemUseTarget;
 import com.zergatul.cheatutils.blocks.itemuse.RotationRequirement;
 import com.zergatul.cheatutils.calculators.ItemUseTicksOnTarget;
@@ -7,8 +8,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.Bootstrap;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -33,12 +33,13 @@ public class ItemUseTicksOnTargetTests {
     }
 
     @Test
-    public void ignoresHitLocation() {
+    public void ignoresHitArea() {
         ItemUseTicksOnTarget ticks = new ItemUseTicksOnTarget();
         BlockPos pos = new BlockPos(0, 1, 0);
 
-        ticks.update(new ItemUseTarget(pos, new BlockHitResult(new Vec3(0.5, 1, 0.5), Direction.UP, pos.below(), false), null));
-        assertEquals(1, ticks.update(new ItemUseTarget(pos, new BlockHitResult(new Vec3(0.3, 1, 0.7), Direction.UP, pos.below(), false), null)));
+        ticks.update(new ItemUseTarget(pos, pos.below(), HitArea.of(new AABB(pos.below()), Direction.UP, true), null));
+        // bottom slab support has lower face
+        assertEquals(1, ticks.update(new ItemUseTarget(pos, pos.below(), HitArea.of(new AABB(pos.below()).setMaxY(0.5), Direction.UP, true), null)));
     }
 
     @Test
@@ -73,7 +74,6 @@ public class ItemUseTicksOnTargetTests {
     private static ItemUseTarget target(Direction face, @Nullable RotationRequirement rotation) {
         BlockPos pos = new BlockPos(0, 1, 0);
         BlockPos clicked = pos.relative(face.getOpposite());
-        Vec3 location = Vec3.atCenterOf(clicked).relative(face, 0.5);
-        return new ItemUseTarget(pos, new BlockHitResult(location, face, clicked, false), rotation);
+        return new ItemUseTarget(pos, clicked, HitArea.of(new AABB(clicked), face, true), rotation);
     }
 }

@@ -66,7 +66,7 @@ public class Schematica implements Module {
     private CachedCalculator cachedCalculator;
 
     private Schematica() {
-        Events.RawChunkUnloaded.add(this::onChunkLoaded);
+        Events.RawChunkLoaded.add(this::onChunkLoaded);
         Events.RawBlockUpdated.add(this::onBlockUpdated);
         Events.AfterPlayerAiStep.add(this::onAfterPlayerAiStep);
         Events.AfterRenderWorld.add(this::onRender);
@@ -747,7 +747,13 @@ public class Schematica implements Module {
         }
 
         public void onBlockUpdated(BlockUpdateEvent event) {
-            long chunkIndex = blockToChunkIndex(event.pos().getX(), event.pos().getZ());
+            // sections cover whole 16x16x16 area, but only positions inside schematic bounds should be tracked
+            BlockPos pos = event.pos();
+            if (pos.getX() < x1 || pos.getX() >= x2 || pos.getY() < y1 || pos.getY() >= y2 || pos.getZ() < z1 || pos.getZ() >= z2) {
+                return;
+            }
+
+            long chunkIndex = blockToChunkIndex(pos.getX(), pos.getZ());
             Chunk chunk = chunks.get(chunkIndex);
             if (chunk != null) {
                 chunk.onBlockUpdated(event);

@@ -12,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -83,7 +84,7 @@ public abstract class ItemUseCalculator {
 
         current = selection.pos();
         ItemUseTarget target = selection.target();
-        boolean onTarget = selection.aim() instanceof ItemUseAim.OnTarget;
+        ItemUseAim.OnTarget onTarget = selection.aim() instanceof ItemUseAim.OnTarget found ? found : null;
         Rotation rotation = switch (selection.aim()) {
             case ItemUseAim.Aiming aiming -> aiming.rotation();
             // block orientation depends on rotation server has when item use arrives,
@@ -99,10 +100,10 @@ public abstract class ItemUseCalculator {
             return;
         }
 
-        int previous = ticksOnTarget.update(onTarget ? target : null);
-        boolean used = actionReady && onTarget && previous >= getRequiredTicks(target);
+        int previous = ticksOnTarget.update(onTarget != null ? target : null);
+        boolean used = actionReady && onTarget != null && previous >= getRequiredTicks(target);
         if (used) {
-            use(selection.request().item(), target);
+            use(selection.request().item(), onTarget.hit());
             current = null;
         }
 
@@ -190,7 +191,7 @@ public abstract class ItemUseCalculator {
         return selection.aim() instanceof ItemUseAim.OnTarget && getRequiredTicks(selection.target()) == 0;
     }
 
-    private void use(ItemSource source, ItemUseTarget target) {
+    private void use(ItemSource source, BlockHitResult hit) {
         // item use goes after rotation packet, same as Kill Aura attack
         AfterSendPlayerPosExecutor.INSTANCE.execute(() -> {
             // item is prepared right before use, so queued uses can't change selected slot for each other
@@ -199,7 +200,7 @@ public abstract class ItemUseCalculator {
                 return;
             }
 
-            InteractionResult result = gameMode.useItemOn(player, hand, target.hit());
+            InteractionResult result = gameMode.useItemOn(player, hand, hit);
             if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.PREDICTED) {
                 player.swing(hand, player.getItemInHand(hand).getInteractAnimation(), false);
             }
