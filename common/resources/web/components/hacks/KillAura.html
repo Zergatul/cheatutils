@@ -53,7 +53,7 @@
             <legend>
                 Attack Settings
             </legend>
-            <interaction-editor v-model="config.attack" @change="update()"></interaction-editor>
+            <interaction-editor v-model="config.attack" :actions="['attack']" @change="update()"></interaction-editor>
         </fieldset>
 
         <fieldset>

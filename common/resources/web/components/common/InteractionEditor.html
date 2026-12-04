@@ -243,4 +243,70 @@
             </description>
         </td>
     </tr>
+    <tr v-if="hasAction('use-item')">
+        <td>
+            <span class="field-description">Action Interval:</span>
+        </td>
+        <td>
+            <input type="text" class="w4" v-model="modelValue.actionIntervalTicks">
+        </td>
+        <td>
+            <description>
+                Minimum ticks between item uses
+                <template #additional>
+                    <div>
+                        Module starts new item use at most once in this many ticks.
+                        Can be fractional, 1.5 means 2 uses per 3 ticks.
+                        Minimum value is 1, only one item use per tick is supported.
+                    </div>
+                    <div>
+                        Rotation still updates every tick.
+                    </div>
+                </template>
+            </description>
+        </td>
+    </tr>
+    <tr v-if="hasAction('use-item')">
+        <td>
+            <span class="field-description">Inventory Transfer Slots:</span>
+        </td>
+        <td>
+            <hotbar-slot-selector v-model="modelValue.inventoryTransferSlots" @change="update()"></hotbar-slot-selector>
+        </td>
+        <td>
+            <description>
+                Hotbar slots for items from inventory
+                <template #additional>
+                    <div>
+                        Items already on hotbar are used from any slot.
+                    </div>
+                    <div>
+                        When required item is only in inventory, it is moved into one of selected slots,
+                        least recently used one.
+                        When no slots selected, items from inventory are not used.
+                    </div>
+                </template>
+            </description>
+        </td>
+    </tr>
+    <tr v-if="hasAction('use-item')">
+        <td>
+            <span class="field-description">Attach to Air:</span>
+        </td>
+        <td>
+            <switch-checkbox v-model="modelValue.attachToAir" @change="update()"></switch-checkbox>
+        </td>
+        <td>
+            <description v-if="modelValue.attachToAir">
+                Place blocks without support
+                <template #additional>
+                    Blocks can be placed even when there is no neighbor block to click on.
+                    Some anti-cheats may not allow this.
+                </template>
+            </description>
+            <description v-if="!modelValue.attachToAir">
+                Place blocks only next to existing blocks
+            </description>
+        </td>
+    </tr>
 </table>

@@ -1,7 +1,11 @@
 package com.zergatul.cheatutils.configs.utility;
 
+import com.zergatul.cheatutils.collections.ImmutableList;
 import com.zergatul.cheatutils.configs.ImmutableConfig;
 import com.zergatul.cheatutils.utils.MathUtils;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Unified config to control how different modules handle interactions
@@ -17,6 +21,9 @@ import com.zergatul.cheatutils.utils.MathUtils;
  * @param limitAngleFromCrosshair Ignore targets too far from crosshair
  * @param maxXRotFromCrosshair Maximum X angle between crosshair and rotation that hits the target
  * @param maxYRotFromCrosshair Maximum Y angle between crosshair and rotation that hits the target
+ * @param inventoryTransferSlots Only for using items; which hotbar slots to use to auto-refill items from inventory
+ * @param attachToAir Only for using items; should we allow to place blocks with no support
+ * @param actionIntervalTicks Only for using items; minimum interval between item uses, at least 1 tick; can be fractional
  */
 public record InteractionConfig(
     AimMode aimMode,
@@ -29,7 +36,10 @@ public record InteractionConfig(
     boolean requiresLineOfSight,
     boolean limitAngleFromCrosshair,
     double maxXRotFromCrosshair,
-    double maxYRotFromCrosshair
+    double maxYRotFromCrosshair,
+    ImmutableList<Integer> inventoryTransferSlots,
+    boolean attachToAir,
+    double actionIntervalTicks
 ) implements ImmutableConfig {
 
     public InteractionConfig {
@@ -50,6 +60,10 @@ public record InteractionConfig(
         // because of this the lowest value we allow is 1
         maxXRotFromCrosshair = MathUtils.clamp(maxXRotFromCrosshair, 1, 180);
         maxYRotFromCrosshair = MathUtils.clamp(maxYRotFromCrosshair, 1, 180);
+
+        inventoryTransferSlots = sanitizeInventoryTransferSlots(inventoryTransferSlots);
+        // at most one item use per tick: different targets may need different rotations, and only one rotation is sent per tick
+        actionIntervalTicks = MathUtils.clamp(actionIntervalTicks, 1, 100);
     }
 
     public static InteractionConfig defaults() {
@@ -65,7 +79,32 @@ public record InteractionConfig(
                 .limitAngleFromCrosshair(false)
                 .maxXRotFromCrosshair(90)
                 .maxYRotFromCrosshair(90)
+                .inventoryTransferSlots(ImmutableList.<Integer>empty().add(9))
+                .attachToAir(false)
+                .actionIntervalTicks(1)
                 .build();
+    }
+
+    private static ImmutableList<Integer> sanitizeInventoryTransferSlots(ImmutableList<Integer> list) {
+        if (list == null) {
+            return ImmutableList.empty();
+        }
+
+        boolean[] slots = new boolean[9];
+        for (int slot : list) {
+            if (1 <= slot && slot <= 9) {
+                slots[slot - 1] = true;
+            }
+        }
+
+        List<Integer> sanitized = new ArrayList<>(9);
+        for (int i = 0; i < 9; i++) {
+            if (slots[i]) {
+                sanitized.add(i + 1);
+            }
+        }
+
+        return new ImmutableList<>(sanitized);
     }
 
     // <generated-code>
@@ -114,6 +153,18 @@ public record InteractionConfig(
         return Builder.from(this).maxYRotFromCrosshair(maxYRotFromCrosshair).build();
     }
 
+    public InteractionConfig withInventoryTransferSlots(ImmutableList<Integer> inventoryTransferSlots) {
+        return Builder.from(this).inventoryTransferSlots(inventoryTransferSlots).build();
+    }
+
+    public InteractionConfig withAttachToAir(boolean attachToAir) {
+        return Builder.from(this).attachToAir(attachToAir).build();
+    }
+
+    public InteractionConfig withActionIntervalTicks(double actionIntervalTicks) {
+        return Builder.from(this).actionIntervalTicks(actionIntervalTicks).build();
+    }
+
     public static class Builder {
 
         private AimMode aimMode;
@@ -127,6 +178,9 @@ public record InteractionConfig(
         private boolean limitAngleFromCrosshair;
         private double maxXRotFromCrosshair;
         private double maxYRotFromCrosshair;
+        private ImmutableList<Integer> inventoryTransferSlots;
+        private boolean attachToAir;
+        private double actionIntervalTicks;
 
         private Builder() {}
 
@@ -142,7 +196,10 @@ public record InteractionConfig(
                     .requiresLineOfSight(config.requiresLineOfSight)
                     .limitAngleFromCrosshair(config.limitAngleFromCrosshair)
                     .maxXRotFromCrosshair(config.maxXRotFromCrosshair)
-                    .maxYRotFromCrosshair(config.maxYRotFromCrosshair);
+                    .maxYRotFromCrosshair(config.maxYRotFromCrosshair)
+                    .inventoryTransferSlots(config.inventoryTransferSlots)
+                    .attachToAir(config.attachToAir)
+                    .actionIntervalTicks(config.actionIntervalTicks);
         }
 
         public Builder aimMode(AimMode aimMode) {
@@ -200,8 +257,23 @@ public record InteractionConfig(
             return this;
         }
 
+        public Builder inventoryTransferSlots(ImmutableList<Integer> inventoryTransferSlots) {
+            this.inventoryTransferSlots = inventoryTransferSlots;
+            return this;
+        }
+
+        public Builder attachToAir(boolean attachToAir) {
+            this.attachToAir = attachToAir;
+            return this;
+        }
+
+        public Builder actionIntervalTicks(double actionIntervalTicks) {
+            this.actionIntervalTicks = actionIntervalTicks;
+            return this;
+        }
+
         public InteractionConfig build() {
-            return new InteractionConfig(aimMode, rangeMode, staticRange, rangeThreshold, xRotSpeed, yRotSpeed, requiredTicksOnTarget, requiresLineOfSight, limitAngleFromCrosshair, maxXRotFromCrosshair, maxYRotFromCrosshair);
+            return new InteractionConfig(aimMode, rangeMode, staticRange, rangeThreshold, xRotSpeed, yRotSpeed, requiredTicksOnTarget, requiresLineOfSight, limitAngleFromCrosshair, maxXRotFromCrosshair, maxYRotFromCrosshair, inventoryTransferSlots, attachToAir, actionIntervalTicks);
         }
     }
 

@@ -10,10 +10,19 @@ export function createComponent(template) {
         props: {
             modelValue: {
                 required: true
+            },
+            // which actions module performs with this config: 'attack', 'use-item'
+            actions: {
+                type: Array,
+                required: true
             }
         },
         setup(props, { emit }) {
-            const { modelValue } = toRefs(props);
+            const { modelValue, actions } = toRefs(props);
+
+            const hasAction = action => {
+                return actions.value?.includes(action) ?? false;
+            };
 
             const isContinuous = computed(() => {
                 const aimMode = modelValue.value?.aimMode;
@@ -32,6 +41,7 @@ export function createComponent(template) {
                 modelValue,
                 isContinuous,
                 usesTicksOnTarget,
+                hasAction,
                 update,
             };
         }
@@ -39,6 +49,7 @@ export function createComponent(template) {
 
     components.add(args, 'SwitchCheckbox');
     components.add(args, 'Description');
+    components.add(args, 'HotbarSlotSelector');
 
     return withCss(import.meta.url, args);
 }

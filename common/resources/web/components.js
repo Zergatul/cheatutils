@@ -20,6 +20,7 @@ const components = {
     FontPicker: getComponent('common/FontPicker'),
     Description: getComponent('common/Description'),
     InteractionEditor: getComponent('common/InteractionEditor'),
+    HotbarSlotSelector: getComponent('common/HotbarSlotSelector'),
 };
 
 export { components }

@@ -1,0 +1,103 @@
+package com.zergatul.cheatutils.blocks.itemuse;
+
+import com.zergatul.cheatutils.collections.ImmutableList;
+import com.zergatul.cheatutils.utils.InventorySlot;
+import com.zergatul.cheatutils.utils.InventoryUtils;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+
+import java.util.Arrays;
+import java.util.function.Predicate;
+
+/**
+ * Replacement for {@link com.zergatul.cheatutils.utils.SlotSelector} which works with {@link ItemSource}
+ * and {@code InteractionConfig.inventoryTransferSlots}
+ */
+@NullMarked
+public class ItemSelector {
+
+    private final long[] lastSlotUsage = new long[9];
+
+    public ItemSelector() {
+        Arrays.fill(lastSlotUsage, Long.MIN_VALUE);
+    }
+
+    /** Planning check, doesn't change anything */
+    public boolean isAvailable(Player player, ItemSource source, ImmutableList<Integer> transferSlots) {
+        return switch (source) {
+            case ItemSource.Hand _ -> true;
+            case ItemSource.Matching matching -> {
+                Inventory inventory = player.getInventory();
+                yield findSlot(inventory, matching.predicate(), 0, 9) >= 0 ||
+                        (!transferSlots.isEmpty() && findSlot(inventory, matching.predicate(), 9, 36) >= 0);
+            }
+        };
+    }
+
+    /**
+     * Called right before item use. May change selected slot and move items from inventory.
+     * @return hand to use, {@code null} when item is not available
+     */
+    public @Nullable InteractionHand prepare(LocalPlayer player, ItemSource source, ImmutableList<Integer> transferSlots) {
+        return switch (source) {
+            case ItemSource.Hand hand -> hand.hand();
+            case ItemSource.Matching matching -> {
+                int slot = selectSlot(player.getInventory(), matching.predicate(), transferSlots);
+                if (slot < 0) {
+                    yield null;
+                }
+                player.getInventory().setSelectedSlot(slot);
+                yield InteractionHand.MAIN_HAND;
+            }
+        };
+    }
+
+    private int selectSlot(Inventory inventory, Predicate<ItemStack> predicate, ImmutableList<Integer> transferSlots) {
+        if (predicate.test(inventory.getSelectedItem())) {
+            return markUsed(inventory.getSelectedSlot());
+        }
+
+        int slot = findSlot(inventory, predicate, 0, 9);
+        if (slot >= 0) {
+            return markUsed(slot);
+        }
+
+        if (transferSlots.isEmpty()) {
+            return -1;
+        }
+
+        slot = findSlot(inventory, predicate, 9, 36);
+        if (slot < 0) {
+            return -1;
+        }
+
+        int destination = transferSlots.get(0) - 1;
+        for (int transferSlot : transferSlots) {
+            if (lastSlotUsage[transferSlot - 1] < lastSlotUsage[destination]) {
+                destination = transferSlot - 1;
+            }
+        }
+
+        InventoryUtils.moveItemStack(new InventorySlot(slot), new InventorySlot(destination));
+        return markUsed(destination);
+    }
+
+    private int markUsed(int slot) {
+        lastSlotUsage[slot] = System.nanoTime();
+        return slot;
+    }
+
+    private static int findSlot(Inventory inventory, Predicate<ItemStack> predicate, int from, int to) {
+        for (int i = from; i < to; i++) {
+            if (predicate.test(inventory.getItem(i))) {
+                return i;
+            }
+        }
+        return -1;
+    }
+}

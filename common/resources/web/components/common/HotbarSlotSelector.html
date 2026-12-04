@@ -1,0 +1,6 @@
+<div class="hotbar-slot-selector">
+    <label v-for="slot in 9" :key="slot" :title="'Slot ' + slot">
+        <input type="checkbox" :checked="isChecked(slot)" @change="onChange(slot, $event)">
+        <span>{{ slot }}</span>
+    </label>
+</div>

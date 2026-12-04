@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.calculators;
 
 import com.zergatul.cheatutils.configs.utility.InteractionConfig;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.component.AttackRange;
 
 public class RangeCalculator {
@@ -17,6 +18,14 @@ public class RangeCalculator {
                     range.minReach(), Math.max(range.maxReach() + (float) config.rangeThreshold(), 0),
                     range.minCreativeReach(), Math.max(range.maxCreativeReach() + (float) config.rangeThreshold(), 0),
                     range.hitboxMargin(), range.mobFactor());
+        };
+    }
+
+    public static double getBlockInteractionRange(Player player, InteractionConfig config) {
+        return switch (config.rangeMode()) {
+            case VANILLA -> player.blockInteractionRange();
+            case STATIC -> config.staticRange();
+            case THRESHOLD -> Math.max(player.blockInteractionRange() + config.rangeThreshold(), 0);
         };
     }
 }

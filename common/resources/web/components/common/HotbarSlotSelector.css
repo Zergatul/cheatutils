@@ -1,0 +1,40 @@
+div.hotbar-slot-selector {
+    display: inline-flex;
+    vertical-align: middle;
+    gap: 0.15em;
+    padding: 0.15em;
+    background: var(--color8);
+    user-select: none;
+}
+
+div.hotbar-slot-selector > label {
+    cursor: pointer;
+}
+
+div.hotbar-slot-selector > label > input[type=checkbox] {
+    display: none;
+}
+
+div.hotbar-slot-selector > label > span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 1.8em;
+    height: 1.8em;
+    background: var(--color6);
+    color: var(--color1);
+    border: 0.15em solid var(--color4);
+    transition: background 0.2s, border-color 0.2s;
+}
+
+div.hotbar-slot-selector > label:hover > span {
+    background: var(--color4);
+}
+
+div.hotbar-slot-selector > label > input:checked + span {
+    background: var(--color7);
+    color: var(--color2);
+    border-color: var(--color2);
+    font-weight: bold;
+}

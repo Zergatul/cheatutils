@@ -270,6 +270,7 @@ export function createComponent(template) {
     components.add(args, 'Radio');
     components.add(args, 'SwitchCheckbox');
     components.add(args, 'AutoComplete');
+    components.add(args, 'InteractionEditor');
 
     return withCss(import.meta.url, args);
 }
