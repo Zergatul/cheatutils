@@ -14,17 +14,30 @@
         </td>
         <td>
             <description v-if="modelValue.aimMode == 'NONE'">
-                Attack without rotating
+                Don't rotate
                 <template #additional>
-                    Attack is sent with rotation server already has.
-                    In other words, you attack the target while looking in other direction.
+                    <div>
+                        Action is sent with rotation server already has.
+                        In other words, you act on the target while looking in other direction.
+                    </div>
+                    <div v-if="hasAction('use-item')">
+                        Exception for placing blocks: when block orientation depends on where you look
+                        (pistons, observers, stairs, furnaces),
+                        rotation that gives required orientation is sent together with placement.
+                    </div>
                 </template>
             </description>
             <description v-if="modelValue.aimMode == 'INSTANT'">
-                Rotate and attack in the same tick
+                Rotate for one tick, together with the action
                 <template #additional>
-                    Rotation towards the target is sent to the server only for one tick, together with the attack.
-                    Your view doesn't change.
+                    <div>
+                        Rotation towards the target is sent to the server only for one tick, together with the action.
+                        Your view doesn't change.
+                    </div>
+                    <div v-if="hasAction('use-item')">
+                        For placing blocks, rotation looks at the clicked face and also gives block required orientation.
+                        If no such rotation exists from where you stand, the block is skipped until you move.
+                    </div>
                 </template>
             </description>
             <description v-if="modelValue.aimMode == 'CONTINUOUS_SILENT'">
@@ -32,7 +45,7 @@
                 <template #additional>
                     <div>
                         Rotation sent to the server turns towards the target with speed you specify,
-                        and attack happens when this rotation hits the target.
+                        and action happens when this rotation is on target.
                         Rotation process may span across multiple ticks.
                     </div>
                     <div>
@@ -46,7 +59,7 @@
                 <template #additional>
                     <div>
                         Your view turns towards the target with speed you specify,
-                        and attack happens when you look at the target.
+                        and action happens when you look at the target.
                         Your mouse movements are added on top, similar to aim assist.
                     </div>
                     <div>
@@ -56,9 +69,15 @@
                 </template>
             </description>
             <description v-if="modelValue.aimMode == 'MANUAL'">
-                Attack when target is under crosshair
+                Act when target is under your crosshair
                 <template #additional>
-                    You aim yourself, no automatic rotations.
+                    <div>
+                        You aim yourself, no automatic rotations.
+                    </div>
+                    <div v-if="hasAction('use-item')">
+                        For placing blocks, your crosshair must be on the face block is placed against,
+                        and your rotation must give block required orientation.
+                    </div>
                 </template>
             </description>
         </td>
@@ -76,23 +95,38 @@
         </td>
         <td>
             <description v-if="modelValue.rangeMode == 'VANILLA'">
-                Use actual attack range
+                Use actual range
                 <template #additional>
-                    Depends on item you hold, attributes, etc.
+                    <div v-if="hasAction('attack')">
+                        Attack range depends on item you hold, attributes, etc.
+                    </div>
+                    <div v-if="hasAction('use-item')">
+                        Item use range is block interaction range, 4.5 in survival.
+                        It is measured to the clicked block.
+                    </div>
                 </template>
             </description>
             <description v-if="modelValue.rangeMode == 'STATIC'">
-                Use specified static attack range
+                Use specified static range
+                <template #additional>
+                    <div v-if="hasAction('use-item')">
+                        For item use it is measured to the clicked block.
+                    </div>
+                </template>
             </description>
             <description v-if="modelValue.rangeMode == 'THRESHOLD'">
-                Use actual attack range + threshold
+                Use actual range + threshold
                 <template #additional>
                     <div>
-                        Positive value extends attack range, negative shrinks it.
+                        Positive value extends range, negative shrinks it.
                     </div>
-                    <div>
+                    <div v-if="hasAction('attack')">
                         Example: vanilla attack range with sword is 3. If threshold = 1,
                         the module will attack when target is in 4 range.
+                    </div>
+                    <div v-if="hasAction('use-item')">
+                        Example: vanilla block interaction range is 4.5. If threshold = 1,
+                        the module will use items on blocks within 5.5 range.
                     </div>
                 </template>
             </description>
@@ -115,7 +149,18 @@
         </td>
         <td>
             <description>
-                Vanilla server has threshold = 3
+                Added to actual range, in blocks
+                <template #additional>
+                    <div>
+                        Vanilla server accepts actions a bit beyond actual range, highest threshold it allows:
+                    </div>
+                    <div v-if="hasAction('attack')">
+                        Attacks: 3.
+                    </div>
+                    <div v-if="hasAction('use-item')">
+                        Item use: 1.
+                    </div>
+                </template>
             </description>
         </td>
     </tr>
@@ -160,20 +205,24 @@
         </td>
         <td>
             <description>
-                Ticks to look at target before attack
+                Ticks to look at target before action
                 <template #additional>
                     <div>
-                        Attack happens only after rotation sent to the server has been hitting the target
+                        Action happens only after rotation sent to the server has been on the target
                         for this many ticks in a row.
                     </div>
                     <div>
-                        0 attacks in the same tick rotation reaches the target.
-                        Server always receives rotation before the attack.
+                        0 means action happens in the same tick rotation reaches the target.
+                        Server always receives rotation before the action.
                     </div>
                     <div>
-                        1 or more keeps rotation on the target for previous ticks too, before attacking.
+                        1 or more keeps rotation on the target for previous ticks too, before the action.
                         This may help with anti-cheats that check how long you looked at the target,
-                        but delays attacks.
+                        but adds delay.
+                    </div>
+                    <div v-if="hasAction('use-item')">
+                        Blocks that face sideways depending on where you look (pistons, observers)
+                        always wait at least 2 ticks, so server gets correct head rotation.
                     </div>
                 </template>
             </description>
@@ -188,10 +237,19 @@
         </td>
         <td>
             <description v-if="modelValue.requiresLineOfSight">
-                Don't attack through walls and entities
+                Don't act through walls and entities
+                <template #additional>
+                    <div v-if="hasAction('attack')">
+                        Attacks: target must be the first block or entity your look ray hits.
+                    </div>
+                    <div v-if="hasAction('use-item')">
+                        Item use: clicked block face must be the first thing your look ray hits.
+                        Not checked when placing blocks without support, there is nothing to look at.
+                    </div>
+                </template>
             </description>
             <description v-if="!modelValue.requiresLineOfSight">
-                Attack through walls and entities
+                Act through walls and entities
             </description>
         </td>
     </tr>
