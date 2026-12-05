@@ -1,6 +1,11 @@
 <div class="hotbar-slot-selector">
-    <label v-for="slot in 9" :key="slot" :title="'Slot ' + slot">
-        <input type="checkbox" :checked="isChecked(slot)" @change="onChange(slot, $event)">
-        <span>{{ slot }}</span>
-    </label>
+    <button type="button" :popovertarget="popoverId" :aria-label="'Hotbar slots: ' + summary">
+        {{ summary }}
+    </button>
+    <div :id="popoverId" popover="auto" class="hotbar-slots" role="group" aria-label="Hotbar slots">
+        <label v-for="slot in 9" :key="slot" :title="'Slot ' + slot">
+            <input type="checkbox" :checked="isChecked(slot)" :aria-label="'Slot ' + slot" @change="onChange(slot, $event)">
+            <span>{{ slot }}</span>
+        </label>
+    </div>
 </div>
