@@ -30,6 +30,7 @@ public class Migrations {
         migration9(element);
         migration10(element);
         migration11(element);
+        migration12(element);
     }
 
     private static void migration1(JsonElement element) {
@@ -399,6 +400,68 @@ public class Migrations {
         // attackAll has no replacement, attacking multiple entities per tick is not supported anymore
         for (String field : oldFields) {
             killAura.remove(field);
+        }
+    }
+
+    // Schematica flat placement settings moved into "place" InteractionConfig
+    private static void migration12(JsonElement element) {
+        if (!element.isJsonObject()) {
+            return;
+        }
+
+        JsonElement config = element.getAsJsonObject().get("schematicaConfig");
+        if (config == null || !config.isJsonObject()) {
+            return;
+        }
+
+        JsonObject schematica = config.getAsJsonObject();
+        if (schematica.has("place")) {
+            return;
+        }
+
+        String[] oldFields = { "maxRange", "autoSelectSlots", "attachToAir", "useShift", "placementRate", "autoRotate" };
+        if (Arrays.stream(oldFields).noneMatch(schematica::has)) {
+            // not created by previous version, let new defaults apply
+            return;
+        }
+
+        // fields missing or with unexpected values fall back to defaults of the old config
+        JsonObject place = new JsonObject();
+        Boolean autoRotate = getBoolean(schematica, "autoRotate");
+        // old auto rotation sent rotation in the same tick as placement
+        place.addProperty("aimMode", autoRotate != null && autoRotate ? "INSTANT" : "NONE");
+
+        // old max range was always applied
+        Double maxRange = getDouble(schematica, "maxRange");
+        place.addProperty("rangeMode", "STATIC");
+        place.addProperty("staticRange", maxRange != null ? maxRange : 5);
+
+        JsonElement autoSelectSlots = schematica.get("autoSelectSlots");
+        if (autoSelectSlots != null && autoSelectSlots.isJsonArray()) {
+            JsonArray slots = new JsonArray();
+            for (JsonElement slot : autoSelectSlots.getAsJsonArray()) {
+                if (slot.isJsonPrimitive() && slot.getAsJsonPrimitive().isNumber()) {
+                    slots.add(slot);
+                }
+            }
+            place.add("inventoryTransferSlots", slots);
+        }
+
+        Boolean attachToAir = getBoolean(schematica, "attachToAir");
+        if (attachToAir != null) {
+            place.addProperty("attachToAir", attachToAir);
+        }
+
+        // both mean interval between placements in ticks
+        Double placementRate = getDouble(schematica, "placementRate");
+        if (placementRate != null) {
+            place.addProperty("actionIntervalTicks", placementRate);
+        }
+
+        schematica.add("place", place);
+        // useShift has no replacement yet
+        for (String field : oldFields) {
+            schematica.remove(field);
         }
     }
 
