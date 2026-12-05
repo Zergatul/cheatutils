@@ -54,8 +54,7 @@ public abstract class ItemUseCalculator {
             case NONE -> new NoneItemUseCalculator(level, gameMode, player, provider, config);
             case INSTANT -> new InstantItemUseCalculator(level, gameMode, player, provider, config);
             case CONTINUOUS_SILENT, CONTINUOUS_VISIBLE -> new ContinuousItemUseCalculator(level, gameMode, player, provider, config);
-            // TODO
-            case MANUAL -> new InstantItemUseCalculator(level, gameMode, player, provider, config);
+            case MANUAL -> new ManualItemUseCalculator(level, gameMode, player, provider, config);
         };
     }
 
