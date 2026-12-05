@@ -16,8 +16,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Objects;
-
 /**
  * Item use counterpart of {@link AttackTargetCalculator}. Base class owns the loop shared by all aim modes:
  * scan positions, keep working on selected position until done, count ticks on target, action interval,
@@ -55,8 +53,9 @@ public abstract class ItemUseCalculator {
         return switch (config.aimMode()) {
             case NONE -> new NoneItemUseCalculator(level, gameMode, player, provider, config);
             case INSTANT -> new InstantItemUseCalculator(level, gameMode, player, provider, config);
+            case CONTINUOUS_SILENT, CONTINUOUS_VISIBLE -> new ContinuousItemUseCalculator(level, gameMode, player, provider, config);
             // TODO
-            case CONTINUOUS_SILENT, CONTINUOUS_VISIBLE, MANUAL -> new InstantItemUseCalculator(level, gameMode, player, provider, config);
+            case MANUAL -> new InstantItemUseCalculator(level, gameMode, player, provider, config);
         };
     }
 
@@ -68,7 +67,7 @@ public abstract class ItemUseCalculator {
         boolean actionReady = interval.begin() && allowAction;
 
         Rotation client = new Rotation(player.getXRot(), player.getYHeadRot());
-        Rotation server = Objects.requireNonNullElse(FakeRotation.INSTANCE.getLastSentRotation(), client);
+        Rotation server = getServerRotation(client);
 
         Selection selection = select(server, client);
         if (selection == null) {
@@ -76,7 +75,7 @@ public abstract class ItemUseCalculator {
             ticksOnTarget.update(null);
             Rotation rotation = onNoTarget(server, client);
             if (rotation != null) {
-                FakeRotation.INSTANCE.setServerRotation(rotation);
+                FakeRotation.INSTANCE.setServerRotation(beforeClaim(rotation, client));
             }
             interval.end(false);
             return;
@@ -93,7 +92,7 @@ public abstract class ItemUseCalculator {
             case ItemUseAim.Impossible _ -> throw new IllegalStateException("Impossible targets are not selected");
         };
 
-        if (rotation != null && !FakeRotation.INSTANCE.setServerRotation(rotation)) {
+        if (rotation != null && !FakeRotation.INSTANCE.setServerRotation(beforeClaim(rotation, client))) {
             // another module owns rotation in this tick, keep position and try again in the next tick
             ticksOnTarget.update(null);
             interval.end(false);
@@ -112,20 +111,38 @@ public abstract class ItemUseCalculator {
 
     /**
      * Must not have side effects, it is also used to check if target can be used right away
-     * @param server rotation server received in the previous tick
+     * @param server rotation from {@link #getServerRotation}
      * @param client current client rotation
      */
     protected abstract ItemUseAim aim(ItemUseTarget target, Rotation server, Rotation client);
 
     /**
-     * Rotation to send in ticks when there is nothing to do. Continuous silent mode will return towards client rotation.
+     * Rotation server received in the previous tick, aim modes change it as little as possible.
+     * yRot is moved by full turns close to client yRot, so switching between fake and client rotation doesn't turn
+     * server rotation by 360 degrees.
+     */
+    protected Rotation getServerRotation(Rotation client) {
+        Rotation lastSent = FakeRotation.INSTANCE.getLastSentRotation();
+        return RotationStep.sameTurn(lastSent != null ? lastSent : client, client);
+    }
+
+    /**
+     * Rotation to send in ticks when there is nothing to do
      * @return {@code null} to not claim rotation
      */
     protected @Nullable Rotation onNoTarget(Rotation server, Rotation client) {
         return null;
     }
 
-    /** Ticks with rotation on target required before use. Continuous modes will add {@code config.requiredTicksOnTarget()} */
+    /**
+     * Called right before calculator claims server rotation for this tick
+     * @return rotation to claim
+     */
+    protected Rotation beforeClaim(Rotation rotation, Rotation client) {
+        return rotation;
+    }
+
+    /** Ticks with rotation on target required before use */
     protected int getRequiredTicks(ItemUseTarget target) {
         return target.requiredHoldTicks();
     }
