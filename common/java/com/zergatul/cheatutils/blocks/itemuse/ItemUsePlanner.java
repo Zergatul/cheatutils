@@ -5,10 +5,14 @@ import com.zergatul.cheatutils.configs.utility.InteractionConfig;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -79,6 +83,10 @@ public class ItemUsePlanner {
             }
 
             HitArea area = getSupportArea(pos, support, supportPos, face, requirements.hitHeight());
+            if (request.state() != null && replacesSupport(request.state(), supportPos, area)) {
+                continue;
+            }
+
             targets.add(new ItemUseTarget(pos, supportPos, area, requirements.rotation()));
         }
 
@@ -117,6 +125,17 @@ public class ItemUsePlanner {
         }
         targets.sort(Comparator.comparingDouble(t -> -getFaceOffset(offset, t.area().face())));
         return targets;
+    }
+
+    /**
+     * Clicked block can take the item itself, for example bottom slab clicked on top with the same slab becomes double
+     * slab, and position stays empty. Uses block's own {@code canBeReplaced(context)}, same as vanilla placement.
+     * Checked with hit at the area center, while aim modes may click other point of the area.
+     */
+    private boolean replacesSupport(BlockState state, BlockPos supportPos, HitArea area) {
+        ItemStack stack = new ItemStack(state.getBlock().asItem());
+        BlockHitResult hit = new BlockHitResult(area.center(), area.face(), supportPos, false);
+        return new BlockPlaceContext(level, player, InteractionHand.MAIN_HAND, stack, hit).replacingClickedOnBlock();
     }
 
     /** Distance from block center to the point along face normal, more than 0.5 when point is in front of the face */

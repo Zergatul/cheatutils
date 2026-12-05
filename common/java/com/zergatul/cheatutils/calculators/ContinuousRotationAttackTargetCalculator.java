@@ -93,20 +93,21 @@ public abstract class ContinuousRotationAttackTargetCalculator extends AttackTar
         }
 
         Rotation next = RotationStep.step(client, client.add(aim.delta()), config.xRotSpeed() / 20, config.yRotSpeed() / 20);
-        if (!next.equals(client)) {
-            // old rotation values are not touched, so rendering interpolates to new rotation during the next tick,
-            // while mouse movements are applied on top of it
-            float xRot = Mth.clamp(next.xRot(), -90, 90);
-            player.setXRot(xRot);
-            player.setYRot(next.yRot());
-            player.setYHeadRot(next.yRot());
-            next = new Rotation(xRot, next.yRot());
-        }
+        next = new Rotation(Mth.clamp(next.xRot(), -90, 90), next.yRot());
 
         // claim rotation for this tick, so other modules don't replace rotation the attack relies on
         if (!FakeRotation.INSTANCE.setServerRotation(next)) {
+            // view changes only after successful claim, otherwise camera would turn towards target we don't attack
             ticksOnTarget.update(null);
             return null;
+        }
+
+        if (!next.equals(client)) {
+            // old rotation values are not touched, so rendering interpolates to new rotation during the next tick,
+            // while mouse movements are applied on top of it
+            player.setXRot(next.xRot());
+            player.setYRot(next.yRot());
+            player.setYHeadRot(next.yRot());
         }
 
         return readyToAttack(allowAttack, eyePosition, next, aim.entity(), maxReach)

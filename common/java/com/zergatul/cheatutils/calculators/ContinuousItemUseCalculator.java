@@ -7,7 +7,6 @@ import com.zergatul.cheatutils.configs.utility.InteractionConfig;
 import com.zergatul.cheatutils.utils.Rotation;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
@@ -109,18 +108,18 @@ public class ContinuousItemUseCalculator extends ItemUseCalculator {
     }
 
     @Override
-    protected Rotation beforeClaim(Rotation rotation, Rotation client) {
+    protected void afterClaim(Rotation rotation, Rotation client) {
+        // view changes only after successful claim, otherwise camera would turn towards target we don't use
         if (!visible || rotation.equals(client)) {
-            return rotation;
+            return;
         }
 
         // old rotation values are not touched, so rendering interpolates to new rotation during the next tick,
-        // while mouse movements are applied on top of it
-        float xRot = Mth.clamp(rotation.xRot(), -90, 90);
-        player.setXRot(xRot);
+        // while mouse movements are applied on top of it;
+        // aim rotations are already within xRot range, step between them stays within it
+        player.setXRot(rotation.xRot());
         player.setYRot(rotation.yRot());
         player.setYHeadRot(rotation.yRot());
-        return new Rotation(xRot, rotation.yRot());
     }
 
     @Override

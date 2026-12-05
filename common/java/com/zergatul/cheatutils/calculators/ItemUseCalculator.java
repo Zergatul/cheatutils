@@ -73,8 +73,8 @@ public abstract class ItemUseCalculator {
             current = null;
             ticksOnTarget.update(null);
             Rotation rotation = onNoTarget(server, client);
-            if (rotation != null) {
-                FakeRotation.INSTANCE.setServerRotation(beforeClaim(rotation, client));
+            if (rotation != null && FakeRotation.INSTANCE.setServerRotation(rotation)) {
+                afterClaim(rotation, client);
             }
             interval.end(false);
             return;
@@ -91,11 +91,14 @@ public abstract class ItemUseCalculator {
             case ItemUseAim.Impossible _ -> throw new IllegalStateException("Impossible targets are not selected");
         };
 
-        if (rotation != null && !FakeRotation.INSTANCE.setServerRotation(beforeClaim(rotation, client))) {
-            // another module owns rotation in this tick, keep position and try again in the next tick
-            ticksOnTarget.update(null);
-            interval.end(false);
-            return;
+        if (rotation != null) {
+            if (!FakeRotation.INSTANCE.setServerRotation(rotation)) {
+                // another module owns rotation in this tick, keep position and try again in the next tick
+                ticksOnTarget.update(null);
+                interval.end(false);
+                return;
+            }
+            afterClaim(rotation, client);
         }
 
         int previous = ticksOnTarget.update(onTarget != null ? target : null);
@@ -133,13 +136,8 @@ public abstract class ItemUseCalculator {
         return null;
     }
 
-    /**
-     * Called right before calculator claims server rotation for this tick
-     * @return rotation to claim
-     */
-    protected Rotation beforeClaim(Rotation rotation, Rotation client) {
-        return rotation;
-    }
+    /** Called after calculator successfully claimed server rotation for this tick, visible mode rotates player view here */
+    protected void afterClaim(Rotation rotation, Rotation client) {}
 
     /** Ticks with rotation on target required before use */
     protected int getRequiredTicks(ItemUseTarget target) {
