@@ -18,6 +18,9 @@ public interface MultiPlayerGameModeAccessor {
     @Accessor("destroyBlockPos")
     BlockPos getDestroyBlockPos_CU();
 
+    @Accessor("destroyBlockPos")
+    void setDestroyBlockPos_CU(BlockPos pos);
+
     @Accessor("destroyProgress")
     float getDestroyProgress_CU();
 

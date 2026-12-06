@@ -33,6 +33,12 @@ public class BlockBreaking {
 
     public static final BlockBreaking INSTANCE = new BlockBreaking();
 
+    /**
+     * Position outside of any world, never equal to a target. Vanilla initial value (-1, -1, -1) is a real position,
+     * vanilla relies on {@code isDestroying} check in {@code startDestroyBlock}, but here it would match the target.
+     */
+    private static final BlockPos NO_TARGET = new BlockPos(Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE);
+
     private final Minecraft mc = Minecraft.getInstance();
     private @Nullable Object owner;
     private boolean renewed;
@@ -64,7 +70,9 @@ public class BlockBreaking {
     /**
      * Starts or continues breaking, the same way as vanilla when attack is held: {@code continueDestroyBlock} sends
      * selected item to the server, waits destroy delay after the previous block (disabled by Fast Break), and starts
-     * breaking when target is new. Call after rotation packet was sent, so server gets the rotation used for the hit.
+     * breaking when target is new. Unlike vanilla attack key, target is new for every break which is not in progress,
+     * including the same position after abort. Call after rotation packet was sent, so server gets the rotation used
+     * for the hit.
      * Item in main hand must be selected before the call, changing item resets progress.
      */
     public Result breakBlock(Object owner, BlockPos pos, Direction face) {
@@ -82,6 +90,11 @@ public class BlockBreaking {
         if (!pos.equals(accessor.getDestroyBlockPos_CU())) {
             // startDestroyBlock would abort it
             dropBrokenTarget();
+        }
+        if (!mc.gameMode.isDestroying()) {
+            // stopDestroyBlock and finished break keep position and item, sameDestroyTarget doesn't check isDestroying,
+            // so continueDestroyBlock would add progress to the same position without START packet
+            accessor.setDestroyBlockPos_CU(NO_TARGET);
         }
 
         // the same condition as in MixinMultiPlayerGameMode, which resets the delay at the start of continueDestroyBlock
