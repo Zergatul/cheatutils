@@ -31,6 +31,7 @@ public class Migrations {
         migration10(element);
         migration11(element);
         migration12(element);
+        migration13(element);
     }
 
     private static void migration1(JsonElement element) {
@@ -414,29 +415,54 @@ public class Migrations {
             return;
         }
 
-        JsonObject schematica = config.getAsJsonObject();
-        if (schematica.has("place")) {
+        migrateBlockPlacerConfig(config.getAsJsonObject(), "place");
+    }
+
+    private static void migration13(JsonElement element) {
+        if (!element.isJsonObject()) {
+            return;
+        }
+
+        JsonElement config = element.getAsJsonObject().get("blockAutomationConfig");
+        if (config == null || !config.isJsonObject()) {
+            return;
+        }
+
+        JsonObject blockAutomation = config.getAsJsonObject();
+        migrateBlockPlacerConfig(blockAutomation, "interaction");
+        // debug mode was not implemented, it is removed without replacement
+        if (blockAutomation.has("interaction")) {
+            blockAutomation.remove("debugMode");
+        }
+    }
+
+    /**
+     * Replaces fields of old {@code BlockPlacerConfig} with {@code InteractionConfig} object
+     * @param target name of the {@code InteractionConfig} field
+     */
+    private static void migrateBlockPlacerConfig(JsonObject config, String target) {
+        if (config.has(target)) {
             return;
         }
 
         String[] oldFields = { "maxRange", "autoSelectSlots", "attachToAir", "useShift", "placementRate", "autoRotate" };
-        if (Arrays.stream(oldFields).noneMatch(schematica::has)) {
+        if (Arrays.stream(oldFields).noneMatch(config::has)) {
             // not created by previous version, let new defaults apply
             return;
         }
 
         // fields missing or with unexpected values fall back to defaults of the old config
-        JsonObject place = new JsonObject();
-        Boolean autoRotate = getBoolean(schematica, "autoRotate");
+        JsonObject interaction = new JsonObject();
+        Boolean autoRotate = getBoolean(config, "autoRotate");
         // old auto rotation sent rotation in the same tick as placement
-        place.addProperty("aimMode", autoRotate != null && autoRotate ? "INSTANT" : "NONE");
+        interaction.addProperty("aimMode", autoRotate != null && autoRotate ? "INSTANT" : "NONE");
 
         // old max range was always applied
-        Double maxRange = getDouble(schematica, "maxRange");
-        place.addProperty("rangeMode", "STATIC");
-        place.addProperty("staticRange", maxRange != null ? maxRange : 5);
+        Double maxRange = getDouble(config, "maxRange");
+        interaction.addProperty("rangeMode", "STATIC");
+        interaction.addProperty("staticRange", maxRange != null ? maxRange : 5);
 
-        JsonElement autoSelectSlots = schematica.get("autoSelectSlots");
+        JsonElement autoSelectSlots = config.get("autoSelectSlots");
         if (autoSelectSlots != null && autoSelectSlots.isJsonArray()) {
             JsonArray slots = new JsonArray();
             for (JsonElement slot : autoSelectSlots.getAsJsonArray()) {
@@ -444,24 +470,24 @@ public class Migrations {
                     slots.add(slot);
                 }
             }
-            place.add("inventoryTransferSlots", slots);
+            interaction.add("inventoryTransferSlots", slots);
         }
 
-        Boolean attachToAir = getBoolean(schematica, "attachToAir");
+        Boolean attachToAir = getBoolean(config, "attachToAir");
         if (attachToAir != null) {
-            place.addProperty("attachToAir", attachToAir);
+            interaction.addProperty("attachToAir", attachToAir);
         }
 
         // both mean interval between placements in ticks
-        Double placementRate = getDouble(schematica, "placementRate");
+        Double placementRate = getDouble(config, "placementRate");
         if (placementRate != null) {
-            place.addProperty("actionIntervalTicks", placementRate);
+            interaction.addProperty("actionIntervalTicks", placementRate);
         }
 
-        schematica.add("place", place);
-        // useShift has no replacement yet
+        config.add(target, interaction);
+        // useShift is dropped, planner skips blocks which open menu or change state on click
         for (String field : oldFields) {
-            schematica.remove(field);
+            config.remove(field);
         }
     }
 

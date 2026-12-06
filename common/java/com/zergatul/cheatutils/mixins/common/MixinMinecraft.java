@@ -4,11 +4,10 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.configs.modules.UserNameConfig;
-import com.zergatul.cheatutils.modules.automation.VillagerRoller;
+import com.zergatul.cheatutils.controllers.BlockBreaking;
 import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
 import com.zergatul.cheatutils.modules.hacks.AirPlace;
 import com.zergatul.cheatutils.modules.hacks.InvMove;
-import com.zergatul.cheatutils.modules.scripting.BlockAutomation;
 import com.zergatul.cheatutils.modules.utilities.UserName;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -163,15 +162,8 @@ public abstract class MixinMinecraft {
             method = "handleKeybinds",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;continueAttack(Z)V"))
     private boolean onShouldContinueAttack(Minecraft instance, boolean down) {
-        if (VillagerRoller.INSTANCE.isBreakingBlock()) {
-            return false;
-        }
-
-        if (BlockAutomation.INSTANCE.isBreakingBlock()) {
-            return false;
-        }
-
-        return true;
+        // vanilla would stop module breaking when attack is not held
+        return !BlockBreaking.INSTANCE.isActive();
     }
 
     @ModifyExpressionValue(

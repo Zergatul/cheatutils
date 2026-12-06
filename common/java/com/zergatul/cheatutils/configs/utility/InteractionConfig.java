@@ -15,15 +15,16 @@ import java.util.List;
  * @param rangeThreshold Applied when rangeMode=THRESHOLD
  * @param xRotSpeed In angles per second, applied when aimMode is CONTINUOUS_SILENT or CONTINUOUS_VISIBLE
  * @param yRotSpeed In angles per second, applied when aimMode is CONTINUOUS_SILENT or CONTINUOUS_VISIBLE
- * @param requiredTicksOnTarget How many previous ticks rotation sent to the server must hit the target before attack;
+ * @param requiredTicksOnTarget How many previous ticks rotation sent to the server must hit the target before action;
  *                              applied when aimMode is CONTINUOUS_SILENT, CONTINUOUS_VISIBLE or MANUAL
  * @param requiresLineOfSight
  * @param limitAngleFromCrosshair Ignore targets too far from crosshair
  * @param maxXRotFromCrosshair Maximum X angle between crosshair and rotation that hits the target
  * @param maxYRotFromCrosshair Maximum Y angle between crosshair and rotation that hits the target
- * @param inventoryTransferSlots Only for using items; which hotbar slots to use to auto-refill items from inventory
+ * @param inventoryTransferSlots Only for using items and breaking blocks; which hotbar slots to use to auto-refill items from inventory
  * @param attachToAir Only for using items; should we allow to place blocks with no support
- * @param actionIntervalTicks Only for using items; minimum interval between item uses, at least 1 tick; can be fractional
+ * @param actionIntervalTicks Only for using items and breaking blocks; minimum interval between item uses or breaking starts,
+ *                            at least 1 tick; can be fractional
  */
 public record InteractionConfig(
     AimMode aimMode,

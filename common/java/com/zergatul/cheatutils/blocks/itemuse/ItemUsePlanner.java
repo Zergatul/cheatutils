@@ -57,7 +57,22 @@ public class ItemUsePlanner {
         return switch (request) {
             case ItemUseRequest.PlaceBlock place -> planPlacement(pos, place);
             case ItemUseRequest.UseOnBlock _ -> planUseOn(pos);
+            case ItemUseRequest.BreakBlock _ -> planBreak(pos);
         };
+    }
+
+    /** Same targets as using item on the block, server checks range the same way */
+    private List<ItemUseTarget> planBreak(BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (state.getBlock() instanceof LiquidBlock) {
+            return List.of();
+        }
+        if (state.getDestroySpeed(level, pos) < 0 && !player.isCreative()) {
+            // unbreakable, for example bedrock
+            return List.of();
+        }
+        // TODO: blockActionRestricted (adventure mode), creative mode with sword
+        return planUseOn(pos);
     }
 
     private List<ItemUseTarget> planPlacement(BlockPos pos, ItemUseRequest.PlaceBlock request) {

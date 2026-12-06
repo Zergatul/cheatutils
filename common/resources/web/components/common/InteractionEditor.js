@@ -11,7 +11,7 @@ export function createComponent(template) {
             modelValue: {
                 required: true
             },
-            // which actions module performs with this config: 'attack', 'use-item'
+            // which actions module performs with this config: 'attack', 'use-item', 'break-block'
             actions: {
                 type: Array,
                 required: true

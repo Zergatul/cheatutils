@@ -27,4 +27,10 @@ public sealed interface ItemUseRequest {
 
     /** Click on the block itself: bone meal, hoe, flint and steel. Old {@code BlockPlacingMethod.ITEM_USE} */
     record UseOnBlock(ItemSource item) implements ItemUseRequest {}
+
+    /**
+     * Break the block, takes multiple ticks unless block breaks instantly
+     * @param item tool, kept in main hand while breaking, because changing item resets progress
+     */
+    record BreakBlock(ItemSource item) implements ItemUseRequest {}
 }

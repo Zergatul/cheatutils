@@ -3,10 +3,13 @@ package com.zergatul.cheatutils.modules.automation;
 import com.zergatul.cheatutils.blocks.*;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.common.events.BlockUpdateEvent;
+import com.zergatul.cheatutils.concurrent.AfterSendPlayerPosExecutor;
 import com.zergatul.cheatutils.concurrent.ClientThread;
 import com.zergatul.cheatutils.configs.SettingHandle;
 import com.zergatul.cheatutils.configs.Settings;
 import com.zergatul.cheatutils.configs.modules.VillagerRollerConfig;
+import com.zergatul.cheatutils.controllers.BlockBreaking;
+import com.zergatul.cheatutils.controllers.FakeRotation;
 import com.zergatul.cheatutils.modules.Module;
 import com.zergatul.cheatutils.scripting.ScriptActivation;
 import com.zergatul.cheatutils.scripting.ScriptType;
@@ -20,6 +23,7 @@ import com.zergatul.cheatutils.web.WebApiBase;
 import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
@@ -41,6 +45,7 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
@@ -75,6 +80,7 @@ public class VillagerRoller implements Module {
 
     private VillagerRoller() {
         Events.InGameTickEnd.add(this::onClientTickEnd);
+        Events.AfterPlayerAiStep.add(this::onAfterPlayerAiStep);
         Events.RawBlockUpdated.add(this::onBlockChanged);
         Events.EntityInteract.add(this::onEntityInteract);
         Events.BeforeHandlePacketClientThread.add(this::onServerPacket);
@@ -142,10 +148,6 @@ public class VillagerRoller implements Module {
             previous.deactivate();
         }
         this.script = script == null ? null : new ScriptActivation<>(new ScriptRef(ScriptType.VILLAGER_ROLLER), script);
-    }
-
-    public boolean isBreakingBlock() {
-        return active && state == State.BREAKING_LECTERN_PROGRESS;
     }
 
     public String getEnchantmentId() {
@@ -221,7 +223,10 @@ public class VillagerRoller implements Module {
                 }
 
                 case WAITING_FOR_PROFESSION_LOSE -> {
-                    mc.gameMode.stopDestroyBlock();
+                    if (!BlockBreaking.INSTANCE.isActive()) {
+                        // don't abort block which another module breaks
+                        mc.gameMode.stopDestroyBlock();
+                    }
                     Entity entity = mc.level.getEntity(villagerId);
                     if (entity == null) {
                         stop("Selected villager no longer exists");
@@ -375,20 +380,13 @@ public class VillagerRoller implements Module {
                 case START_BREAKING_LECTERN -> {
                     if (mc.level.getBlockState(pos).is(Blocks.LECTERN)) {
                         mc.player.getInventory().setSelectedSlot(slot);
-                        BlockBreakPlan plan = BlockBreaker.createPlan(pos, getConfig());
-                        if (plan != null) {
-                            applyFuture = plan.apply();
-                            state = State.BREAKING_LECTERN_PROGRESS;
-                        }
+                        state = State.BREAKING_LECTERN_PROGRESS;
                     }
                     return;
                 }
 
                 case BREAKING_LECTERN_PROGRESS -> {
-                    if (applyFuture != null && applyFuture.isDone()) {
-                        applyFuture = null;
-                        state = State.WAITING_FOR_LECTERN_BREAK;
-                    }
+                    // breaking itself is driven by onAfterPlayerAiStep
                     return;
                 }
 
@@ -401,6 +399,52 @@ public class VillagerRoller implements Module {
                 }
             }
         }
+    }
+
+    /** Breaks lectern, runs here so rotation can be set for the position packet of this tick */
+    private void onAfterPlayerAiStep() {
+        if (!active || state != State.BREAKING_LECTERN_PROGRESS) {
+            return;
+        }
+
+        if (mc.level == null || mc.player == null || mc.gameMode == null) {
+            return;
+        }
+
+        if (!mc.level.getBlockState(pos).is(Blocks.LECTERN)) {
+            // broken, block update sets lecternDestroyed
+            BlockBreaking.INSTANCE.release(this);
+            state = State.WAITING_FOR_LECTERN_BREAK;
+            return;
+        }
+
+        double range = getConfig().getMaxRange();
+        if (pos.distToCenterSqr(mc.player.getEyePosition()) > range * range) {
+            // continues when player is back in range
+            BlockBreaking.INSTANCE.release(this);
+            return;
+        }
+
+        // before position packet, see BlockBreaking
+        if (!BlockBreaking.INSTANCE.claim(this)) {
+            // player or another module is breaking, try again later
+            return;
+        }
+
+        if (getConfig().shouldAutoRotate()) {
+            FakeRotation.INSTANCE.setServerRotation(Vec3.atCenterOf(pos));
+        }
+
+        BlockPos pos = this.pos;
+        AfterSendPlayerPosExecutor.INSTANCE.execute(() -> {
+            if (!active || state != State.BREAKING_LECTERN_PROGRESS || !pos.equals(this.pos)) {
+                return;
+            }
+
+            if (BlockBreaking.INSTANCE.breakBlock(this, pos, Direction.UP) == BlockBreaking.Result.DONE) {
+                state = State.WAITING_FOR_LECTERN_BREAK;
+            }
+        });
     }
 
     private boolean onServerPacket(PacketListener listener, Packet<?> packet) {
@@ -462,6 +506,7 @@ public class VillagerRoller implements Module {
             stopReason = reason;
             state = State.STOPPED;
             active = false;
+            BlockBreaking.INSTANCE.release(this);
         }
     }
 

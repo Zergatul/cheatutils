@@ -4,6 +4,7 @@ import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.configs.SettingHandle;
 import com.zergatul.cheatutils.configs.Settings;
 import com.zergatul.cheatutils.configs.modules.AntiHungerConfig;
+import com.zergatul.cheatutils.controllers.BlockBreaking;
 import com.zergatul.cheatutils.extensions.ServerboundMovePlayerPacketExtension;
 import com.zergatul.cheatutils.modules.Module;
 import com.zergatul.cheatutils.web.WebApiRegistry;
@@ -47,6 +48,10 @@ public class AntiHunger implements Module {
                 return true;
             }
             if (player.isFallFlying()) {
+                return true;
+            }
+            if (BlockBreaking.INSTANCE.isActive()) {
+                // module break packets go after this packet, server would use 5x slower mining speed in the air
                 return true;
             }
             ((ServerboundMovePlayerPacketExtension) packet).setOnGround_CU(false);

@@ -1,19 +1,26 @@
 package com.zergatul.cheatutils.scripting.modules;
 
+import com.zergatul.cheatutils.blocks.BlockPlacingMethod;
+import com.zergatul.cheatutils.blocks.itemuse.ItemSource;
 import com.zergatul.cheatutils.common.RegistryExtensions;
 import com.zergatul.cheatutils.configs.modules.BlockAutomationConfig;
 import com.zergatul.cheatutils.modules.scripting.BlockAutomation;
 import com.zergatul.cheatutils.scripting.ApiType;
 import com.zergatul.cheatutils.scripting.ApiVisibility;
 import com.zergatul.cheatutils.scripting.ItemStackPredicate;
+import com.zergatul.cheatutils.scripting.types.BlockPlacingMethodWrapper;
+import com.zergatul.cheatutils.scripting.types.BlockStateWrapper;
 import com.zergatul.cheatutils.scripting.types.ItemStackWrapper;
-import com.zergatul.cheatutils.blocks.BlockPlacingMethod;
 import com.zergatul.scripting.MethodDescription;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Item;
 
+/**
+ * Methods called from Block Automation script tell module what to do at current coordinates. If script calls several
+ * of them for the same position, the last call wins.
+ */
 @SuppressWarnings("unused")
 public class BlockAutomationApi extends SettingHandleApi<BlockAutomationConfig> {
 
@@ -22,90 +29,63 @@ public class BlockAutomationApi extends SettingHandleApi<BlockAutomationConfig> 
     }
 
     @MethodDescription("""
-            For debugging
-            """)
-    public void useOne() {
-        BlockAutomation.INSTANCE.placeOne();
-    }
-
-    @MethodDescription("""
             Uses specified item from your inventory at current coordinates
             """)
     @ApiVisibility(ApiType.BLOCK_AUTOMATION)
     public void useItem(String itemId) {
+        useItem(itemId, BlockPlacingMethodWrapper.ANY);
+    }
+
+    @MethodDescription("""
+            Uses specified item from your inventory at current coordinates, method specifies how block is placed
+            """)
+    @ApiVisibility(ApiType.BLOCK_AUTOMATION)
+    public void useItem(String itemId, BlockPlacingMethodWrapper method) {
         Item item = RegistryExtensions.safeParse(BuiltInRegistries.ITEM, itemId);
         if (item != null) {
-            BlockAutomation.INSTANCE.useItem(stack -> stack.is(item), BlockPlacingMethod.ANY);
+            BlockAutomation.INSTANCE.useItem(stack -> stack.is(item), method.getMethod());
         }
     }
 
-    @MethodDescription(value = """
-            Uses one specified item from your inventory at current coordinates.
-            "method" parameter specifies custom way to use block. Allowed values:
-                - "bottom-slab"
-                - "top-slab"
-                - "facing-top"    // for blocks like piston
-                - "facing-bottom"
-                - "facing-north"
-                - "facing-south"
-                - "facing-east"
-                - "facing-west"
-                - "from-top"      // for items like seeds
-                - "from-bottom"
-                - "from-horizontal"
-                - "item-use"      // for items like bonemeal
-                - "air-place"
+    @MethodDescription("""
+            Uses first item from your inventory that matches predicate at current coordinates
             """)
     @ApiVisibility(ApiType.BLOCK_AUTOMATION)
-    public void useItem(String itemId, String method) {
-        Item item = RegistryExtensions.safeParse(BuiltInRegistries.ITEM, itemId);
-        if (item != null) {
-            BlockAutomation.INSTANCE.useItem(stack -> stack.is(item), BlockPlacingMethod.parse(method));
-        }
+    public void useItem(ItemStackPredicate predicate, BlockPlacingMethodWrapper method) {
+        BlockAutomation.INSTANCE.useItem(stack -> predicate.test(new ItemStackWrapper(stack)), method.getMethod());
     }
 
-    @MethodDescription(value = """
-            Uses first item from your inventory that matches predicate at current coordinates.
-            "method" parameter specifies custom way to use block. Allowed values:
-                - "bottom-slab"
-                - "top-slab"
-                - "facing-top"    // for blocks like piston
-                - "facing-bottom"
-                - "facing-north"
-                - "facing-south"
-                - "facing-east"
-                - "facing-west"
-                - "from-top"      // for items like seeds
-                - "from-bottom"
-                - "from-horizontal"
-                - "item-use"      // for items like bonemeal
-                - "air-place"
-            """)
-    @ApiVisibility(ApiType.BLOCK_AUTOMATION)
-    public void useItem(ItemStackPredicate predicate, String method) {
-        BlockAutomation.INSTANCE.useItem(stack -> predicate.test(new ItemStackWrapper(stack)), BlockPlacingMethod.parse(method));
-    }
-
+    @MethodDescription("Uses the main-hand item at current coordinates")
     @ApiVisibility(ApiType.BLOCK_AUTOMATION)
     public void useWithMainHand() {
-        BlockAutomation.INSTANCE.useItem(InteractionHand.MAIN_HAND, BlockPlacingMethod.ANY);
+        useWithMainHand(BlockPlacingMethodWrapper.ANY);
     }
 
-    @MethodDescription("Uses the main-hand item at current coordinates. See useItem(..., method) for allowed method values.")
+    @MethodDescription("Uses the main-hand item at current coordinates, method specifies how block is placed")
     @ApiVisibility(ApiType.BLOCK_AUTOMATION)
-    public void useWithMainHand(String method) {
-        BlockAutomation.INSTANCE.useItem(InteractionHand.MAIN_HAND, BlockPlacingMethod.parse(method));
+    public void useWithMainHand(BlockPlacingMethodWrapper method) {
+        BlockAutomation.INSTANCE.useItem(new ItemSource.Hand(InteractionHand.MAIN_HAND), method.getMethod());
     }
 
+    @MethodDescription("Uses the off-hand item at current coordinates")
     @ApiVisibility(ApiType.BLOCK_AUTOMATION)
     public void useWithOffHand() {
-        BlockAutomation.INSTANCE.useItem(InteractionHand.OFF_HAND, BlockPlacingMethod.ANY);
+        useWithOffHand(BlockPlacingMethodWrapper.ANY);
     }
 
-    @MethodDescription("Uses the off-hand item at current coordinates. See useItem(..., method) for allowed method values.")
+    @MethodDescription("Uses the off-hand item at current coordinates, method specifies how block is placed")
     @ApiVisibility(ApiType.BLOCK_AUTOMATION)
-    public void useWithOffHand(String method) {
-        BlockAutomation.INSTANCE.useItem(InteractionHand.OFF_HAND, BlockPlacingMethod.parse(method));
+    public void useWithOffHand(BlockPlacingMethodWrapper method) {
+        BlockAutomation.INSTANCE.useItem(new ItemSource.Hand(InteractionHand.OFF_HAND), method.getMethod());
+    }
+
+    @MethodDescription("""
+            Places block state at current coordinates, orientation is derived from the state.
+            Example: blockAutomation.placeBlock(BlockState.fromBlock("piston").with("facing", "up"));
+            """)
+    @ApiVisibility(ApiType.BLOCK_AUTOMATION)
+    public void placeBlock(BlockStateWrapper state) {
+        BlockAutomation.INSTANCE.placeBlock(state.getState());
     }
 
     @MethodDescription("""
@@ -113,7 +93,7 @@ public class BlockAutomationApi extends SettingHandleApi<BlockAutomationConfig> 
             """)
     @ApiVisibility(ApiType.BLOCK_AUTOMATION)
     public void breakBlock() {
-        BlockAutomation.INSTANCE.breakBlock(stack -> true);
+        BlockAutomation.INSTANCE.breakBlock(new ItemSource.Hand(InteractionHand.MAIN_HAND));
     }
 
     @MethodDescription("""
@@ -160,6 +140,6 @@ public class BlockAutomationApi extends SettingHandleApi<BlockAutomationConfig> 
             """)
     @ApiVisibility(ApiType.BLOCK_AUTOMATION)
     public void breakBlockAutoTool() {
-        BlockAutomation.INSTANCE.breakBlockAutoTool();
+        BlockAutomation.INSTANCE.breakBlock(new ItemSource.AutoTool());
     }
 }

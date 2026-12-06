@@ -1,9 +1,11 @@
 package com.zergatul.cheatutils.blocks.itemuse;
 
 import com.zergatul.cheatutils.collections.ImmutableList;
+import com.zergatul.cheatutils.modules.automation.AutoTool;
 import com.zergatul.cheatutils.utils.InventorySlot;
 import com.zergatul.cheatutils.utils.InventoryUtils;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -30,7 +32,7 @@ public class ItemSelector {
     /** Planning check, doesn't change anything */
     public boolean isAvailable(Player player, ItemSource source, ImmutableList<Integer> transferSlots) {
         return switch (source) {
-            case ItemSource.Hand _ -> true;
+            case ItemSource.Hand _, ItemSource.AutoTool _ -> true;
             case ItemSource.Matching matching -> {
                 Inventory inventory = player.getInventory();
                 yield findSlot(inventory, matching.predicate(), 0, 9) >= 0 ||
@@ -41,11 +43,17 @@ public class ItemSelector {
 
     /**
      * Called right before item use. May change selected slot and move items from inventory.
+     * @param target block item is used on, Auto Tool selects tool for it
      * @return hand to use, {@code null} when item is not available
      */
-    public @Nullable InteractionHand prepare(LocalPlayer player, ItemSource source, ImmutableList<Integer> transferSlots) {
+    public @Nullable InteractionHand prepare(LocalPlayer player, ItemSource source, ImmutableList<Integer> transferSlots, BlockPos target) {
         return switch (source) {
             case ItemSource.Hand hand -> hand.hand();
+            case ItemSource.AutoTool _ -> {
+                // TODO: Auto Tool uses its own inventory slot setting, not transferSlots
+                AutoTool.INSTANCE.selectToolFor(target);
+                yield InteractionHand.MAIN_HAND;
+            }
             case ItemSource.Matching matching -> {
                 int slot = selectSlot(player.getInventory(), matching.predicate(), transferSlots);
                 if (slot < 0) {

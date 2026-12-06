@@ -3,18 +3,22 @@ package com.zergatul.cheatutils.calculators;
 import com.zergatul.cheatutils.blocks.itemuse.*;
 import com.zergatul.cheatutils.concurrent.AfterSendPlayerPosExecutor;
 import com.zergatul.cheatutils.configs.utility.InteractionConfig;
+import com.zergatul.cheatutils.controllers.BlockBreaking;
 import com.zergatul.cheatutils.controllers.FakeRotation;
 import com.zergatul.cheatutils.utils.NearbyBlockEnumerator;
 import com.zergatul.cheatutils.utils.Rotation;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+
+import java.util.Objects;
 
 /**
  * Item use counterpart of {@link AttackTargetCalculator}. Base class owns the loop shared by all aim modes:
@@ -24,6 +28,9 @@ import org.jspecify.annotations.Nullable;
  * Only one rotation can be sent per tick, so calculator works on one position at a time and uses item at most once
  * per tick. Position which needs preparation (rotation hold, continuous aiming) blocks other positions until it is
  * done or no longer valid.
+ * <p>
+ * Breaking uses the same targets and aiming, but keeps working on the position until block is broken. Breaking state
+ * is owned through {@link BlockBreaking}, it is released when calculator leaves the position.
  */
 @NullMarked
 public abstract class ItemUseCalculator {
@@ -38,6 +45,8 @@ public abstract class ItemUseCalculator {
     private final ActionInterval interval;
     private final ItemUseTicksOnTarget ticksOnTarget = new ItemUseTicksOnTarget();
     private @Nullable BlockPos current;
+    /** Breaking of {@link #current} was started and not finished */
+    private boolean breaking;
 
     protected ItemUseCalculator(Level level, MultiPlayerGameMode gameMode, LocalPlayer player, ItemUseRequestProvider provider, InteractionConfig config) {
         this.level = level;
@@ -70,7 +79,7 @@ public abstract class ItemUseCalculator {
 
         Selection selection = select(server, client);
         if (selection == null) {
-            current = null;
+            setCurrent(null, false);
             ticksOnTarget.update(null);
             Rotation rotation = onNoTarget(server, client);
             if (rotation != null && FakeRotation.INSTANCE.setServerRotation(rotation)) {
@@ -80,7 +89,7 @@ public abstract class ItemUseCalculator {
             return;
         }
 
-        current = selection.pos();
+        setCurrent(selection.pos(), selection.request() instanceof ItemUseRequest.BreakBlock);
         ItemUseTarget target = selection.target();
         ItemUseAim.OnTarget onTarget = selection.aim() instanceof ItemUseAim.OnTarget found ? found : null;
         Rotation rotation = switch (selection.aim()) {
@@ -95,6 +104,9 @@ public abstract class ItemUseCalculator {
             if (!FakeRotation.INSTANCE.setServerRotation(rotation)) {
                 // another module owns rotation in this tick, keep position and try again in the next tick
                 ticksOnTarget.update(null);
+                if (breaking) {
+                    BlockBreaking.INSTANCE.hold(this);
+                }
                 interval.end(false);
                 return;
             }
@@ -102,13 +114,89 @@ public abstract class ItemUseCalculator {
         }
 
         int previous = ticksOnTarget.update(onTarget != null ? target : null);
-        boolean used = actionReady && onTarget != null && previous >= getRequiredTicks(target);
-        if (used) {
-            use(selection.request().item(), onTarget.hit());
-            current = null;
+        boolean canAct = actionReady && onTarget != null && previous >= getRequiredTicks(target);
+
+        if (selection.request() instanceof ItemUseRequest.BreakBlock request) {
+            interval.end(tickBreak(selection.pos(), request.item(), onTarget, canAct));
+            return;
         }
 
-        interval.end(used);
+        if (canAct) {
+            use(selection.request().item(), onTarget.hit());
+            setCurrent(null, false);
+        }
+
+        interval.end(canAct);
+    }
+
+    /** Stops current work, called when module is disabled */
+    public void stop() {
+        setCurrent(null, false);
+        ticksOnTarget.update(null);
+    }
+
+    /**
+     * Breaking continues on the same position over multiple ticks, only start is limited by action interval and ticks
+     * on target. Ticks off target pause progress, server only checks that enough time passed. Vanilla destroy delay
+     * after the previous block is applied by {@link BlockBreaking}.
+     * @return {@code true} when breaking was started in this tick
+     */
+    private boolean tickBreak(BlockPos pos, ItemSource tool, ItemUseAim.@Nullable OnTarget onTarget, boolean canStart) {
+        if (onTarget == null) {
+            if (breaking) {
+                BlockBreaking.INSTANCE.hold(this);
+            }
+            return false;
+        }
+
+        if (!breaking && !canStart) {
+            return false;
+        }
+
+        // before position packet, see BlockBreaking
+        if (!BlockBreaking.INSTANCE.claim(this)) {
+            finishBreaking(pos);
+            return false;
+        }
+
+        boolean starting = !breaking;
+        breaking = true;
+        Direction face = onTarget.hit().getDirection();
+        // after rotation packet, same as item use
+        AfterSendPlayerPosExecutor.INSTANCE.execute(() -> {
+            // tool is prepared every tick, it is no-op when already selected
+            if (itemSelector.prepare(player, tool, config.inventoryTransferSlots(), pos) == null) {
+                finishBreaking(pos);
+                return;
+            }
+
+            BlockBreaking.Result result = BlockBreaking.INSTANCE.breakBlock(this, pos, face);
+            if (result == BlockBreaking.Result.DONE || result == BlockBreaking.Result.DENIED) {
+                finishBreaking(pos);
+            }
+        });
+
+        return starting;
+    }
+
+    private void finishBreaking(BlockPos pos) {
+        // position could change before executor ran, then breaking was already released
+        if (pos.equals(current)) {
+            setCurrent(null, false);
+        }
+    }
+
+    /**
+     * Leaving position which is being broken, or switching to another action at the same position, aborts breaking.
+     * Release is harmless when controller already dropped our ownership.
+     * @param breakRequest new selection is a break request
+     */
+    private void setCurrent(@Nullable BlockPos pos, boolean breakRequest) {
+        if (breaking && (!breakRequest || !Objects.equals(current, pos))) {
+            BlockBreaking.INSTANCE.release(this);
+            breaking = false;
+        }
+        current = pos;
     }
 
     /**
@@ -177,6 +265,11 @@ public abstract class ItemUseCalculator {
             return null;
         }
 
+        if (request instanceof ItemUseRequest.BreakBlock && !BlockBreaking.INSTANCE.canBreak(this)) {
+            // another module or player is breaking
+            return null;
+        }
+
         if (!itemSelector.isAvailable(player, request.item(), config.inventoryTransferSlots())) {
             return null;
         }
@@ -209,7 +302,7 @@ public abstract class ItemUseCalculator {
         // item use goes after rotation packet, same as Kill Aura attack
         AfterSendPlayerPosExecutor.INSTANCE.execute(() -> {
             // item is prepared right before use, so queued uses can't change selected slot for each other
-            InteractionHand hand = itemSelector.prepare(player, source, config.inventoryTransferSlots());
+            InteractionHand hand = itemSelector.prepare(player, source, config.inventoryTransferSlots(), hit.getBlockPos());
             if (hand == null) {
                 return;
             }

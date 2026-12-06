@@ -12,11 +12,17 @@ public interface MultiPlayerGameModeAccessor {
     @Accessor("isDestroying")
     boolean getIsDestroying_CU();
 
+    @Accessor("isDestroying")
+    void setIsDestroying_CU(boolean value);
+
     @Accessor("destroyBlockPos")
     BlockPos getDestroyBlockPos_CU();
 
     @Accessor("destroyProgress")
     float getDestroyProgress_CU();
+
+    @Accessor("destroyDelay")
+    int getDestroyDelay_CU();
 
     @Invoker("ensureHasSentCarriedItem")
     void ensureHasSentCarriedItem_CU();

@@ -20,6 +20,9 @@ public sealed interface ItemSource {
     /** Find item on hotbar, or move it from inventory into one of {@code inventoryTransferSlots} */
     record Matching(Predicate<ItemStack> predicate) implements ItemSource {}
 
+    /** Best tool for the target block, selected with current Auto Tool settings, even if Auto Tool is disabled */
+    record AutoTool() implements ItemSource {}
+
     static ItemSource block(Block block) {
         return new Matching(stack -> stack.getItem() instanceof BlockItem blockItem && blockItem.getBlock() == block);
     }
