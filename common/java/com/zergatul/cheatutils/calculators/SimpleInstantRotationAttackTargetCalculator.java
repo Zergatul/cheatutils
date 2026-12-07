@@ -6,7 +6,6 @@ import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.component.AttackRange;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -29,8 +28,10 @@ public class SimpleInstantRotationAttackTargetCalculator extends AttackTargetCal
             LocalPlayer player,
             PriorityFunction priorityFunction,
             EntityFilter entityFilter,
-            InteractionConfig config
+            InteractionConfig config,
+            EntityAction action
     ) {
+        super(action);
         this.level = level;
         this.gameMode = gameMode;
         this.player = player;
@@ -47,8 +48,8 @@ public class SimpleInstantRotationAttackTargetCalculator extends AttackTargetCal
 
         Vec3 eyePosition = player.getEyePosition();
         Vec3 direction = player.getHeadLookAngle();
-        AttackRange attackRange = getAttackRange(player, config);
-        double maxReachSqr = attackRange.maxReach() * attackRange.maxReach();
+        double maxReach = getMaxReach(player, config);
+        double maxReachSqr = maxReach * maxReach;
         RotationLimits limits = RotationLimits.from(config);
 
         Entity bestTarget = null;
@@ -97,7 +98,7 @@ public class SimpleInstantRotationAttackTargetCalculator extends AttackTargetCal
 
         if (bestTarget != null) {
             Rotation current = new Rotation(player.getXRot(), player.getYHeadRot());
-            return createRotateAndAttackFuture(gameMode, player, bestTarget, current, bestDeltaRotation);
+            return createRotateAndActionFuture(gameMode, player, bestTarget, current, bestDeltaRotation);
         } else {
             return null;
         }

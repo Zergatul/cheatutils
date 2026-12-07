@@ -8,11 +8,7 @@ import com.zergatul.cheatutils.utils.Rotation;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.protocol.game.ServerboundPunchPacket;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.component.AttackRange;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
@@ -21,14 +17,23 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.concurrent.Future;
 
+/**
+ * Selects entity target and performs {@link EntityAction} on it: attack for Kill Aura, interact for Villager Roller
+ */
 @NullMarked
 public abstract class AttackTargetCalculator {
 
+    protected final EntityAction action;
+
+    protected AttackTargetCalculator(EntityAction action) {
+        this.action = action;
+    }
+
     /**
-     * Called every tick after player aiStep while Kill Aura is enabled. Calculators with continuous rotation update
-     * rotation every tick, others do nothing when attack is not allowed.
-     * @param allowAttack {@code false} when attack is not possible in this tick, for example because of cooldown
-     * @return attack future, always {@code null} when {@code allowAttack} is {@code false}
+     * Called every tick after player aiStep while module is active. Calculators with continuous rotation update
+     * rotation every tick, others do nothing when action is not allowed.
+     * @param allowAttack {@code false} when action is not possible in this tick, for example because of cooldown
+     * @return action future, always {@code null} when {@code allowAttack} is {@code false}
      */
     public abstract @Nullable Future<Void> tick(boolean allowAttack);
 
@@ -36,25 +41,26 @@ public abstract class AttackTargetCalculator {
             Level level, MultiPlayerGameMode gameMode, LocalPlayer player,
             PriorityFunction priorityFunction,
             EntityFilter entityFilter,
-            InteractionConfig config
+            InteractionConfig config,
+            EntityAction action
     ) {
         return switch (config.aimMode()) {
-            case NONE -> new SimpleAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
+            case NONE -> new SimpleAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config, action);
             case INSTANT -> {
                 if (config.requiresLineOfSight()) {
-                    yield new LineOfSightInstantRotationAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
+                    yield new LineOfSightInstantRotationAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config, action);
                 } else {
-                    yield new SimpleInstantRotationAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
+                    yield new SimpleInstantRotationAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config, action);
                 }
             }
             case CONTINUOUS_SILENT, CONTINUOUS_VISIBLE -> {
                 if (config.requiresLineOfSight()) {
-                    yield new LineOfSightContinuousRotationAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
+                    yield new LineOfSightContinuousRotationAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config, action);
                 } else {
-                    yield new SimpleContinuousRotationAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
+                    yield new SimpleContinuousRotationAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config, action);
                 }
             }
-            case MANUAL -> new ManualAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config);
+            case MANUAL -> new ManualAttackTargetCalculator(level, gameMode, player, priorityFunction, entityFilter, config, action);
         };
     }
 
@@ -72,29 +78,21 @@ public abstract class AttackTargetCalculator {
         }
     }
 
-    protected static AttackRange getAttackRange(LocalPlayer player, InteractionConfig config) {
-        AttackRange attackRange = player.getActiveItem().get(DataComponents.ATTACK_RANGE);
-        if (attackRange == null) {
-            attackRange = AttackRange.defaultFor(player);
-        }
-        return RangeCalculator.withInteractionConfig(attackRange, config);
+    protected double getMaxReach(LocalPlayer player, InteractionConfig config) {
+        return action.getMaxReach(player, config);
     }
 
-    protected static Future<Void> createSimpleAttackFuture(MultiPlayerGameMode gameMode, LocalPlayer player, Entity target) {
-        Future<?> future = AfterSendPlayerPosExecutor.INSTANCE.submit(() -> {
-            gameMode.attack(player, target);
-            player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), false);
-            player.connection.send(ServerboundPunchPacket.INSTANCE);
-        });
+    protected Future<Void> createActionFuture(MultiPlayerGameMode gameMode, LocalPlayer player, Entity target) {
+        Future<?> future = AfterSendPlayerPosExecutor.INSTANCE.submit(() -> action.perform(gameMode, player, target));
         return FutureHelper.asVoidFuture(future);
     }
 
     /**
-     * Sets server rotation to {@code current + delta} and attacks. Rotation is claimed even when {@code delta} is zero,
-     * so other modules don't replace rotation the attack relies on. Returns {@code null} if other module already set
-     * fake rotation.
+     * Sets server rotation to {@code current + delta} and performs action. Rotation is claimed even when {@code delta}
+     * is zero, so other modules don't replace rotation the action relies on. Returns {@code null} if other module
+     * already set fake rotation.
      */
-    protected static @Nullable Future<Void> createRotateAndAttackFuture(
+    protected @Nullable Future<Void> createRotateAndActionFuture(
             MultiPlayerGameMode gameMode,
             LocalPlayer player,
             Entity target,
@@ -106,6 +104,6 @@ public abstract class AttackTargetCalculator {
             return null;
         }
 
-        return createSimpleAttackFuture(gameMode, player, target);
+        return createActionFuture(gameMode, player, target);
     }
 }

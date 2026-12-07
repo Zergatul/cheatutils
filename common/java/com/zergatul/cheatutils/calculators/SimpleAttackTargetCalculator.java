@@ -5,7 +5,6 @@ import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.component.AttackRange;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -28,8 +27,10 @@ public class SimpleAttackTargetCalculator extends AttackTargetCalculator {
             LocalPlayer player,
             PriorityFunction priorityFunction,
             EntityFilter entityFilter,
-            InteractionConfig config
+            InteractionConfig config,
+            EntityAction action
     ) {
+        super(action);
         this.level = level;
         this.gameMode = gameMode;
         this.player = player;
@@ -46,8 +47,8 @@ public class SimpleAttackTargetCalculator extends AttackTargetCalculator {
 
         Vec3 eyePosition = player.getEyePosition();
         Vec3 direction = player.getHeadLookAngle();
-        AttackRange attackRange = getAttackRange(player, config);
-        double maxReachSqr = attackRange.maxReach() * attackRange.maxReach();
+        double maxReach = getMaxReach(player, config);
+        double maxReachSqr = maxReach * maxReach;
         RotationLimits limits = RotationLimits.from(config);
 
         Entity bestTarget = null;
@@ -91,7 +92,7 @@ public class SimpleAttackTargetCalculator extends AttackTargetCalculator {
         }
 
         if (bestTarget != null) {
-            return createSimpleAttackFuture(gameMode, player, bestTarget);
+            return createActionFuture(gameMode, player, bestTarget);
         } else {
             return null;
         }

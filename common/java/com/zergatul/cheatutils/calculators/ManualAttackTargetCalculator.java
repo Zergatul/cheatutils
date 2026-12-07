@@ -6,7 +6,6 @@ import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.component.AttackRange;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.NullMarked;
@@ -33,8 +32,10 @@ public class ManualAttackTargetCalculator extends AttackTargetCalculator {
             LocalPlayer player,
             PriorityFunction priorityFunction,
             EntityFilter entityFilter,
-            InteractionConfig config
+            InteractionConfig config,
+            EntityAction action
     ) {
+        super(action);
         this.level = level;
         this.gameMode = gameMode;
         this.player = player;
@@ -64,16 +65,15 @@ public class ManualAttackTargetCalculator extends AttackTargetCalculator {
             return null;
         }
 
-        return createSimpleAttackFuture(gameMode, player, target);
+        return createActionFuture(gameMode, player, target);
     }
 
     private @Nullable Entity findTarget() {
         Vec3 eyePosition = player.getEyePosition();
         Vec3 direction = player.getHeadLookAngle();
         RayCastCalculator rayCasts = new RayCastCalculator(level);
-        AttackRange attackRange = getAttackRange(player, config);
 
-        Iterator<RayCastCalculator.Entry> iterator = rayCasts.calculate(player, eyePosition, direction, attackRange.maxReach()).iterator();
+        Iterator<RayCastCalculator.Entry> iterator = rayCasts.calculate(player, eyePosition, direction, getMaxReach(player, config)).iterator();
         if (!iterator.hasNext()) {
             return null;
         }

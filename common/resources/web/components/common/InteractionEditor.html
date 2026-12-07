@@ -114,6 +114,9 @@
                     <div v-if="hasAction('break-block')">
                         Breaking blocks uses block interaction range too, measured to the block.
                     </div>
+                    <div v-if="hasAction('interact-entity')">
+                        Entity interaction range is 3 in survival, measured to the entity hitbox.
+                    </div>
                 </template>
             </description>
             <description v-if="modelValue.rangeMode == 'STATIC'">
@@ -175,6 +178,9 @@
                     </div>
                     <div v-if="hasAction('break-block')">
                         Breaking blocks: 1.
+                    </div>
+                    <div v-if="hasAction('interact-entity')">
+                        Entity interaction: 3.
                     </div>
                 </template>
             </description>
@@ -260,7 +266,7 @@
                 Don't act through walls and entities
                 <template #additional>
                     <div v-if="hasAction('attack')">
-                        Attacks: target must be the first block or entity your look ray hits.
+                        Attacks: target must be the first thing your look ray hits, no blocks or other entities in front of it.
                     </div>
                     <div v-if="hasAction('use-item')">
                         Item use: clicked block face must be the first thing your look ray hits.
@@ -268,6 +274,9 @@
                     </div>
                     <div v-if="hasAction('break-block')">
                         Breaking blocks: block face must be the first thing your look ray hits.
+                    </div>
+                    <div v-if="hasAction('interact-entity')">
+                        Entity interaction: target must be the first thing your look ray hits, no blocks or other entities in front of it.
                     </div>
                 </template>
             </description>

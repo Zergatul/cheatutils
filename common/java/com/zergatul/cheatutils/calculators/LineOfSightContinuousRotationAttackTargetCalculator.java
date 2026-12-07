@@ -21,9 +21,10 @@ public class LineOfSightContinuousRotationAttackTargetCalculator extends Continu
             LocalPlayer player,
             PriorityFunction priorityFunction,
             EntityFilter entityFilter,
-            InteractionConfig config
+            InteractionConfig config,
+            EntityAction action
     ) {
-        super(level, gameMode, player, priorityFunction, entityFilter, config);
+        super(level, gameMode, player, priorityFunction, entityFilter, config, action);
         this.lineOfSight = new LineOfSightRotationCalculator(level);
     }
 

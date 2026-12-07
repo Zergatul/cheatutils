@@ -48,6 +48,7 @@ public class BlockAutomation {
 
     private BlockAutomation() {
         Events.AfterPlayerAiStep.add(this::onAfterPlayerAiStep);
+        Events.ClientPlayerLoggingOut.add(this::onPlayerLoggingOut);
 
         WebApiRegistry.INSTANCE.register(new ConfigWebApi());
         WebApiRegistry.INSTANCE.register(new CodeWebApi());
@@ -102,6 +103,12 @@ public class BlockAutomation {
         }
 
         getCalculator(mc.level, mc.gameMode, mc.player, config.interaction()).tick(true);
+    }
+
+    private void onPlayerLoggingOut() {
+        // calculator holds references to level and player, BlockBreaking clears its state on level unload
+        cachedCalculator = null;
+        request = null;
     }
 
     /** {@link com.zergatul.cheatutils.blocks.itemuse.ItemUseRequestProvider} for the calculator */

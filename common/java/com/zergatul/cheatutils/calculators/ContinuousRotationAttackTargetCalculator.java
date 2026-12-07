@@ -55,8 +55,10 @@ public abstract class ContinuousRotationAttackTargetCalculator extends AttackTar
             LocalPlayer player,
             PriorityFunction priorityFunction,
             EntityFilter entityFilter,
-            InteractionConfig config
+            InteractionConfig config,
+            EntityAction action
     ) {
+        super(action);
         this.level = level;
         this.gameMode = gameMode;
         this.player = player;
@@ -82,7 +84,7 @@ public abstract class ContinuousRotationAttackTargetCalculator extends AttackTar
     private @Nullable Future<Void> tickVisible(boolean allowAttack) {
         Vec3 eyePosition = player.getEyePosition();
         Rotation client = new Rotation(player.getXRot(), player.getYHeadRot());
-        double maxReach = getAttackRange(player, config).maxReach();
+        double maxReach = getMaxReach(player, config);
         RotationLimits limits = RotationLimits.from(config);
 
         Aim aim = selectTarget(eyePosition, client, client, maxReach, limits);
@@ -111,7 +113,7 @@ public abstract class ContinuousRotationAttackTargetCalculator extends AttackTar
         }
 
         return readyToAttack(allowAttack, eyePosition, next, aim.entity(), maxReach)
-                ? createSimpleAttackFuture(gameMode, player, aim.entity())
+                ? createActionFuture(gameMode, player, aim.entity())
                 : null;
     }
 
@@ -120,7 +122,7 @@ public abstract class ContinuousRotationAttackTargetCalculator extends AttackTar
         Rotation client = new Rotation(player.getXRot(), player.getYHeadRot());
         Rotation lastSent = FakeRotation.INSTANCE.getLastSentRotation();
         Rotation server = RotationStep.sameTurn(lastSent != null ? lastSent : client, client);
-        double maxReach = getAttackRange(player, config).maxReach();
+        double maxReach = getMaxReach(player, config);
         RotationLimits limits = RotationLimits.from(config);
 
         Aim aim = selectTarget(eyePosition, server, client, maxReach, limits);
@@ -165,7 +167,7 @@ public abstract class ContinuousRotationAttackTargetCalculator extends AttackTar
             return null;
         }
 
-        return createSimpleAttackFuture(gameMode, player, aim.entity());
+        return createActionFuture(gameMode, player, aim.entity());
     }
 
     /**

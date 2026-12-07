@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.modules.hacks;
 
 import com.zergatul.cheatutils.calculators.AttackTargetCalculator;
+import com.zergatul.cheatutils.calculators.EntityAction;
 import com.zergatul.cheatutils.calculators.AttackTracker;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.concurrent.ClientTickEndExecutor;
@@ -126,7 +127,8 @@ public class KillAura implements Module {
                 mc.level, mc.gameMode, mc.player,
                 entity -> getPriority(settings.get(), entity),
                 this::matchesTargetPredicate,
-                config);
+                config,
+                EntityAction.ATTACK);
         cachedCalculator = new CachedCalculator(mc.level, mc.gameMode, mc.player, config, calculator);
         return calculator;
     }

@@ -6,7 +6,6 @@ import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.component.AttackRange;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -31,8 +30,10 @@ public class LineOfSightInstantRotationAttackTargetCalculator extends AttackTarg
             LocalPlayer player,
             PriorityFunction priorityFunction,
             EntityFilter entityFilter,
-            InteractionConfig config
+            InteractionConfig config,
+            EntityAction action
     ) {
+        super(action);
         this.level = level;
         this.gameMode = gameMode;
         this.player = player;
@@ -49,8 +50,7 @@ public class LineOfSightInstantRotationAttackTargetCalculator extends AttackTarg
 
         Vec3 eyePosition = player.getEyePosition();
         Rotation current = new Rotation(player.getXRot(), player.getYHeadRot());
-        AttackRange attackRange = getAttackRange(player, config);
-        double maxReach = attackRange.maxReach();
+        double maxReach = getMaxReach(player, config);
         double maxReachSqr = maxReach * maxReach;
 
         // cheap checks first, line of sight search is done only for candidates in priority order
@@ -89,7 +89,7 @@ public class LineOfSightInstantRotationAttackTargetCalculator extends AttackTarg
 
             Rotation delta = lineOfSight.calculate(player, eyePosition, current, candidate.entity(), maxReach, limits);
             if (delta != null) {
-                return createRotateAndAttackFuture(gameMode, player, candidate.entity(), current, delta);
+                return createRotateAndActionFuture(gameMode, player, candidate.entity(), current, delta);
             }
         }
 

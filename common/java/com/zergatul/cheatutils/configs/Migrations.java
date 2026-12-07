@@ -32,6 +32,7 @@ public class Migrations {
         migration11(element);
         migration12(element);
         migration13(element);
+        migration14(element);
     }
 
     private static void migration1(JsonElement element) {
@@ -434,6 +435,32 @@ public class Migrations {
         if (blockAutomation.has("interaction")) {
             blockAutomation.remove("debugMode");
         }
+    }
+
+    // Villager Roller autoRotate moved into "interaction" InteractionConfig
+    private static void migration14(JsonElement element) {
+        if (!element.isJsonObject()) {
+            return;
+        }
+
+        JsonElement config = element.getAsJsonObject().get("villagerRollerConfig");
+        if (config == null || !config.isJsonObject()) {
+            return;
+        }
+
+        JsonObject villagerRoller = config.getAsJsonObject();
+        if (villagerRoller.has("interaction") || !villagerRoller.has("autoRotate")) {
+            return;
+        }
+
+        // ranges were hardcoded close to vanilla, so only rotation is user value
+        JsonObject interaction = new JsonObject();
+        Boolean autoRotate = getBoolean(villagerRoller, "autoRotate");
+        // old auto rotation sent rotation in the same tick as action
+        interaction.addProperty("aimMode", autoRotate != null && autoRotate ? "INSTANT" : "NONE");
+
+        villagerRoller.add("interaction", interaction);
+        villagerRoller.remove("autoRotate");
     }
 
     /**
