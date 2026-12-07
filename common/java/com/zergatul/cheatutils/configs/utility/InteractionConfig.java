@@ -22,6 +22,8 @@ import java.util.List;
  * @param maxXRotFromCrosshair Maximum X angle between crosshair and rotation that hits the target
  * @param maxYRotFromCrosshair Maximum Y angle between crosshair and rotation that hits the target
  * @param inventoryTransferSlots Only for using items and breaking blocks; which hotbar slots to use to auto-refill items from inventory
+ * @param keepSelectedSlot Only for using items; selected hotbar slot is restored right after item use, so server sees
+ *                         slot change only around item use. Breaking ignores it, changing tool resets break progress
  * @param attachToAir Only for using items; should we allow to place blocks with no support
  * @param actionIntervalTicks Only for using items and breaking blocks; minimum interval between item uses or breaking starts,
  *                            at least 1 tick; can be fractional
@@ -39,6 +41,7 @@ public record InteractionConfig(
     double maxXRotFromCrosshair,
     double maxYRotFromCrosshair,
     ImmutableList<Integer> inventoryTransferSlots,
+    boolean keepSelectedSlot,
     boolean attachToAir,
     double actionIntervalTicks
 ) implements ImmutableConfig {
@@ -81,6 +84,7 @@ public record InteractionConfig(
                 .maxXRotFromCrosshair(90)
                 .maxYRotFromCrosshair(90)
                 .inventoryTransferSlots(ImmutableList.<Integer>empty().add(9))
+                .keepSelectedSlot(false)
                 .attachToAir(false)
                 .actionIntervalTicks(1)
                 .build();
@@ -158,6 +162,10 @@ public record InteractionConfig(
         return Builder.from(this).inventoryTransferSlots(inventoryTransferSlots).build();
     }
 
+    public InteractionConfig withKeepSelectedSlot(boolean keepSelectedSlot) {
+        return Builder.from(this).keepSelectedSlot(keepSelectedSlot).build();
+    }
+
     public InteractionConfig withAttachToAir(boolean attachToAir) {
         return Builder.from(this).attachToAir(attachToAir).build();
     }
@@ -180,6 +188,7 @@ public record InteractionConfig(
         private double maxXRotFromCrosshair;
         private double maxYRotFromCrosshair;
         private ImmutableList<Integer> inventoryTransferSlots;
+        private boolean keepSelectedSlot;
         private boolean attachToAir;
         private double actionIntervalTicks;
 
@@ -199,6 +208,7 @@ public record InteractionConfig(
                     .maxXRotFromCrosshair(config.maxXRotFromCrosshair)
                     .maxYRotFromCrosshair(config.maxYRotFromCrosshair)
                     .inventoryTransferSlots(config.inventoryTransferSlots)
+                    .keepSelectedSlot(config.keepSelectedSlot)
                     .attachToAir(config.attachToAir)
                     .actionIntervalTicks(config.actionIntervalTicks);
         }
@@ -263,6 +273,11 @@ public record InteractionConfig(
             return this;
         }
 
+        public Builder keepSelectedSlot(boolean keepSelectedSlot) {
+            this.keepSelectedSlot = keepSelectedSlot;
+            return this;
+        }
+
         public Builder attachToAir(boolean attachToAir) {
             this.attachToAir = attachToAir;
             return this;
@@ -274,7 +289,7 @@ public record InteractionConfig(
         }
 
         public InteractionConfig build() {
-            return new InteractionConfig(aimMode, rangeMode, staticRange, rangeThreshold, xRotSpeed, yRotSpeed, requiredTicksOnTarget, requiresLineOfSight, limitAngleFromCrosshair, maxXRotFromCrosshair, maxYRotFromCrosshair, inventoryTransferSlots, attachToAir, actionIntervalTicks);
+            return new InteractionConfig(aimMode, rangeMode, staticRange, rangeThreshold, xRotSpeed, yRotSpeed, requiredTicksOnTarget, requiresLineOfSight, limitAngleFromCrosshair, maxXRotFromCrosshair, maxYRotFromCrosshair, inventoryTransferSlots, keepSelectedSlot, attachToAir, actionIntervalTicks);
         }
     }
 

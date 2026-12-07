@@ -55,27 +55,7 @@
                         <Description>
                             Minimum crystal age before Auto-Break considers attacking it, in ticks
                             <template #additional>
-                                Setting this higher than Break Delay may cause the module to place multiple crystals before breaking the first one.
-                            </template>
-                        </Description>
-                    </td>
-                </tr>
-                <tr>
-                    <td style="text-align: right;">
-                        <span class="field-description">Hotbar Mode:</span>
-                    </td>
-                    <td>
-                        <select v-model="config.hotbarSwitchMode" @change="update()">
-                            <option value="NORMAL">Normal</option>
-                            <option value="SILENT">Silent</option>
-                        </select>
-                    </td>
-                    <td>
-                        <Description>
-                            How module selects crystals/obsidian on hotbar
-                            <template #additional>
-                                <div><b>Normal</b> - you can see module switches hotbar slots</div>
-                                <div><b>Silent</b> - module doesn't affect your selected slot visible on UI</div>
+                                Auto-Place waits until younger crystal is broken.
                             </template>
                         </Description>
                     </td>
@@ -139,50 +119,15 @@
 
         <fieldset>
             <legend>
-                <switch-checkbox v-model="config.autoRotate" @change="update()">Auto-Rotate</switch-checkbox>
-            </legend>
-            <div class="section-description">
-                Automatically rotates player to the direction of crystal placements, support block placements and crystal attacks
-            </div>
-        </fieldset>
-
-        <fieldset>
-            <legend>
                 <switch-checkbox v-model="config.autoPlace" @change="update()">Auto-Place</switch-checkbox>
             </legend>
-            <table v-if="config.autoPlace">
-                <tr>
-                    <td style="text-align: right;">
-                        <span class="field-description">Range:</span>
-                    </td>
-                    <td>
-                        <input type="text" class="w3" v-model="config.placeRange" @change="update()">
-                    </td>
-                    <td>
-                        <Description>
-                            Interaction range for placing crystals, in blocks
-                            <template #additional>
-                                Setting this more than Break Range may cause module to place multiple crystals before breaking one of them.
-                                This is client-side max range for attempting crystal placement.
-                                Servers may accept or reject different ranges depending on reach settings, lag compensation, and plugins.
-                            </template>
-                        </Description>
-                    </td>
-                </tr>
-                <tr>
-                    <td style="text-align: right;">
-                        <span class="field-description">Delay:</span>
-                    </td>
-                    <td>
-                        <input type="number" class="w3" v-model="config.placeDelay" @change="update()">
-                    </td>
-                    <td>
-                        <Description>
-                            How many ticks to wait after placing a crystal before trying to place another one
-                        </Description>
-                    </td>
-                </tr>
-            </table>
+            <div v-if="config.autoPlace">
+                <div class="section-description" style="padding-bottom: 0.5em;">
+                    Used for placing crystals and support obsidian.
+                    With <b>Auto-Break</b> enabled, crystals are placed only where they can be attacked.
+                </div>
+                <interaction-editor v-model="config.place" :actions="['use-item']" @change="update()"></interaction-editor>
+            </div>
         </fieldset>
 
         <fieldset>
@@ -190,96 +135,53 @@
                 <switch-checkbox v-model="config.autoPlaceSupport" @change="update()">Auto-Support</switch-checkbox>
             </legend>
             <div class="section-description">
-                Requires <b>Auto-Place</b>. Uses the <b>Auto-Place</b> range setting.
+                Places obsidian when there is no position for crystal.
+                Requires <b>Auto-Place</b>, uses its interaction settings.
             </div>
-            <hr>
-            <table v-if="config.autoPlaceSupport">
-                <tr>
-                    <td style="text-align: right;">
-                        <span class="field-description">Delay:</span>
-                    </td>
-                    <td>
-                        <input type="number" class="w3" v-model="config.placeSupportDelay" @change="update()">
-                    </td>
-                    <td>
-                        <Description>
-                            How many ticks to wait after placing a support obsidian block before trying to place a crystal
-                        </Description>
-                    </td>
-                </tr>
-                <tr>
-                    <td style="text-align: right;">
-                        <span class="field-description">Air Place:</span>
-                    </td>
-                    <td style="text-align: center;">
-                        <div class="input-container w3">
-                            <switch-checkbox v-model="config.airPlace" @change="update()"></switch-checkbox>
-                        </div>
-                    </td>
-                    <td>
-                        <Description>
-                            Allows support obsidian to be placed without attaching it to another block
-                        </Description>
-                    </td>
-                </tr>
-            </table>
         </fieldset>
 
         <fieldset>
             <legend>
                 <switch-checkbox v-model="config.autoBreak" @change="update()">Auto-Break</switch-checkbox>
             </legend>
-            <table v-if="config.autoBreak">
-                <tr>
-                    <td style="text-align: right;">
-                        <span class="field-description">Range:</span>
-                    </td>
-                    <td>
-                        <input type="text" class="w3" v-model="config.breakRange" @change="update()">
-                    </td>
-                    <td>
-                        <Description>
-                            Interaction range for attacking crystals, in blocks
-                            <template #additional>
-                                This is client-side max range for attempting crystal attacks.
-                                Servers may accept or reject different ranges depending on reach settings, lag compensation, and plugins.
-                            </template>
-                        </Description>
-                    </td>
-                </tr>
-                <tr>
-                    <td style="text-align: right;">
-                        <span class="field-description">Fast-Break:</span>
-                    </td>
-                    <td style="text-align: center;">
-                        <div class="input-container w3">
-                            <switch-checkbox v-model="config.fastBreak" @change="update()"></switch-checkbox>
-                        </div>
-                    </td>
-                    <td>
-                        <Description>
-                            Attacks crystals as soon as they spawn
-                            <template #additional>
-                                Ignores <b>Auto-Break Delay</b> and <b>Crystal Age</b>.<br>
-                                <b>Fast-Break</b> is disabled while <b>Auto-Rotate</b> is enabled.
-                            </template>
-                        </Description>
-                    </td>
-                </tr>
-                <tr>
-                    <td style="text-align: right;">
-                        <span class="field-description">Delay:</span>
-                    </td>
-                    <td>
-                        <input type="number" class="w3" v-model="config.breakDelay" @change="update()">
-                    </td>
-                    <td>
-                        <Description>
-                            How many ticks to wait after attacking a crystal before attacking another one
-                        </Description>
-                    </td>
-                </tr>
-            </table>
+            <template v-if="config.autoBreak">
+                <interaction-editor v-model="config.attack" :actions="['attack']" @change="update()"></interaction-editor>
+                <hr>
+                <table v-if="config.autoBreak">
+                    <tr>
+                        <td style="text-align: right;">
+                            <span class="field-description">Fast-Break:</span>
+                        </td>
+                        <td style="text-align: center;">
+                            <div class="input-container w3">
+                                <switch-checkbox v-model="config.fastBreak" @change="update()"></switch-checkbox>
+                            </div>
+                        </td>
+                        <td>
+                            <Description>
+                                Attacks crystals as soon as they spawn
+                                <template #additional>
+                                    Ignores <b>Auto-Break Delay</b> and <b>Crystal Age</b>.<br>
+                                    Works only with <b>Aim Mode</b> None, since attack happens without rotation.
+                                </template>
+                            </Description>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: right;">
+                            <span class="field-description">Delay:</span>
+                        </td>
+                        <td>
+                            <input type="number" class="w3" v-model="config.breakDelay" @change="update()">
+                        </td>
+                        <td>
+                            <Description>
+                                Minimum ticks between crystal attacks, 0 and 1 both attack every tick
+                            </Description>
+                        </td>
+                    </tr>
+                </table>
+            </template>
         </fieldset>
     </div>
 </div>

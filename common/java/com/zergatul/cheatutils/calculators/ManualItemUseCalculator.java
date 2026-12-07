@@ -1,5 +1,6 @@
 package com.zergatul.cheatutils.calculators;
 
+import com.zergatul.cheatutils.blocks.itemuse.ItemUsePositions;
 import com.zergatul.cheatutils.blocks.itemuse.ItemUseRequestProvider;
 import com.zergatul.cheatutils.blocks.itemuse.ItemUseTarget;
 import com.zergatul.cheatutils.configs.utility.InteractionConfig;
@@ -9,6 +10,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Item use counterpart of {@link ManualAttackTargetCalculator}. Player rotates as usual, item is used when player looks
@@ -19,8 +21,8 @@ public class ManualItemUseCalculator extends ItemUseCalculator {
 
     private final HitAreaAimCalculator aimCalculator;
 
-    public ManualItemUseCalculator(Level level, MultiPlayerGameMode gameMode, LocalPlayer player, ItemUseRequestProvider provider, InteractionConfig config) {
-        super(level, gameMode, player, provider, config);
+    public ManualItemUseCalculator(Level level, MultiPlayerGameMode gameMode, LocalPlayer player, ItemUseRequestProvider provider, @Nullable ItemUsePositions positions, InteractionConfig config) {
+        super(level, gameMode, player, provider, positions, config);
         this.aimCalculator = new HitAreaAimCalculator(level, config);
     }
 

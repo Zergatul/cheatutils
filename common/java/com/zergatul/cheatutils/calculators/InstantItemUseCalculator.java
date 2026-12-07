@@ -1,5 +1,6 @@
 package com.zergatul.cheatutils.calculators;
 
+import com.zergatul.cheatutils.blocks.itemuse.ItemUsePositions;
 import com.zergatul.cheatutils.blocks.itemuse.ItemUseRequestProvider;
 import com.zergatul.cheatutils.blocks.itemuse.ItemUseTarget;
 import com.zergatul.cheatutils.configs.utility.InteractionConfig;
@@ -8,6 +9,7 @@ import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Looks at the clicked face in the same tick as item use. Rotation also satisfies block orientation requirement,
@@ -18,8 +20,8 @@ public class InstantItemUseCalculator extends ItemUseCalculator {
 
     private final HitAreaAimCalculator aimCalculator;
 
-    public InstantItemUseCalculator(Level level, MultiPlayerGameMode gameMode, LocalPlayer player, ItemUseRequestProvider provider, InteractionConfig config) {
-        super(level, gameMode, player, provider, config);
+    public InstantItemUseCalculator(Level level, MultiPlayerGameMode gameMode, LocalPlayer player, ItemUseRequestProvider provider, @Nullable ItemUsePositions positions, InteractionConfig config) {
+        super(level, gameMode, player, provider, positions, config);
         this.aimCalculator = new HitAreaAimCalculator(level, config);
     }
 

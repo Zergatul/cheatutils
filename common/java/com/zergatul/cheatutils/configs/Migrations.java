@@ -33,6 +33,7 @@ public class Migrations {
         migration12(element);
         migration13(element);
         migration14(element);
+        migration15(element);
     }
 
     private static void migration1(JsonElement element) {
@@ -461,6 +462,59 @@ public class Migrations {
 
         villagerRoller.add("interaction", interaction);
         villagerRoller.remove("autoRotate");
+    }
+
+    // Crystal Aura rotation, ranges, delays, air place and hotbar mode moved into "place" and "attack" InteractionConfigs
+    private static void migration15(JsonElement element) {
+        if (!element.isJsonObject()) {
+            return;
+        }
+
+        JsonElement config = element.getAsJsonObject().get("crystalAuraConfig");
+        if (config == null || !config.isJsonObject()) {
+            return;
+        }
+
+        JsonObject crystalAura = config.getAsJsonObject();
+        if (crystalAura.has("place") || crystalAura.has("attack")) {
+            return;
+        }
+
+        // fields missing or with unexpected values fall back to defaults of the old config
+        Boolean autoRotate = getBoolean(crystalAura, "autoRotate");
+        // old auto rotation sent rotation in the same tick as action
+        String aimMode = autoRotate != null && autoRotate ? "INSTANT" : "NONE";
+
+        JsonObject place = new JsonObject();
+        place.addProperty("aimMode", aimMode);
+        // old ranges were always applied
+        Double placeRange = getDouble(crystalAura, "placeRange");
+        place.addProperty("rangeMode", "STATIC");
+        place.addProperty("staticRange", placeRange != null ? placeRange : 4.5);
+        // old countdown was decremented before placement in the same tick, so delays 0 and 1 both placed every tick
+        Double placeDelay = getDouble(crystalAura, "placeDelay");
+        int delay = placeDelay != null ? Math.clamp(placeDelay.intValue(), 0, 20) : 1;
+        place.addProperty("actionIntervalTicks", Math.max(delay, 1));
+        Boolean airPlace = getBoolean(crystalAura, "airPlace");
+        place.addProperty("attachToAir", airPlace != null && airPlace);
+        // old config replaced unknown mode with silent
+        place.addProperty("keepSelectedSlot", !"NORMAL".equals(getString(crystalAura, "hotbarSwitchMode")));
+        // old module used only items on hotbar
+        place.add("inventoryTransferSlots", new JsonArray());
+
+        JsonObject attack = new JsonObject();
+        attack.addProperty("aimMode", aimMode);
+        Double breakRange = getDouble(crystalAura, "breakRange");
+        attack.addProperty("rangeMode", "STATIC");
+        attack.addProperty("staticRange", breakRange != null ? breakRange : 4.5);
+
+        crystalAura.add("place", place);
+        crystalAura.add("attack", attack);
+        // support placement now shares place action interval, so its delay is dropped
+        String[] oldFields = { "autoRotate", "placeRange", "placeDelay", "airPlace", "hotbarSwitchMode", "placeSupportDelay", "breakRange" };
+        for (String field : oldFields) {
+            crystalAura.remove(field);
+        }
     }
 
     /**

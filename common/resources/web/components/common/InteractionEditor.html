@@ -375,6 +375,10 @@
                     <div>
                         Items already on hotbar are used from any slot.
                     </div>
+                    <div v-if="hasAction('use-item')">
+                        For using items, item in offhand is used when selected slot doesn't have it,
+                        same as vanilla right click.
+                    </div>
                     <div>
                         When required item is only in inventory, it is moved into one of selected slots,
                         least recently used one.
@@ -385,6 +389,27 @@
                         which uses Auto Tool settings.
                     </div>
                 </template>
+            </description>
+        </td>
+    </tr>
+    <tr v-if="hasAction('use-item') && modelValue.inventoryTransferSlots.length > 0">
+        <td>
+            <span class="field-description">Keep Selected Slot:</span>
+        </td>
+        <td>
+            <switch-checkbox v-model="modelValue.keepSelectedSlot" @change="update()"></switch-checkbox>
+        </td>
+        <td>
+            <description v-if="modelValue.keepSelectedSlot">
+                Selected slot returns right after item use
+                <template #additional>
+                    Also known as silent switch. Your selected hotbar slot doesn't change on screen,
+                    server sees slot change before item use and change back in the next tick.
+                    Breaking blocks ignores this setting, since changing tool resets break progress.
+                </template>
+            </description>
+            <description v-if="!modelValue.keepSelectedSlot">
+                Item stays selected after use
             </description>
         </td>
     </tr>

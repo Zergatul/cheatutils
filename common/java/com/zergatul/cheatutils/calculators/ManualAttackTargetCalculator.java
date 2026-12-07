@@ -25,6 +25,8 @@ public class ManualAttackTargetCalculator extends AttackTargetCalculator {
     private final EntityFilter entityFilter;
     private final InteractionConfig config;
     private final TicksOnTarget ticksOnTarget = new TicksOnTarget();
+    /** Target under crosshair in the last tick */
+    private @Nullable Entity target;
 
     public ManualAttackTargetCalculator(
             Level level,
@@ -45,14 +47,16 @@ public class ManualAttackTargetCalculator extends AttackTargetCalculator {
     }
 
     @Override
-    public @Nullable Future<Void> tick(boolean allowAttack) {
+    public @Nullable Future<Entity> tick(boolean allowAttack) {
         if (!allowAttack && config.requiredTicksOnTarget() == 0) {
             // ticks on target are not used, skip ray cast
+            target = null;
             return null;
         }
 
         // counted even when attack is not allowed, so they accumulate during cooldown
         Entity target = findTarget();
+        this.target = target;
         if (target != null && !FakeRotation.INSTANCE.setServerRotation(player.getXRot(), player.getYHeadRot())) {
             // other module sends another rotation in this tick, claiming player rotation keeps it from doing so
             // later in the tick, since attack relies on player rotation
@@ -66,6 +70,11 @@ public class ManualAttackTargetCalculator extends AttackTargetCalculator {
         }
 
         return createActionFuture(gameMode, player, target);
+    }
+
+    @Override
+    public boolean hasTarget() {
+        return target != null;
     }
 
     private @Nullable Entity findTarget() {

@@ -1,5 +1,6 @@
 package com.zergatul.cheatutils.calculators;
 
+import com.zergatul.cheatutils.blocks.itemuse.ItemUsePositions;
 import com.zergatul.cheatutils.blocks.itemuse.ItemUseRequestProvider;
 import com.zergatul.cheatutils.blocks.itemuse.ItemUseTarget;
 import com.zergatul.cheatutils.blocks.itemuse.RotationRequirement;
@@ -22,8 +23,8 @@ public class NoneItemUseCalculator extends ItemUseCalculator {
 
     private final @Nullable RotationLimits limits;
 
-    public NoneItemUseCalculator(Level level, MultiPlayerGameMode gameMode, LocalPlayer player, ItemUseRequestProvider provider, InteractionConfig config) {
-        super(level, gameMode, player, provider, config);
+    public NoneItemUseCalculator(Level level, MultiPlayerGameMode gameMode, LocalPlayer player, ItemUseRequestProvider provider, @Nullable ItemUsePositions positions, InteractionConfig config) {
+        super(level, gameMode, player, provider, positions, config);
         this.limits = RotationLimits.from(config);
     }
 

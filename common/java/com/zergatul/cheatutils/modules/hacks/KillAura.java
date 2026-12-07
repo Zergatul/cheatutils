@@ -105,7 +105,7 @@ public class KillAura implements Module {
 
         // calculator is ticked even when attack is not possible, so continuous rotation can aim in advance
         boolean allowAttack = currentAttackTask == null && shouldAttackNow(config);
-        Future<Void> future = getCalculator(config.attack()).tick(allowAttack);
+        Future<Entity> future = getCalculator(config.attack()).tick(allowAttack);
         if (allowAttack) {
             currentAttackTask = future;
         }

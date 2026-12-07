@@ -40,7 +40,7 @@ public class SimpleAttackTargetCalculator extends AttackTargetCalculator {
     }
 
     @Override
-    public @Nullable Future<Void> tick(boolean allowAttack) {
+    public @Nullable Future<Entity> tick(boolean allowAttack) {
         if (!allowAttack) {
             return null;
         }

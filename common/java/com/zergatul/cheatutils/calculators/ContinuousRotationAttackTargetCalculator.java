@@ -48,6 +48,8 @@ public abstract class ContinuousRotationAttackTargetCalculator extends AttackTar
     private final TicksOnTarget ticksOnTarget = new TicksOnTarget();
     private @Nullable Entity target;
     private @Nullable Rotation previousClient;
+    /** Rotation returning to client rotation in this tick, sent by {@link #returnToClient()} */
+    private @Nullable Rotation pendingReturn;
 
     protected ContinuousRotationAttackTargetCalculator(
             Level level,
@@ -68,11 +70,26 @@ public abstract class ContinuousRotationAttackTargetCalculator extends AttackTar
     }
 
     @Override
-    public @Nullable Future<Void> tick(boolean allowAttack) {
+    public @Nullable Future<Entity> tick(boolean allowAttack) {
+        pendingReturn = null;
         if (config.aimMode() == AimMode.CONTINUOUS_VISIBLE) {
             return tickVisible(allowAttack);
         } else {
             return tickSilent(allowAttack);
+        }
+    }
+
+    @Override
+    public boolean hasTarget() {
+        return target != null;
+    }
+
+    @Override
+    public void returnToClient() {
+        Rotation rotation = pendingReturn;
+        pendingReturn = null;
+        if (rotation != null) {
+            FakeRotation.INSTANCE.setServerRotation(rotation);
         }
     }
 
@@ -81,7 +98,7 @@ public abstract class ContinuousRotationAttackTargetCalculator extends AttackTar
      * selected, it stays selected while view follows it. Player can break this by rotating away faster than module
      * rotates towards the target.
      */
-    private @Nullable Future<Void> tickVisible(boolean allowAttack) {
+    private @Nullable Future<Entity> tickVisible(boolean allowAttack) {
         Vec3 eyePosition = player.getEyePosition();
         Rotation client = new Rotation(player.getXRot(), player.getYHeadRot());
         double maxReach = getMaxReach(player, config);
@@ -117,7 +134,7 @@ public abstract class ContinuousRotationAttackTargetCalculator extends AttackTar
                 : null;
     }
 
-    private @Nullable Future<Void> tickSilent(boolean allowAttack) {
+    private @Nullable Future<Entity> tickSilent(boolean allowAttack) {
         Vec3 eyePosition = player.getEyePosition();
         Rotation client = new Rotation(player.getXRot(), player.getYHeadRot());
         Rotation lastSent = FakeRotation.INSTANCE.getLastSentRotation();
@@ -143,6 +160,13 @@ public abstract class ContinuousRotationAttackTargetCalculator extends AttackTar
             next = RotationStep.step(server, client, maxXRotStep, maxYRotStep);
         }
         next = RotationStep.sameTurn(next, client);
+
+        if (aim == null && !returnsWhenIdle) {
+            // module sends it after other calculators had a chance to claim rotation
+            pendingReturn = next.equals(client) ? null : next;
+            ticksOnTarget.update(null);
+            return null;
+        }
 
         // when there is no target and next rotation is client rotation, vanilla sends it without our help;
         // with target rotation is claimed even if it equals client rotation, because attack relies on it

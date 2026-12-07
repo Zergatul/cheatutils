@@ -75,7 +75,7 @@ public class VillagerRoller implements Module {
     private boolean lecternPlaced;
     private boolean lecternDestroyed;
     private MerchantOffers offers;
-    private @Nullable Future<Void> interactFuture;
+    private @Nullable Future<Entity> interactFuture;
     private @Nullable CachedCalculator<ItemUseCalculator> lecternCalculator;
     private @Nullable CachedCalculator<AttackTargetCalculator> villagerCalculator;
     private int villagerId;

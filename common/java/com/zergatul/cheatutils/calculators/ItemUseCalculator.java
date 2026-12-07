@@ -39,6 +39,7 @@ public abstract class ItemUseCalculator {
     protected final MultiPlayerGameMode gameMode;
     protected final LocalPlayer player;
     protected final ItemUseRequestProvider provider;
+    protected final @Nullable ItemUsePositions positions;
     protected final InteractionConfig config;
     protected final ItemUsePlanner planner;
     private final ItemSelector itemSelector = new ItemSelector();
@@ -47,23 +48,47 @@ public abstract class ItemUseCalculator {
     private @Nullable BlockPos current;
     /** Breaking of {@link #current} was started and not finished */
     private boolean breaking;
+    private boolean returnsWhenIdle = true;
+    /** Rotation from {@link #onNoTarget} in this tick, sent by {@link #returnToClient()} */
+    private @Nullable Rotation pendingReturn;
 
-    protected ItemUseCalculator(Level level, MultiPlayerGameMode gameMode, LocalPlayer player, ItemUseRequestProvider provider, InteractionConfig config) {
+    protected ItemUseCalculator(
+            Level level,
+            MultiPlayerGameMode gameMode,
+            LocalPlayer player,
+            ItemUseRequestProvider provider,
+            @Nullable ItemUsePositions positions,
+            InteractionConfig config
+    ) {
         this.level = level;
         this.gameMode = gameMode;
         this.player = player;
         this.provider = provider;
+        this.positions = positions;
         this.config = config;
         this.planner = new ItemUsePlanner(level, player, config);
         this.interval = new ActionInterval(config.actionIntervalTicks());
     }
 
+    /** Scans nearby positions, nearest first */
     public static ItemUseCalculator create(Level level, MultiPlayerGameMode gameMode, LocalPlayer player, ItemUseRequestProvider provider, InteractionConfig config) {
+        return create(level, gameMode, player, provider, null, config);
+    }
+
+    /** @param positions {@code null} to scan nearby positions, nearest first */
+    public static ItemUseCalculator create(
+            Level level,
+            MultiPlayerGameMode gameMode,
+            LocalPlayer player,
+            ItemUseRequestProvider provider,
+            @Nullable ItemUsePositions positions,
+            InteractionConfig config
+    ) {
         return switch (config.aimMode()) {
-            case NONE -> new NoneItemUseCalculator(level, gameMode, player, provider, config);
-            case INSTANT -> new InstantItemUseCalculator(level, gameMode, player, provider, config);
-            case CONTINUOUS_SILENT, CONTINUOUS_VISIBLE -> new ContinuousItemUseCalculator(level, gameMode, player, provider, config);
-            case MANUAL -> new ManualItemUseCalculator(level, gameMode, player, provider, config);
+            case NONE -> new NoneItemUseCalculator(level, gameMode, player, provider, positions, config);
+            case INSTANT -> new InstantItemUseCalculator(level, gameMode, player, provider, positions, config);
+            case CONTINUOUS_SILENT, CONTINUOUS_VISIBLE -> new ContinuousItemUseCalculator(level, gameMode, player, provider, positions, config);
+            case MANUAL -> new ManualItemUseCalculator(level, gameMode, player, provider, positions, config);
         };
     }
 
@@ -73,6 +98,7 @@ public abstract class ItemUseCalculator {
      */
     public void tick(boolean allowAction) {
         boolean actionReady = interval.begin() && allowAction;
+        pendingReturn = null;
 
         Rotation client = new Rotation(player.getXRot(), player.getYHeadRot());
         Rotation server = getServerRotation(client);
@@ -82,8 +108,14 @@ public abstract class ItemUseCalculator {
             setCurrent(null, false);
             ticksOnTarget.update(null);
             Rotation rotation = onNoTarget(server, client);
-            if (rotation != null && FakeRotation.INSTANCE.setServerRotation(rotation)) {
-                afterClaim(rotation, client);
+            if (rotation != null) {
+                if (returnsWhenIdle) {
+                    if (FakeRotation.INSTANCE.setServerRotation(rotation)) {
+                        afterClaim(rotation, client);
+                    }
+                } else {
+                    pendingReturn = rotation;
+                }
             }
             interval.end(false);
             return;
@@ -133,6 +165,33 @@ public abstract class ItemUseCalculator {
     public void stop() {
         setCurrent(null, false);
         ticksOnTarget.update(null);
+        pendingReturn = null;
+    }
+
+    /**
+     * Module with several calculators sharing server rotation turns this off in all of them, and calls
+     * {@link #returnToClient()} after all of them ticked. Otherwise idle calculator returning to client rotation
+     * claims rotation before the calculator which has work in this tick.
+     */
+    public void setReturnsWhenIdle(boolean value) {
+        returnsWhenIdle = value;
+    }
+
+    /**
+     * Sends rotation step back to client rotation, calculated in this tick's {@link #tick} when calculator had nothing
+     * to do and {@link #setReturnsWhenIdle} is off. Does nothing when someone already claimed rotation in this tick.
+     */
+    public void returnToClient() {
+        Rotation rotation = pendingReturn;
+        pendingReturn = null;
+        if (rotation != null && FakeRotation.INSTANCE.setServerRotation(rotation)) {
+            afterClaim(rotation, new Rotation(player.getXRot(), player.getYHeadRot()));
+        }
+    }
+
+    /** Action interval allows item use in the next {@link #tick}, doesn't change anything */
+    public boolean isIntervalReady() {
+        return interval.begin();
     }
 
     /**
@@ -165,7 +224,7 @@ public abstract class ItemUseCalculator {
         // after rotation packet, same as item use
         AfterSendPlayerPosExecutor.INSTANCE.execute(() -> {
             // tool is prepared every tick, it is no-op when already selected
-            if (itemSelector.prepare(player, tool, config.inventoryTransferSlots(), pos) == null) {
+            if (itemSelector.prepare(player, tool, config.inventoryTransferSlots(), pos, false) == null) {
                 finishBreaking(pos);
                 return;
             }
@@ -241,6 +300,21 @@ public abstract class ItemUseCalculator {
             }
         }
 
+        if (positions != null) {
+            // module order is preference order, first feasible position wins
+            for (BlockPos pos : positions.get()) {
+                if (pos.equals(current)) {
+                    // already checked above
+                    continue;
+                }
+                Selection selection = evaluate(pos, server, client);
+                if (selection != null) {
+                    return selection;
+                }
+            }
+            return null;
+        }
+
         // prefer positions which can be used right away, otherwise start preparing nearest one
         Selection first = null;
         for (BlockPos pos : NearbyBlockEnumerator.getPositions(player.getEyePosition(), planner.getScanRange())) {
@@ -270,7 +344,8 @@ public abstract class ItemUseCalculator {
             return null;
         }
 
-        if (!itemSelector.isAvailable(player, request.item(), config.inventoryTransferSlots())) {
+        boolean use = !(request instanceof ItemUseRequest.BreakBlock);
+        if (!itemSelector.isAvailable(player, request.item(), config.inventoryTransferSlots(), use)) {
             return null;
         }
 
@@ -301,15 +376,22 @@ public abstract class ItemUseCalculator {
     private void use(ItemSource source, BlockHitResult hit) {
         // item use goes after rotation packet, same as Kill Aura attack
         AfterSendPlayerPosExecutor.INSTANCE.execute(() -> {
+            int selectedSlot = player.getInventory().getSelectedSlot();
             // item is prepared right before use, so queued uses can't change selected slot for each other
-            InteractionHand hand = itemSelector.prepare(player, source, config.inventoryTransferSlots(), hit.getBlockPos());
+            InteractionHand hand = itemSelector.prepare(player, source, config.inventoryTransferSlots(), hit.getBlockPos(), true);
             if (hand == null) {
                 return;
             }
 
+            // useItemOn sends selected slot to the server before item use
             InteractionResult result = gameMode.useItemOn(player, hand, hit);
             if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.PREDICTED) {
                 player.swing(hand, player.getItemInHand(hand).getInteractAnimation(), false);
+            }
+
+            if (config.keepSelectedSlot()) {
+                // vanilla sends restored slot in the next tick, see MultiPlayerGameMode.ensureHasSentCarriedItem
+                player.getInventory().setSelectedSlot(selectedSlot);
             }
         });
     }

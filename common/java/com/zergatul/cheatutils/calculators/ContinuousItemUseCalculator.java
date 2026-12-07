@@ -1,5 +1,6 @@
 package com.zergatul.cheatutils.calculators;
 
+import com.zergatul.cheatutils.blocks.itemuse.ItemUsePositions;
 import com.zergatul.cheatutils.blocks.itemuse.ItemUseRequestProvider;
 import com.zergatul.cheatutils.blocks.itemuse.ItemUseTarget;
 import com.zergatul.cheatutils.configs.utility.AimMode;
@@ -33,8 +34,8 @@ public class ContinuousItemUseCalculator extends ItemUseCalculator {
     private final double maxYRotStep;
     private @Nullable Rotation previousClient;
 
-    public ContinuousItemUseCalculator(Level level, MultiPlayerGameMode gameMode, LocalPlayer player, ItemUseRequestProvider provider, InteractionConfig config) {
-        super(level, gameMode, player, provider, config);
+    public ContinuousItemUseCalculator(Level level, MultiPlayerGameMode gameMode, LocalPlayer player, ItemUseRequestProvider provider, @Nullable ItemUsePositions positions, InteractionConfig config) {
+        super(level, gameMode, player, provider, positions, config);
         this.aimCalculator = new HitAreaAimCalculator(level, config);
         this.visible = config.aimMode() == AimMode.CONTINUOUS_VISIBLE;
         this.maxXRotStep = config.xRotSpeed() / 20;

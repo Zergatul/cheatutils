@@ -3,7 +3,6 @@ package com.zergatul.cheatutils.calculators;
 import com.zergatul.cheatutils.concurrent.AfterSendPlayerPosExecutor;
 import com.zergatul.cheatutils.configs.utility.InteractionConfig;
 import com.zergatul.cheatutils.controllers.FakeRotation;
-import com.zergatul.cheatutils.utils.FutureHelper;
 import com.zergatul.cheatutils.utils.Rotation;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
@@ -24,6 +23,7 @@ import java.util.concurrent.Future;
 public abstract class AttackTargetCalculator {
 
     protected final EntityAction action;
+    protected boolean returnsWhenIdle = true;
 
     protected AttackTargetCalculator(EntityAction action) {
         this.action = action;
@@ -33,9 +33,34 @@ public abstract class AttackTargetCalculator {
      * Called every tick after player aiStep while module is active. Calculators with continuous rotation update
      * rotation every tick, others do nothing when action is not allowed.
      * @param allowAttack {@code false} when action is not possible in this tick, for example because of cooldown
-     * @return action future, always {@code null} when {@code allowAttack} is {@code false}
+     * @return action future, completes with the target after action is performed; always {@code null} when
+     * {@code allowAttack} is {@code false}
      */
-    public abstract @Nullable Future<Void> tick(boolean allowAttack);
+    public abstract @Nullable Future<Entity> tick(boolean allowAttack);
+
+    /**
+     * Calculator found target in the last {@link #tick}, but action still waits for rotation or ticks on target.
+     * Calculators which act right after finding target always return {@code false}.
+     */
+    public boolean hasTarget() {
+        return false;
+    }
+
+    /**
+     * Module with several calculators sharing server rotation turns this off in all of them, and calls
+     * {@link #returnToClient()} after all of them ticked. Otherwise idle calculator returning to client rotation
+     * claims rotation before the calculator which has work in this tick.
+     */
+    public void setReturnsWhenIdle(boolean value) {
+        returnsWhenIdle = value;
+    }
+
+    /**
+     * Sends rotation step back to client rotation, calculated in this tick's {@link #tick} when calculator had no
+     * target and {@link #setReturnsWhenIdle} is off. Does nothing when someone already claimed rotation in this tick,
+     * or when calculator doesn't return rotation smoothly.
+     */
+    public void returnToClient() {}
 
     public static AttackTargetCalculator create(
             Level level, MultiPlayerGameMode gameMode, LocalPlayer player,
@@ -82,9 +107,11 @@ public abstract class AttackTargetCalculator {
         return action.getMaxReach(player, config);
     }
 
-    protected Future<Void> createActionFuture(MultiPlayerGameMode gameMode, LocalPlayer player, Entity target) {
-        Future<?> future = AfterSendPlayerPosExecutor.INSTANCE.submit(() -> action.perform(gameMode, player, target));
-        return FutureHelper.asVoidFuture(future);
+    protected Future<Entity> createActionFuture(MultiPlayerGameMode gameMode, LocalPlayer player, Entity target) {
+        return AfterSendPlayerPosExecutor.INSTANCE.submit(() -> {
+            action.perform(gameMode, player, target);
+            return target;
+        });
     }
 
     /**
@@ -92,7 +119,7 @@ public abstract class AttackTargetCalculator {
      * is zero, so other modules don't replace rotation the action relies on. Returns {@code null} if other module
      * already set fake rotation.
      */
-    protected @Nullable Future<Void> createRotateAndActionFuture(
+    protected @Nullable Future<Entity> createRotateAndActionFuture(
             MultiPlayerGameMode gameMode,
             LocalPlayer player,
             Entity target,
