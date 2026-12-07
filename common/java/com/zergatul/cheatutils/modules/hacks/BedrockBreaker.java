@@ -1,8 +1,6 @@
 package com.zergatul.cheatutils.modules.hacks;
 
 import com.mojang.datafixers.util.Pair;
-import com.zergatul.cheatutils.blocks.BlockPlacePlan;
-import com.zergatul.cheatutils.blocks.BlockPlacer;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.configs.SettingHandle;
 import com.zergatul.cheatutils.configs.Settings;
@@ -10,8 +8,8 @@ import com.zergatul.cheatutils.configs.modules.BedrockBreakerConfig;
 import com.zergatul.cheatutils.mixins.common.accessors.ClientLevelAccessor;
 import com.zergatul.cheatutils.modules.Module;
 import com.zergatul.cheatutils.scripting.Root;
-import com.zergatul.cheatutils.blocks.BlockPlacingMethod;
 import com.zergatul.cheatutils.utils.NearbyBlockEnumerator;
+import com.zergatul.cheatutils.utils.Rotation;
 import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.prediction.BlockStatePredictionHandler;
@@ -19,6 +17,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
@@ -38,9 +37,10 @@ import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -201,18 +201,14 @@ public class BedrockBreaker implements Module {
             return;
         }
 
-        BlockPlacePlan plan = BlockPlacer.createPacketPlan(pistonPos, BlockPlacingMethod.facing(pistonDirection));
-        if (plan == null) {
+        BlockHitResult hit = findPlacementHit(pistonPos, Direction.values());
+        if (hit == null) {
             reset("Cannot place initial piston");
             return;
         }
 
         mc.player.connection.send(new ServerboundSetCarriedItemPacket(pistonSlot));
-        CompletableFuture<Void> future = plan.apply();
-        if (!future.isDone()) {
-            reset("Unexpected piston placing plan apply result");
-            return;
-        }
+        placeWithPackets(hit, pistonDirection);
 
         state = State.PLACE_LEVER;
         state.handle(this);
@@ -326,18 +322,14 @@ public class BedrockBreaker implements Module {
             return;
         }
 
-        BlockPlacePlan plan = BlockPlacer.createPacketPlan(pistonPos, BlockPlacingMethod.facing(pistonDirection.getOpposite()));
-        if (plan == null) {
+        BlockHitResult hit = findPlacementHit(pistonPos, Direction.values());
+        if (hit == null) {
             reset("Cannot place reverse piston");
             return;
         }
 
         mc.player.connection.send(new ServerboundSetCarriedItemPacket(pistonSlot));
-        CompletableFuture<Void> future = plan.apply();
-        if (!future.isDone()) {
-            reset("Unexpected piston placing plan apply result");
-            return;
-        }
+        placeWithPackets(hit, pistonDirection.getOpposite());
 
         state = State.WAIT_BEDROCK_BREAK;
         tickCount = 0;
@@ -364,18 +356,14 @@ public class BedrockBreaker implements Module {
                     return;
                 }
 
-                BlockPlacePlan plan = BlockPlacer.createPacketPlan(bedrockPos, BlockPlacingMethod.FROM_HORIZONTAL);
-                if (plan == null) {
+                BlockHitResult hit = findPlacementHit(bedrockPos, Direction.Plane.HORIZONTAL.stream().toArray(Direction[]::new));
+                if (hit == null) {
                     reset("Cannot place replacement block");
                     return;
                 }
 
                 mc.player.connection.send(new ServerboundSetCarriedItemPacket(replaceBlockSlot));
-                CompletableFuture<Void> future = plan.apply();
-                if (!future.isDone()) {
-                    reset("Unexpected replace block placing plan apply result");
-                    return;
-                }
+                placeWithPackets(hit, null);
             }
 
             if (mc.level.getBlockState(leverPos).is(Blocks.LEVER)) {
@@ -609,6 +597,64 @@ public class BedrockBreaker implements Module {
         }
 
         return -1;
+    }
+
+    /**
+     * Placement is sent with raw packets without client prediction, because pistons extend and blocks change in the
+     * same tick, see {@link #placeWithPackets}
+     * @param supportDirections directions from {@code pos} to the block which is clicked
+     * @return {@code null} when position is occupied or there is no block to click on
+     */
+    private @Nullable BlockHitResult findPlacementHit(BlockPos pos, Direction[] supportDirections) {
+        assert mc.level != null;
+        assert mc.player != null;
+
+        if (!mc.level.getBlockState(pos).canBeReplaced()) {
+            return null;
+        }
+
+        if (!mc.level.isUnobstructed(Blocks.STONE.defaultBlockState(), pos, CollisionContext.of(mc.player))) {
+            return null;
+        }
+
+        for (Direction direction : supportDirections) {
+            BlockPos neighbourPos = pos.relative(direction);
+            if (!mc.level.getBlockState(neighbourPos).canBeReplaced()) {
+                return new BlockHitResult(Vec3.atCenterOf(pos), direction.getOpposite(), neighbourPos, false);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Sends placement in the current tick, selected item must be already sent to the server
+     * @param pistonFacing facing of placed piston, {@code null} when block orientation doesn't matter. Piston faces
+     *                     opposite to look direction. Only vertical facing is supported, server takes it from xRot of
+     *                     the rotation packet right away, while horizontal facing uses head rotation from the
+     *                     previous tick
+     */
+    private void placeWithPackets(BlockHitResult hit, @Nullable Direction pistonFacing) {
+        assert mc.player != null;
+
+        if (pistonFacing != null) {
+            if (pistonFacing.getAxis() != Direction.Axis.Y) {
+                throw new IllegalArgumentException("Only vertical piston facing is supported");
+            }
+
+            // closest rotation to the current one, which looks in required direction
+            Direction lookDirection = pistonFacing.getOpposite();
+            Rotation target = new Rotation(lookDirection == Direction.DOWN ? 90 : -90, Float.NaN);
+            Rotation current = new Rotation(mc.player.getXRot(), mc.player.getYRot());
+            Rotation closest = Rotation.findClosest(current, target, lookDirection);
+            mc.player.connection.send(new ServerboundMovePlayerPacket.Rot(
+                    closest.yRot(),
+                    closest.xRot(),
+                    mc.player.onGround(),
+                    false));
+        }
+
+        mc.player.connection.send(new ServerboundUseItemOnPacket(InteractionHand.MAIN_HAND, hit, getSequenceNumber()));
     }
 
     private int getSequenceNumber() {
