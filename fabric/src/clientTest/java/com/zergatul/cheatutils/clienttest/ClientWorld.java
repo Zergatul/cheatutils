@@ -113,6 +113,8 @@ public final class ClientWorld {
                 mc, level, listener, new StatsCounter(), new ClientRecipeBook(), Input.EMPTY, false,
                 ChatAbilities.NO_RESTRICTIONS, new ItemActivation());
         player.setYRot(-180);
+        // Player.aiStep keeps it equal to yRot, modules read client rotation from head
+        player.setYHeadRot(player.getYRot());
         player.resetPos();
         addEntity(player);
         gameMode.adjustPlayer(player);

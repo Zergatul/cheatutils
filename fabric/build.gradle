@@ -114,6 +114,9 @@ tasks.register('clientTest', Test) {
     systemProperty 'cheatutils.strictMixins', 'true'
     // Fabric Loader creates the mods folder when it is missing; this one exists and has no jars
     systemProperty 'fabric.modsFolder', sourceSets.clientTest.output.resourcesDir.absolutePath
+
+    // benchmarks print timings
+    testLogging.showStandardStreams = true
 }
 
 java {

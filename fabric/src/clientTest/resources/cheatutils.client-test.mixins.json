@@ -6,6 +6,7 @@
   "client": [
     "ClientChunkCacheStorageInvoker",
     "ClientPacketListenerAccessor",
+    "EventExecutorAccessor",
     "MixinClientLevel",
     "MixinClientPacketListener",
     "MixinMinecraft",
