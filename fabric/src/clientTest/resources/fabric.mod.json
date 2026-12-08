@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "cheatutils-client-test",
+  "version": "0.0.0",
+  "name": "CheatUtils client tests",
+  "description": "Mixins that keep the client minimal in clientTest source set.",
+  "license": "MIT",
+  "environment": "client",
+  "mixins": [
+    "cheatutils.client-test.mixins.json"
+  ],
+  "depends": {
+    "cheatutils": "*"
+  }
+}

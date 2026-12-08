@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "minVersion": "0.8.7",
+  "package": "com.zergatul.cheatutils.clienttest.mixins",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "ClientChunkCacheStorageInvoker",
+    "ClientPacketListenerAccessor",
+    "EventExecutorAccessor",
+    "MixinClientLevel",
+    "MixinClientPacketListener",
+    "MixinMinecraft",
+    "PlayerInfoInvoker"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
