@@ -18,6 +18,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import org.jspecify.annotations.Nullable;
 
 public class DamageUtils {
 
@@ -27,29 +28,7 @@ public class DamageUtils {
     private static final int NUM_ARMOR_ITEMS = 4; // from CombatRules
 
     public static float applyReductions(Difficulty difficulty, LivingEntity entity, float damage, DamageSource source) {
-        if (source.scalesWithDifficulty() && entity instanceof Player) {
-            switch (difficulty) {
-                case PEACEFUL -> { return 0; }
-                case EASY -> damage = Math.min(damage / 2 + 1, damage);
-                case HARD -> damage *= 1.5f;
-            }
-        }
-
-        // TODO: what if server has plugin that hides enchantments? add option to "assume" some enchantments on all players?
-        damage = getDamageAfterAbsorb(damage, entity.getArmorValue(), (float) entity.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
-
-        if (!source.is(DamageTypeTags.BYPASSES_EFFECTS)) {
-            // for non-LocalPlayer entities we will not have effects
-            MobEffectInstance resistance = entity.getEffect(MobEffects.RESISTANCE);
-            if (resistance != null && !source.is(DamageTypeTags.BYPASSES_RESISTANCE)) {
-                int lvl = resistance.getAmplifier() + 1;
-                damage = Math.max(0, damage * (1 - (lvl * 0.2f)));
-            }
-
-            damage = applyProtectionEnchantments(entity, damage, source);
-        }
-
-        return Math.max(0, damage);
+        return Reductions.of(difficulty, entity, source).apply(damage);
     }
 
     // logic from CombatRules.getDamageAfterAbsorb
@@ -61,11 +40,7 @@ public class DamageUtils {
         return damage * damageMultiplier;
     }
 
-    private static float applyProtectionEnchantments(LivingEntity entity, float damage, DamageSource source) {
-        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
-            return damage;
-        }
-
+    private static int getDamageProtection(LivingEntity entity, DamageSource source) {
         int damageProtection = 0;
         for (EquipmentSlot slot : EquipmentSlotGroup.ARMOR) {
             ItemStack stack = entity.getItemBySlot(slot);
@@ -90,6 +65,77 @@ public class DamageUtils {
             }
         }
 
-        return CombatRules.getDamageAfterMagicAbsorb(damage, damageProtection);
+        return damageProtection;
+    }
+
+    /**
+     * Damage reductions of one entity for one damage source. Entity state is read once, applying reductions is only
+     * arithmetic. Later changes of armor or effects are not seen.
+     */
+    public static final class Reductions {
+
+        /** {@code null} when damage doesn't scale with difficulty */
+        private final @Nullable Difficulty difficulty;
+        private final float armor;
+        private final float armorToughness;
+        /** Resistance level, 0 when entity doesn't have it or damage bypasses it */
+        private final int resistance;
+        /** Protection from enchantments, -1 when damage bypasses it */
+        private final int protection;
+
+        private Reductions(@Nullable Difficulty difficulty, float armor, float armorToughness, int resistance, int protection) {
+            this.difficulty = difficulty;
+            this.armor = armor;
+            this.armorToughness = armorToughness;
+            this.resistance = resistance;
+            this.protection = protection;
+        }
+
+        public static Reductions of(Difficulty difficulty, LivingEntity entity, DamageSource source) {
+            boolean scales = source.scalesWithDifficulty() && entity instanceof Player;
+
+            // TODO: what if server has plugin that hides enchantments? add option to "assume" some enchantments on all players?
+            float armor = entity.getArmorValue();
+            float armorToughness = (float) entity.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
+
+            int resistance = 0;
+            int protection = -1;
+            if (!source.is(DamageTypeTags.BYPASSES_EFFECTS)) {
+                // for non-LocalPlayer entities we will not have effects
+                MobEffectInstance effect = entity.getEffect(MobEffects.RESISTANCE);
+                if (effect != null && !source.is(DamageTypeTags.BYPASSES_RESISTANCE)) {
+                    // amplifier is never negative
+                    resistance = effect.getAmplifier() + 1;
+                }
+
+                if (!source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+                    protection = getDamageProtection(entity, source);
+                }
+            }
+
+            return new Reductions(scales ? difficulty : null, armor, armorToughness, resistance, protection);
+        }
+
+        public float apply(float damage) {
+            if (difficulty != null) {
+                switch (difficulty) {
+                    case PEACEFUL -> { return 0; }
+                    case EASY -> damage = Math.min(damage / 2 + 1, damage);
+                    case HARD -> damage *= 1.5f;
+                }
+            }
+
+            damage = getDamageAfterAbsorb(damage, armor, armorToughness);
+
+            if (resistance > 0) {
+                damage = Math.max(0, damage * (1 - (resistance * 0.2f)));
+            }
+
+            if (protection >= 0) {
+                damage = CombatRules.getDamageAfterMagicAbsorb(damage, protection);
+            }
+
+            return Math.max(0, damage);
+        }
     }
 }

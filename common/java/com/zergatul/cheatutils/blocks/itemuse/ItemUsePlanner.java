@@ -76,6 +76,11 @@ public class ItemUsePlanner {
     }
 
     private List<ItemUseTarget> planPlacement(BlockPos pos, ItemUseRequest.PlaceBlock request) {
+        if (level.isOutsideBuildHeight(pos)) {
+            // Level.setBlock fails there, for example clicked on top of a block at max height
+            return List.of();
+        }
+
         if (!level.getBlockState(pos).canBeReplaced()) {
             return List.of();
         }
@@ -93,7 +98,7 @@ public class ItemUsePlanner {
                 continue;
             }
 
-            if (!isInRange(supportPos)) {
+            if (!canClick(supportPos)) {
                 continue;
             }
 
@@ -105,7 +110,7 @@ public class ItemUsePlanner {
             targets.add(new ItemUseTarget(pos, supportPos, area, requirements.rotation()));
         }
 
-        if (targets.isEmpty() && config.attachToAir() && isInRange(pos)) {
+        if (targets.isEmpty() && config.attachToAir() && canClick(pos)) {
             // clicking on replaceable block places into it (BlockPlaceContext.replaceClicked),
             // clicked face and hit location affect orientation the same way as with real support
             for (Direction face : requirements.faces()) {
@@ -124,7 +129,7 @@ public class ItemUsePlanner {
 
     private List<ItemUseTarget> planUseOn(BlockPos pos) {
         BlockState state = level.getBlockState(pos);
-        if (state.isAir() || !isInRange(pos)) {
+        if (state.isAir() || !canClick(pos)) {
             return List.of();
         }
 
@@ -216,9 +221,14 @@ public class ItemUsePlanner {
                 block instanceof SignBlock;
     }
 
-    /** Server checks distance from eyes to clicked block, with 1 block buffer we don't use */
-    private boolean isInRange(BlockPos clicked) {
+    /**
+     * Server checks distance from eyes to clicked block, with 1 block buffer we don't use, and world border. Client
+     * doesn't even send item use or start breaking outside world border. Server also checks build height, but blocks
+     * outside it are void air, and planner never clicks air.
+     */
+    private boolean canClick(BlockPos clicked) {
         double range = getMaxRange();
-        return new AABB(clicked).distanceToSqr(player.getEyePosition()) < range * range;
+        return new AABB(clicked).distanceToSqr(player.getEyePosition()) < range * range &&
+                level.getWorldBorder().isWithinBounds(clicked);
     }
 }

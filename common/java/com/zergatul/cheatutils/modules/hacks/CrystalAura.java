@@ -70,9 +70,8 @@ public class CrystalAura implements Module {
     private final Int2IntMap recentlyAttackedCrystals = new Int2IntArrayMap();
     /** Damage of crystals in attack reach, calculated on first request in the current tick or packet batch */
     private final Int2FloatMap crystalDamage = new Int2FloatOpenHashMap();
-    /** Placement positions for the current tick, best first */
-    private final List<BlockPos> placePositions = new ArrayList<>();
-    private final Map<BlockPos, ItemUseRequest> placeRequests = new HashMap<>();
+    /** Placement positions, only while place calculator ticks */
+    private final CrystalAuraPositionCalculator positionCalculator = new CrystalAuraPositionCalculator();
     /** Only for availability checks, calculator has its own selector for item use */
     private final ItemSelector itemSelector = new ItemSelector();
     private final CrystalAuraDamageCalculator calculator = new FastCrystalAuraDamageCalculator();
@@ -253,13 +252,12 @@ public class CrystalAura implements Module {
         }
 
         ItemUseCalculator placeCalculator = getPlaceCalculator(level, gameMode, player, config.place());
-        placePositions.clear();
-        placeRequests.clear();
         boolean breakBusy = future != null || breakCalculator.hasTarget();
-        if (shouldCollectPlacePositions(level, player, placeCalculator, breakBusy)) {
-            collectPlacePositions(level, player);
+        if (shouldFindPlacePositions(level, player, placeCalculator, breakBusy)) {
+            findPlacePositions(level, player);
         }
         placeCalculator.tick(true);
+        positionCalculator.end();
 
         // only calculator with nothing to do has rotation to return, and only when nobody claimed rotation in this tick
         breakCalculator.returnToClient();
@@ -297,7 +295,7 @@ public class CrystalAura implements Module {
         calculator.begin(level, config, eyePos, Math.max(placeReach, attackReach));
     }
 
-    private boolean shouldCollectPlacePositions(ClientLevel level, LocalPlayer player, ItemUseCalculator placeCalculator, boolean breakBusy) {
+    private boolean shouldFindPlacePositions(ClientLevel level, LocalPlayer player, ItemUseCalculator placeCalculator, boolean breakBusy) {
         // cheap checks first
         if (breakBusy || !config.autoPlace() || targets.isEmpty()) {
             return false;
@@ -338,32 +336,20 @@ public class CrystalAura implements Module {
         return canPlace(false, config.autoBreak(), breakReady, good, young);
     }
 
-    private void collectPlacePositions(ClientLevel level, LocalPlayer player) {
+    private void findPlacePositions(ClientLevel level, LocalPlayer player) {
+        InteractionConfig place = config.place();
         Double attackReach = config.autoBreak() ? this.attackReach : null;
-        List<CrystalAuraPositionCalculator.Candidate> candidates = CrystalAuraPositionCalculator.findCrystalPlacements(
-                level, player, eyePos, placeReach, attackReach, targets, calculator);
-        ItemUseRequest request = PLACE_CRYSTAL;
-
-        // support only when there is no crystal position at all, support damage is expensive
-        if (candidates.isEmpty() && config.autoPlaceSupport()) {
-            InteractionConfig place = config.place();
-            if (!itemSelector.isAvailable(player, PLACE_SUPPORT.item(), place.inventoryTransferSlots(), true)) {
-                return;
-            }
-
-            candidates = CrystalAuraPositionCalculator.findSupportPlacements(
-                    level, player, eyePos, placeReach, attackReach, place.attachToAir(), targets, calculator);
-            request = PLACE_SUPPORT;
-        }
-
-        for (CrystalAuraPositionCalculator.Candidate candidate : candidates) {
-            placePositions.add(candidate.pos());
-            placeRequests.put(candidate.pos(), request);
-        }
+        // support positions are scanned only when there is no crystal position, support damage is expensive
+        boolean support = config.autoPlaceSupport() && itemSelector.isAvailable(player, PLACE_SUPPORT.item(), place.inventoryTransferSlots(), true);
+        positionCalculator.begin(level, player, eyePos, placeReach, attackReach, support, place.attachToAir(), targets, calculator);
     }
 
     private @Nullable ItemUseRequest getPlaceRequest(BlockPos pos) {
-        return placeRequests.get(pos);
+        return switch (positionCalculator.getPlacement(pos)) {
+            case null -> null;
+            case CRYSTAL -> PLACE_CRYSTAL;
+            case SUPPORT -> PLACE_SUPPORT;
+        };
     }
 
     private int getBreakPriority(Entity entity) {
@@ -503,7 +489,7 @@ public class CrystalAura implements Module {
         if (cached != null) {
             cached.calculator().stop();
         }
-        ItemUseCalculator calculator = ItemUseCalculator.create(level, gameMode, player, this::getPlaceRequest, () -> placePositions, config);
+        ItemUseCalculator calculator = ItemUseCalculator.create(level, gameMode, player, this::getPlaceRequest, positionCalculator::getPositions, config);
         calculator.setReturnsWhenIdle(false);
         placeCalculator = new CachedCalculator<>(level, gameMode, player, config, calculator);
         return calculator;
@@ -516,8 +502,6 @@ public class CrystalAura implements Module {
         }
         placeCalculator = null;
         breakCalculator = null;
-        placePositions.clear();
-        placeRequests.clear();
     }
 
     private void resetStateIfRequired() {

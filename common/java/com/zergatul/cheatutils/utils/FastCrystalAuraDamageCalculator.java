@@ -43,7 +43,7 @@ public class FastCrystalAuraDamageCalculator extends AbstractCrystalAuraDamageCa
     }
 
     @Override
-    protected float getSeenPercent(Vec3 center, AABB bb, LivingEntity entity) {
+    protected float getSeenPercent(Vec3 center, AABB bb, LivingEntity entity, double coveredBelowY) {
         double xs = 1.0 / ((bb.maxX - bb.minX) * 2.0 + 1.0);
         double ys = 1.0 / ((bb.maxY - bb.minY) * 2.0 + 1.0);
         double zs = 1.0 / ((bb.maxZ - bb.minZ) * 2.0 + 1.0);
@@ -57,13 +57,17 @@ public class FastCrystalAuraDamageCalculator extends AbstractCrystalAuraDamageCa
         int count = 0;
         for (double xx = 0.0; xx <= 1.0; xx += xs) {
             for (double yy = 0.0; yy <= 1.0; yy += ys) {
+                double y = Mth.lerp(yy, bb.minY, bb.maxY);
+                // same result as ray casts
+                boolean covered = y <= coveredBelowY;
                 for (double zz = 0.0; zz <= 1.0; zz += zs) {
-                    double x = Mth.lerp(xx, bb.minX, bb.maxX);
-                    double y = Mth.lerp(yy, bb.minY, bb.maxY);
-                    double z = Mth.lerp(zz, bb.minZ, bb.maxZ);
-                    Vec3 from = new Vec3(x + xOffset, y, z + zOffset);
-                    if (isLineOfSightClear(from, center)) {
-                        hits++;
+                    if (!covered) {
+                        double x = Mth.lerp(xx, bb.minX, bb.maxX);
+                        double z = Mth.lerp(zz, bb.minZ, bb.maxZ);
+                        Vec3 from = new Vec3(x + xOffset, y, z + zOffset);
+                        if (isLineOfSightClear(from, center)) {
+                            hits++;
+                        }
                     }
 
                     count++;

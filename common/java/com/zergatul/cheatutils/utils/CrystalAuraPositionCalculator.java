@@ -1,5 +1,6 @@
 package com.zergatul.cheatutils.utils;
 
+import com.google.common.collect.Iterators;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.EntityTypes;
@@ -13,36 +14,115 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
+import java.util.*;
 
 /**
- * Finds positions for Crystal Aura placements and sorts them by damage. Only cheap checks are done here, before damage
- * calculation; {@link com.zergatul.cheatutils.calculators.ItemUseCalculator} checks if position can actually be used
- * with current interaction settings.
+ * Finds positions for Crystal Aura placements in the current tick and ranks them by damage, best first. All positions
+ * get only cheap checks and damage bound without ray casts, damage itself is calculated only for positions which can be
+ * the next best, see {@link LazyRanking}. {@link com.zergatul.cheatutils.calculators.ItemUseCalculator} checks if
+ * position can actually be used with current interaction settings, and takes the first one it can use, so usually
+ * damage is calculated only for a few positions.
+ * <p>
+ * Support positions are scanned only when there is no crystal position at all.
  */
 @NullMarked
 public class CrystalAuraPositionCalculator {
 
+    private final LazyRanking<Candidate> crystals = new LazyRanking<>(this::getDamage);
+    private final LazyRanking<Candidate> supports = new LazyRanking<>(this::getDamage);
+    /** Positions with damage bound, support ones are added when they are scanned */
+    private final Map<BlockPos, Candidate> candidates = new HashMap<>();
+    private @Nullable Search search;
+    private boolean supportsScanned;
+
     /**
-     * Obsidian or bedrock blocks to place crystal on, best damage first
+     * Scans crystal positions, positions and damage are valid until {@link #end()}, while damage calculator is in the
+     * same calculation
      * @param placeReach max distance from eyes to clicked block
      * @param attackReach when not {@code null}, spawned crystal must be in this reach, so module can break it
+     * @param support use support positions when there is no crystal position
+     * @param attachToAir when {@code false}, support position needs neighbor block to click on
      */
-    public static List<Candidate> findCrystalPlacements(
+    public void begin(
             Level level,
             LivingEntity self,
             Vec3 eyePos,
             double placeReach,
             @Nullable Double attackReach,
+            boolean support,
+            boolean attachToAir,
             List<LivingEntity> targets,
             CrystalAuraDamageCalculator calculator
     ) {
-        BlockGetter levelSlice = calculator.getBlockGetter();
-        List<Candidate> candidates = new ArrayList<>();
+        end();
+        Search search = new Search(level, self, eyePos, placeReach, attackReach, support, attachToAir, targets, calculator);
+        this.search = search;
+        scanCrystalPositions(search);
+    }
+
+    public void end() {
+        search = null;
+        supportsScanned = false;
+        crystals.clear();
+        supports.clear();
+        candidates.clear();
+    }
+
+    /**
+     * Obsidian or bedrock blocks to place crystal on, or positions to place support obsidian into when there is no such
+     * block; best damage first
+     */
+    public Iterable<BlockPos> getPositions() {
+        return () -> {
+            LazyRanking<Candidate> ranking = getRanking();
+            return ranking != null ? Iterators.transform(ranking.iterator(), Candidate::pos) : Collections.emptyIterator();
+        };
+    }
+
+    /** @return {@code null} when position is not in {@link #getPositions()} */
+    public @Nullable Placement getPlacement(BlockPos pos) {
+        Candidate candidate = candidates.get(pos);
+        if (candidate == null && getRanking() == supports) {
+            // support positions could be scanned just now
+            candidate = candidates.get(pos);
+        }
+        return candidate != null && getDamage(candidate) > 0 ? candidate.placement() : null;
+    }
+
+    private @Nullable LazyRanking<Candidate> getRanking() {
+        Search search = this.search;
+        if (search == null) {
+            return null;
+        }
+        if (crystals.get(0) != null) {
+            return crystals;
+        }
+        if (!search.support()) {
+            return null;
+        }
+        if (!supportsScanned) {
+            supportsScanned = true;
+            scanSupportPositions(search);
+        }
+        return supports;
+    }
+
+    private float getDamage(Candidate candidate) {
+        if (Float.isNaN(candidate.damage)) {
+            Search search = Objects.requireNonNull(this.search);
+            CrystalAuraDamageCalculator calculator = search.calculator();
+            candidate.damage = switch (candidate.placement()) {
+                case CRYSTAL -> calculator.calculatePossibleDamage(search.self(), search.targets(), candidate.crystalPosition());
+                case SUPPORT -> calculator.calculatePossibleDamage(search.self(), search.targets(), candidate.crystalPosition(), candidate.pos());
+            };
+        }
+        return candidate.damage;
+    }
+
+    private void scanCrystalPositions(Search search) {
+        BlockGetter levelSlice = search.calculator().getBlockGetter();
         BlockPos.MutableBlockPos crystalPos = new BlockPos.MutableBlockPos();
-        for (BlockPos pos : getScanPositions(eyePos, placeReach)) {
+        for (BlockPos pos : getScanPositions(search.level(), search.eyePos(), search.placeReach())) {
             BlockState state = levelSlice.getBlockState(pos);
             if (!state.is(Blocks.OBSIDIAN) && !state.is(Blocks.BEDROCK)) {
                 continue;
@@ -53,45 +133,23 @@ public class CrystalAuraPositionCalculator {
                 continue;
             }
 
-            if (!isInPlaceReach(pos, eyePos, placeReach) || !isInAttackReach(crystalPos, eyePos, attackReach)) {
+            if (!isInPlaceReach(pos, search.eyePos(), search.placeReach()) || !isInAttackReach(crystalPos, search.eyePos(), search.attackReach())) {
                 continue;
             }
 
             // same check as EndCrystalItem.useOn
-            if (!level.getEntities(null, new AABB(crystalPos.getX(), crystalPos.getY(), crystalPos.getZ(), crystalPos.getX() + 1, crystalPos.getY() + 2, crystalPos.getZ() + 1)).isEmpty()) {
+            if (!search.level().getEntities(null, new AABB(crystalPos.getX(), crystalPos.getY(), crystalPos.getZ(), crystalPos.getX() + 1, crystalPos.getY() + 2, crystalPos.getZ() + 1)).isEmpty()) {
                 continue;
             }
 
-            float damage = calculator.calculatePossibleDamage(self, targets, Vec3.atBottomCenterOf(crystalPos));
-            if (damage > 0) {
-                candidates.add(new Candidate(pos.immutable(), damage));
-            }
+            addCandidate(crystals, search, pos, crystalPos, Placement.CRYSTAL);
         }
-
-        candidates.sort(Comparator.comparingDouble(Candidate::damage).reversed());
-        return candidates;
     }
 
-    /**
-     * Positions to place support obsidian into, so crystal can be placed on it, best damage first
-     * @param placeReach max distance from eyes to support position, crystal is placed by clicking it
-     * @param attackReach when not {@code null}, spawned crystal must be in this reach, so module can break it
-     * @param attachToAir when {@code false}, support position needs neighbor block to click on
-     */
-    public static List<Candidate> findSupportPlacements(
-            Level level,
-            LivingEntity self,
-            Vec3 eyePos,
-            double placeReach,
-            @Nullable Double attackReach,
-            boolean attachToAir,
-            List<LivingEntity> targets,
-            CrystalAuraDamageCalculator calculator
-    ) {
-        BlockGetter levelSlice = calculator.getBlockGetter();
-        List<Candidate> candidates = new ArrayList<>();
+    private void scanSupportPositions(Search search) {
+        BlockGetter levelSlice = search.calculator().getBlockGetter();
         BlockPos.MutableBlockPos crystalPos = new BlockPos.MutableBlockPos();
-        for (BlockPos pos : getScanPositions(eyePos, placeReach)) {
+        for (BlockPos pos : getScanPositions(search.level(), search.eyePos(), search.placeReach())) {
             BlockState state = levelSlice.getBlockState(pos);
             if (!state.canBeReplaced()) {
                 continue;
@@ -102,34 +160,55 @@ public class CrystalAuraPositionCalculator {
                 continue;
             }
 
-            if (!isInPlaceReach(pos, eyePos, placeReach) || !isInAttackReach(crystalPos, eyePos, attackReach)) {
+            if (!isInPlaceReach(pos, search.eyePos(), search.placeReach()) || !isInAttackReach(crystalPos, search.eyePos(), search.attackReach())) {
                 continue;
             }
 
-            if (!attachToAir && !hasSupport(levelSlice, pos)) {
+            if (!search.attachToAir() && !hasSupport(levelSlice, pos)) {
                 continue;
             }
 
             // support block and crystal above it
-            if (!level.getEntities(null, new AABB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1, pos.getY() + 3, pos.getZ() + 1)).isEmpty()) {
+            if (!search.level().getEntities(null, new AABB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1, pos.getY() + 3, pos.getZ() + 1)).isEmpty()) {
                 continue;
             }
 
-            float damage = calculator.calculatePossibleDamage(self, targets, Vec3.atBottomCenterOf(crystalPos), pos);
-            if (damage > 0) {
-                candidates.add(new Candidate(pos.immutable(), damage));
-            }
+            addCandidate(supports, search, pos, crystalPos, Placement.SUPPORT);
         }
-
-        candidates.sort(Comparator.comparingDouble(Candidate::damage).reversed());
-        return candidates;
     }
 
-    /** Block positions which can be within reach from eyes, iterator reuses mutable position */
-    private static Iterable<BlockPos> getScanPositions(Vec3 eyePos, double reach) {
+    private void addCandidate(LazyRanking<Candidate> ranking, Search search, BlockPos pos, BlockPos crystalPos, Placement placement) {
+        Vec3 crystalPosition = Vec3.atBottomCenterOf(crystalPos);
+        CrystalAuraDamageCalculator calculator = search.calculator();
+        float bound = switch (placement) {
+            case CRYSTAL -> calculator.calculateMaxPossibleDamage(search.targets(), crystalPosition);
+            // crystal will stand on support, it covers targets below the crystal
+            case SUPPORT -> calculator.calculateMaxPossibleDamage(search.targets(), crystalPosition, pos);
+        };
+        if (bound <= 0) {
+            // not enough damage even without ray casts
+            return;
+        }
+
+        Candidate candidate = new Candidate(pos.immutable(), crystalPosition, placement);
+        candidates.put(candidate.pos(), candidate);
+        ranking.add(candidate, bound);
+    }
+
+    /**
+     * Block positions which can be within reach from eyes, iterator reuses mutable position. Server doesn't accept
+     * clicks on blocks outside build height, and blocks can't be placed there.
+     */
+    private static Iterable<BlockPos> getScanPositions(Level level, Vec3 eyePos, double reach) {
         BlockPos eye = BlockPos.containing(eyePos);
         int radius = (int) Math.ceil(reach);
-        return BlockPos.betweenClosed(eye.getX() - radius, eye.getY() - radius, eye.getZ() - radius, eye.getX() + radius, eye.getY() + radius, eye.getZ() + radius);
+        int minY = Math.max(eye.getY() - radius, level.getMinY());
+        int maxY = Math.min(eye.getY() + radius, level.getMaxY());
+        if (minY > maxY) {
+            // betweenClosed doesn't stop with empty range
+            return List.of();
+        }
+        return BlockPos.betweenClosed(eye.getX() - radius, minY, eye.getZ() - radius, eye.getX() + radius, maxY, eye.getZ() + radius);
     }
 
     /** Same check as ItemUsePlanner, server checks distance from eyes to clicked block */
@@ -158,6 +237,49 @@ public class CrystalAuraPositionCalculator {
         return false;
     }
 
-    /** @param pos clicked block for crystal, position for support */
-    public record Candidate(BlockPos pos, float damage) {}
+    public enum Placement {
+        /** Position is obsidian or bedrock block, crystal is placed on it */
+        CRYSTAL,
+        /** Position is replaceable, support obsidian is placed into it */
+        SUPPORT
+    }
+
+    private record Search(
+            Level level,
+            LivingEntity self,
+            Vec3 eyePos,
+            double placeReach,
+            @Nullable Double attackReach,
+            boolean support,
+            boolean attachToAir,
+            List<LivingEntity> targets,
+            CrystalAuraDamageCalculator calculator
+    ) {}
+
+    private static final class Candidate {
+
+        private final BlockPos pos;
+        private final Vec3 crystalPosition;
+        private final Placement placement;
+        /** Calculated on first request */
+        private float damage = Float.NaN;
+
+        private Candidate(BlockPos pos, Vec3 crystalPosition, Placement placement) {
+            this.pos = pos;
+            this.crystalPosition = crystalPosition;
+            this.placement = placement;
+        }
+
+        public BlockPos pos() {
+            return pos;
+        }
+
+        public Vec3 crystalPosition() {
+            return crystalPosition;
+        }
+
+        public Placement placement() {
+            return placement;
+        }
+    }
 }
