@@ -2,6 +2,7 @@ package com.zergatul.cheatutils.clienttest;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.Bootstrap;
 import org.jspecify.annotations.Nullable;
 
@@ -29,6 +30,8 @@ public final class ClientTestEnvironment {
             Bootstrap.bootStrap();
             // the constructor returns before it reads game config
             minecraft = new Minecraft(null);
+            // Fabric API delays this until mods are initialized, in the part of the constructor that is skipped
+            BuiltInRegistries.bootStrap();
         }
         return minecraft;
     }

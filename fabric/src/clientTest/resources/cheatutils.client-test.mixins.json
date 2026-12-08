@@ -4,7 +4,12 @@
   "package": "com.zergatul.cheatutils.clienttest.mixins",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "MixinMinecraft"
+    "ClientChunkCacheStorageInvoker",
+    "ClientPacketListenerAccessor",
+    "MixinClientLevel",
+    "MixinClientPacketListener",
+    "MixinMinecraft",
+    "PlayerInfoInvoker"
   ],
   "injectors": {
     "defaultRequire": 1
