@@ -1,6 +1,5 @@
 package com.zergatul.cheatutils.mixins.neoforge;
 
-import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.modules.visuals.ArmorOverlay;
 import com.zergatul.cheatutils.modules.visuals.BetterStatusEffects;
 import net.minecraft.client.Minecraft;
