@@ -1,0 +1,35 @@
+package com.zergatul.cheatutils.clienttest;
+
+import net.minecraft.SharedConstants;
+import net.minecraft.client.Minecraft;
+import net.minecraft.server.Bootstrap;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Minimal client for tests in the clientTest source set. They run inside Fabric Loader, so mixins of the mod and
+ * of the test mod are applied, but the game is not launched and mod initialization doesn't run.
+ * <p>
+ * The Minecraft constructor stops right after it publishes the instance (test mixin {@code MixinMinecraft}): options,
+ * window, sound, resources and services are never created, and nothing in the game directory is read or written.
+ * Tests set the parts they use.
+ * <p>
+ * Modules and controllers keep {@link Minecraft#getInstance()} in their singletons, so the client must exist before
+ * any of them is initialized. Every client test calls {@link #minecraft()} from {@code @BeforeAll}.
+ */
+public final class ClientTestEnvironment {
+
+    private static @Nullable Minecraft minecraft;
+
+    private ClientTestEnvironment() {}
+
+    /** Creates the client on first call, on the calling thread, which becomes the client thread. */
+    public static synchronized Minecraft minecraft() {
+        if (minecraft == null) {
+            SharedConstants.tryDetectVersion();
+            Bootstrap.bootStrap();
+            // the constructor returns before it reads game config
+            minecraft = new Minecraft(null);
+        }
+        return minecraft;
+    }
+}
