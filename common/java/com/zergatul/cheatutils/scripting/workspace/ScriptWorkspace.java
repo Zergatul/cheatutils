@@ -4,6 +4,7 @@ import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.concurrent.ClientThread;
 import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.scripting.ScriptRuntimeFailureHandler;
+import com.zergatul.cheatutils.modules.PanicModeState;
 import com.zergatul.cheatutils.scripting.ScriptType;
 import com.zergatul.cheatutils.scripting.workspace.slots.*;
 import com.zergatul.scripting.compiler.ClassCompilationResult;
@@ -27,6 +28,7 @@ public class ScriptWorkspace {
 
     private final Map<ScriptType, ScriptSlot> slots;
     private final LongSupplier profileGeneration;
+    private boolean reloadPending;
 
     private ScriptWorkspace() {
         Map<ScriptType, ScriptSlot> slots = new Object2ObjectArrayMap<>();
@@ -86,6 +88,11 @@ public class ScriptWorkspace {
 
     void reloadAll() {
         ClientThread.assertCurrent();
+        if (PanicModeState.isActive()) {
+            reloadPending = true;
+            return;
+        }
+        reloadPending = false;
         for (ScriptSlot slot : slots.values()) {
             try {
                 slot.reload();
@@ -93,6 +100,14 @@ public class ScriptWorkspace {
                 // one broken slot must not keep scripts of the previous profile in the others
                 ScriptRuntimeFailureHandler.INSTANCE.reportInitializationFailure(new ScriptRef(slot.getType()), e);
             }
+        }
+    }
+
+    /** Client thread. Applies a profile reload deferred while Panic Mode was active. */
+    public void onPanicModeDisabled() {
+        ClientThread.assertCurrent();
+        if (reloadPending) {
+            reloadAll();
         }
     }
 }
