@@ -3,6 +3,7 @@ package com.zergatul.cheatutils.mixins.common;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.zergatul.cheatutils.modules.hacks.HitboxSize;
+import com.zergatul.cheatutils.modules.PanicModeState;
 import net.minecraft.client.renderer.debug.EntityHitboxDebugRenderer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
@@ -16,6 +17,6 @@ public abstract class MixinEntityHitboxDebugRenderer {
             method = "showHitboxes",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getBoundingBox()Lnet/minecraft/world/phys/AABB;"))
     private AABB onModifyRenderedHitbox(AABB original, @Local(name = "entity") Entity entity) {
-        return HitboxSize.INSTANCE.get(entity);
+        return PanicModeState.isActive() ? original : HitboxSize.INSTANCE.get(entity);
     }
 }

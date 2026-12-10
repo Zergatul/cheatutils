@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.mixins.common;
 
 import com.zergatul.cheatutils.modules.utilities.WorldDownload;
+import com.zergatul.cheatutils.modules.PanicModeState;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,6 +14,7 @@ public abstract class MixinLevelChunk {
 
     @Inject(at = @At("TAIL"), method = "replaceWithPacketData")
     private void onAfterReplaceWithPacketData(int chunkX, int chunkZ, ClientboundLevelChunkPacketData chunkData, CallbackInfo info) {
+        if (PanicModeState.isActive()) return;
         WorldDownload.INSTANCE.onChunkFilledFromPacket((LevelChunk) (Object) this);
     }
 }

@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.mixins.common;
 
 import com.zergatul.cheatutils.modules.visuals.Zoom;
+import com.zergatul.cheatutils.modules.PanicModeState;
 import net.minecraft.client.MouseHandler;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -11,11 +12,11 @@ public abstract class MixinMouseHandlerZoom {
 
     @ModifyArg(method = "turnPlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"), index = 1)
     private double onModifyTurnXRot(double xRot) {
-        return Zoom.INSTANCE.isActive() ? xRot * Zoom.INSTANCE.getFovFactor() : xRot;
+        return !PanicModeState.isActive() && Zoom.INSTANCE.isActive() ? xRot * Zoom.INSTANCE.getFovFactor() : xRot;
     }
 
     @ModifyArg(method = "turnPlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"), index = 0)
     private double onModifyTurnYRot(double yRot) {
-        return Zoom.INSTANCE.isActive() ? yRot * Zoom.INSTANCE.getFovFactor() : yRot;
+        return !PanicModeState.isActive() && Zoom.INSTANCE.isActive() ? yRot * Zoom.INSTANCE.getFovFactor() : yRot;
     }
 }

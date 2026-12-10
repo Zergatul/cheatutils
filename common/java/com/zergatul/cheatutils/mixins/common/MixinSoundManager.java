@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.mixins.common;
 
 import com.zergatul.cheatutils.modules.hacks.ElytraFly;
+import com.zergatul.cheatutils.modules.PanicModeState;
 import net.minecraft.client.resources.sounds.ElytraOnPlayerSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
@@ -15,6 +16,7 @@ public abstract class MixinSoundManager {
 
     @Inject(at = @At("HEAD"), method = "play", cancellable = true)
     private void onPlay(SoundInstance instance, CallbackInfoReturnable<SoundEngine.PlayResult> info) {
+        if (PanicModeState.isActive()) return;
         if (instance instanceof ElytraOnPlayerSoundInstance) {
             if (!ElytraFly.INSTANCE.shouldPlaySound()) {
                 info.cancel();
