@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.mixins.common;
 
 import com.zergatul.cheatutils.common.Events;
+import com.zergatul.cheatutils.modules.PanicModeState;
 import com.zergatul.cheatutils.common.events.SendChatEvent;
 import com.zergatul.cheatutils.configs.modules.ChunksConfig;
 import com.zergatul.cheatutils.modules.visuals.Chunks;
@@ -28,6 +29,7 @@ public abstract class MixinClientPacketListener {
             argsOnly = true,
             ordinal = 0)
     private ClientboundLoginPacket onModifyLoginPacket(ClientboundLoginPacket packet) {
+        if (PanicModeState.isActive()) return packet;
         ChunksConfig config = Chunks.INSTANCE.getSettings().get();
         if (config.ignoreServerViewDistance()) {
             Minecraft mc = Minecraft.getInstance();
@@ -55,6 +57,7 @@ public abstract class MixinClientPacketListener {
             argsOnly = true,
             ordinal = 0)
     private ClientboundSetChunkCacheRadiusPacket onModifySetChunkCacheRadiusPacket(ClientboundSetChunkCacheRadiusPacket packet) {
+        if (PanicModeState.isActive()) return packet;
         ChunksConfig config = Chunks.INSTANCE.getSettings().get();
         if (config.ignoreServerViewDistance()) {
             Minecraft mc = Minecraft.getInstance();

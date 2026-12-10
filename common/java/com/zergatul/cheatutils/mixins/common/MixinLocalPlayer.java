@@ -2,6 +2,7 @@ package com.zergatul.cheatutils.mixins.common;
 
 import com.mojang.authlib.GameProfile;
 import com.zergatul.cheatutils.common.Events;
+import com.zergatul.cheatutils.modules.PanicModeState;
 import com.zergatul.cheatutils.configs.modules.MovementHackConfig;
 import com.zergatul.cheatutils.configs.modules.PrivacyConfig;
 import com.zergatul.cheatutils.configs.modules.ReachConfig;
@@ -79,6 +80,7 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
 
     @Inject(at = @At("HEAD"), method = "itemUseSpeedMultiplier", cancellable = true)
     private void onBeforeGetItemUseSpeedMultiplier(CallbackInfoReturnable<Float> info) {
+        if (PanicModeState.isActive()) return;
         if (com.zergatul.cheatutils.modules.hacks.Movement.INSTANCE.getSettings().get().disableSlowdownOnUseItem()) {
             info.setReturnValue(1f);
         }
@@ -88,6 +90,7 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
             method = "modifyInput",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isMovingSlowly()Z"))
     private static boolean onAiStepCrouchCheck(boolean isMovingSlowly) {
+        if (PanicModeState.isActive()) return isMovingSlowly;
         if (com.zergatul.cheatutils.modules.hacks.Movement.INSTANCE.getSettings().get().disableCrouchingSlowdown()) {
             return false;
         } else {
@@ -97,11 +100,12 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
 
     @ModifyConstant(method = "aiStep()V", constant = @Constant(floatValue = 3.0f))
     private float onModifyFlyingHorizontalMultiplier(float value) {
-        return ElytraFly.INSTANCE.onModifyFlyingHorizontalMultiplier(value);
+        return PanicModeState.isActive() ? value : ElytraFly.INSTANCE.onModifyFlyingHorizontalMultiplier(value);
     }
 
     @Override
     public void lerpMotion(@NonNull Vec3 movement) {
+        if (PanicModeState.isActive()) { super.lerpMotion(movement); return; }
         MovementHackConfig config = com.zergatul.cheatutils.modules.hacks.Movement.INSTANCE.getSettings().get();
         if (config.antiKnockback()) {
             return;
@@ -111,6 +115,7 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
 
     @Override
     public void push(double dx, double dy, double dz) {
+        if (PanicModeState.isActive()) { super.push(dx, dy, dz); return; }
         MovementHackConfig config = com.zergatul.cheatutils.modules.hacks.Movement.INSTANCE.getSettings().get();
         if (config.antiPush()) {
             return;
@@ -120,6 +125,7 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
 
     @Override
     protected float getJumpPower() {
+        if (PanicModeState.isActive()) return super.getJumpPower();
         MovementHackConfig config = com.zergatul.cheatutils.modules.hacks.Movement.INSTANCE.getSettings().get();
         if (config.scaleJumpHeight()) {
             return (float) (Math.sqrt(config.jumpHeightFactor()) * super.getJumpPower());
@@ -132,6 +138,7 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
             method = "move",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/AbstractClientPlayer;move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V"))
     private void onModifyDeltaMove(Args args) {
+        if (PanicModeState.isActive()) return;
         MoverType type = args.get(0);
         Vec3 delta = args.get(1);
         if (type == MoverType.SELF) {
@@ -166,6 +173,7 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
 
     @Override
     public boolean isPushedByFluid() {
+        if (PanicModeState.isActive()) return super.isPushedByFluid();
         MovementHackConfig config = com.zergatul.cheatutils.modules.hacks.Movement.INSTANCE.getSettings().get();
         if (config.disableWaterPush()) {
             return false;
@@ -176,6 +184,7 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
 
     @Override
     public double blockInteractionRange() {
+        if (PanicModeState.isActive()) return super.blockInteractionRange();
         ReachConfig config = Reach.INSTANCE.getSettings().get();
         if (config.overrideReachDistance()) {
             return config.reachDistance();
@@ -186,6 +195,7 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
 
     @Override
     public double entityInteractionRange() {
+        if (PanicModeState.isActive()) return super.entityInteractionRange();
         ReachConfig config = Reach.INSTANCE.getSettings().get();
         if (config.overrideAttackRange()) {
             return config.attackRange();

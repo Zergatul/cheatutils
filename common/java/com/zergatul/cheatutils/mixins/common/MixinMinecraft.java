@@ -3,6 +3,7 @@ package com.zergatul.cheatutils.mixins.common;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.zergatul.cheatutils.common.Events;
+import com.zergatul.cheatutils.modules.PanicModeState;
 import com.zergatul.cheatutils.configs.modules.UserNameConfig;
 import com.zergatul.cheatutils.controllers.BlockBreaking;
 import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
@@ -49,6 +50,7 @@ public abstract class MixinMinecraft {
 
     @Inject(at = @At("HEAD"), method = "shouldEntityAppearGlowing(Lnet/minecraft/world/entity/Entity;)Z", cancellable = true)
     public void onShouldEntityAppearGlowing(Entity entity, CallbackInfoReturnable<Boolean> info) {
+        if (PanicModeState.isActive()) return;
         if (EntityEsp.INSTANCE.shouldEntityHaveOutline(entity)) {
             info.setReturnValue(true);
             info.cancel();
@@ -73,6 +75,7 @@ public abstract class MixinMinecraft {
 
     @Inject(at = @At("RETURN"), method = "createTitle()Ljava/lang/String;", cancellable = true)
     private void onCreateTitle(CallbackInfoReturnable<String> info) {
+        if (PanicModeState.isActive()) return;
         UserNameConfig config = UserName.INSTANCE.getSettings().get();
         if (config.showNameInTitle()) {
             info.setReturnValue(Minecraft.getInstance().getUser().getName() + " - " + info.getReturnValue());
@@ -165,14 +168,14 @@ public abstract class MixinMinecraft {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;continueAttack(Z)V"))
     private boolean onShouldContinueAttack(Minecraft instance, boolean down) {
         // vanilla would stop module breaking when attack is not held
-        return !BlockBreaking.INSTANCE.isActive();
+        return PanicModeState.isActive() || !BlockBreaking.INSTANCE.isActive();
     }
 
     @ModifyExpressionValue(
             method = "tick",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;screen()Lnet/minecraft/client/gui/screens/Screen;"))
     private Screen onTickScreenPassEvents(Screen screen) {
-        return InvMove.INSTANCE.overrideCurrentScreen(screen);
+        return PanicModeState.isActive() ? screen : InvMove.INSTANCE.overrideCurrentScreen(screen);
     }
 
     @Inject(at = @At(value = "TAIL"), method = "resizeGui()V")
@@ -182,7 +185,7 @@ public abstract class MixinMinecraft {
 
     @Inject(method = "startUseItem", at = @At("HEAD"))
     private void onBeforeStartUseItem(CallbackInfo info) {
-        AirPlace.INSTANCE.onBeforeStartUseItem();
+        if (!PanicModeState.isActive()) AirPlace.INSTANCE.onBeforeStartUseItem();
     }
 
     @Inject(method = "pick", at = @At("HEAD"))

@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.mixins.common;
 
 import com.zergatul.cheatutils.modules.hacks.InvMove;
+import com.zergatul.cheatutils.modules.PanicModeState;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.screens.Screen;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,11 +14,13 @@ public abstract class MixinGui {
 
     @Inject(method = "setScreen", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;releaseAll()V"))
     private void onSetScreenBeforeReleasingAllKeys(Screen newScreen, CallbackInfo info) {
+        if (PanicModeState.isActive()) return;
         InvMove.INSTANCE.onOpenScreenStoreKeys(newScreen);
     }
 
     @Inject(method = "setScreen", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;releaseAll()V", shift = At.Shift.AFTER))
     private void onSetScreenAfterReleasingAllKeys(Screen newScreen, CallbackInfo info) {
+        if (PanicModeState.isActive()) return;
         InvMove.INSTANCE.onOpenScreenRestoreKeys(newScreen);
     }
 }
