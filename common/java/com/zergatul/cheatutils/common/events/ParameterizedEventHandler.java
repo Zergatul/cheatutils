@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.common.events;
 
 import org.jetbrains.annotations.NotNull;
+import com.zergatul.cheatutils.modules.PanicModeState;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -8,6 +9,12 @@ import java.util.List;
 import java.util.function.Consumer;
 
 public class ParameterizedEventHandler<T> {
+
+    private final boolean runDuringPanic;
+
+    public ParameterizedEventHandler() { this(false); }
+
+    public ParameterizedEventHandler(boolean runDuringPanic) { this.runDuringPanic = runDuringPanic; }
 
     private final List<Entry<T>> entries = new ArrayList<>();
     private final List<Consumer<T>> handlers = new ArrayList<>();
@@ -37,6 +44,7 @@ public class ParameterizedEventHandler<T> {
 
 
     public void trigger(T parameter) {
+        if (PanicModeState.isActive() && !runDuringPanic) return;
         for (Consumer<T> handler : handlers) {
             handler.accept(parameter);
         }

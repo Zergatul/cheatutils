@@ -6,6 +6,7 @@ import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.configs.modules.UserNameConfig;
 import com.zergatul.cheatutils.controllers.BlockBreaking;
 import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
+import com.zergatul.cheatutils.modules.PanicMode;
 import com.zergatul.cheatutils.modules.hacks.AirPlace;
 import com.zergatul.cheatutils.modules.hacks.InvMove;
 import com.zergatul.cheatutils.modules.utilities.UserName;
@@ -61,6 +62,7 @@ public abstract class MixinMinecraft {
 
     @Inject(at = @At("HEAD"), method = "handleKeybinds()V")
     private void onBeforeHandleKeyBindings(CallbackInfo info) {
+        PanicMode.INSTANCE.handleKeyBinding();
         Events.BeforeHandleKeyBindings.trigger();
     }
 

@@ -21,7 +21,7 @@ public class Events {
     // to better understand sequence of events they are ordered in trigger order
 
     // client thread, outside the config store lock: after a profile was published (including the initial one at the first client tick)
-    public static final SimpleEventHandler ProfileLoaded = new SimpleEventHandler();
+    public static final SimpleEventHandler ProfileLoaded = new SimpleEventHandler(true);
 
     // Minecraft.runTick() : begin
     public static final SimpleEventHandler BeforeProcessQueuedPackets = new SimpleEventHandler();
@@ -74,7 +74,7 @@ public class Events {
     public static final SimpleEventHandler ClientTickEnd = new SimpleEventHandler();
     public static final SimpleEventHandler InGameTickEnd = new SimpleEventHandler();
 
-    public static final SimpleEventHandler RenderBuffersCleanUp = new SimpleEventHandler();
+    public static final SimpleEventHandler RenderBuffersCleanUp = new SimpleEventHandler(true);
 
     // can be triggered from almost any place
     // this event runs only from main thread
@@ -98,8 +98,8 @@ public class Events {
     public static final SimpleEventHandler OnAfterPick = new SimpleEventHandler();
 
 
-    public static final ParameterizedEventHandler<Connection> ClientPlayerLoggingIn = new ParameterizedEventHandler<>();
-    public static final SimpleEventHandler ClientPlayerLoggingOut = new SimpleEventHandler();
+    public static final ParameterizedEventHandler<Connection> ClientPlayerLoggingIn = new ParameterizedEventHandler<>(true);
+    public static final SimpleEventHandler ClientPlayerLoggingOut = new SimpleEventHandler(true);
     public static final ParameterizedEventHandler<LevelChunk> RawChunkLoaded = new ParameterizedEventHandler<>();
     public static final ParameterizedEventHandler<LevelChunk> RawChunkUnloaded = new ParameterizedEventHandler<>();
     public static final ParameterizedEventHandler<BlockUpdateEvent> RawBlockUpdated = new ParameterizedEventHandler<>();
@@ -114,8 +114,8 @@ public class Events {
 
     public static final CancelableEventHandler<MouseScrollEvent> MouseScroll = new CancelableEventHandler<>();
 
-    public static final SimpleEventHandler LevelUnload = new SimpleEventHandler();
-    public static final SimpleEventHandler DimensionChange = new SimpleEventHandler();
+    public static final SimpleEventHandler LevelUnload = new SimpleEventHandler(true);
+    public static final SimpleEventHandler DimensionChange = new SimpleEventHandler(true);
     public static final ParameterizedEventHandler<GatherTooltipComponentsEvent> GatherTooltipComponents = new ParameterizedEventHandler<>();
 
     public static final CancelableEventHandler<PreRenderTooltipEvent> PreRenderTooltip = new CancelableEventHandler<>();
@@ -126,9 +126,9 @@ public class Events {
 
     public static final ParameterizedEventHandler<Entity> EntityInteract = new ParameterizedEventHandler<>();
     public static final ParameterizedEventHandler<BlockPos> BeforeInstaMine = new ParameterizedEventHandler<>();
-    public static final SimpleEventHandler WindowResize = new SimpleEventHandler();
+    public static final SimpleEventHandler WindowResize = new SimpleEventHandler(true);
     public static final ParameterizedEventHandler<Component> ChatMessageAdded = new ParameterizedEventHandler<>();
-    public static final SimpleEventHandler Close = new SimpleEventHandler();
+    public static final SimpleEventHandler Close = new SimpleEventHandler(true);
     public static final ParameterizedEventHandler<ContainerClickEvent> ContainerMenuClick = new ParameterizedEventHandler<>();
     public static final CancelableEventHandler<ContainerScreenCalculateHoveredSlotEvent> ContainerCalculateHoveredSlot = new CancelableEventHandler<>();
     public static final CancelableEventHandler<PlayerReleaseUsingItemEvent> PlayerReleaseUsingItem = new CancelableEventHandler<>();

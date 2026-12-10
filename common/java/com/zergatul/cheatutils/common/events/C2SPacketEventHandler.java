@@ -3,12 +3,19 @@ package com.zergatul.cheatutils.common.events;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import org.jetbrains.annotations.NotNull;
+import com.zergatul.cheatutils.modules.PanicModeState;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 public class C2SPacketEventHandler {
+
+    private final boolean runDuringPanic;
+
+    public C2SPacketEventHandler() { this(false); }
+
+    public C2SPacketEventHandler(boolean runDuringPanic) { this.runDuringPanic = runDuringPanic; }
 
     private final List<Entry> entries = new ArrayList<>();
     private final List<C2SPacketHandler> handlers = new ArrayList<>();
@@ -27,6 +34,7 @@ public class C2SPacketEventHandler {
     }
 
     public boolean trigger(Connection connection, Packet<?> packet) {
+        if (PanicModeState.isActive() && !runDuringPanic) return true;
         for (C2SPacketHandler handler : handlers) {
             if (!handler.handle(connection, packet)) {
                 return false;

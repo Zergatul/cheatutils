@@ -32,5 +32,8 @@
   "key.category.cheatutils.common": "CheatUtils",
   "button.take.all": "Take All",
   "button.smart.put": "Smart Put",
-  "button.drop.all": "Drop All"
+  "button.drop.all": "Drop All",
+  "key.zergatul.cheatutils.panic_mode": "Toggle Panic Mode",
+  "message.zergatul.cheatutils.panic_mode.enabled": "Panic Mode enabled.",
+  "message.zergatul.cheatutils.panic_mode.disabled": "Panic Mode disabled."
 }

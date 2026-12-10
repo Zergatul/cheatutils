@@ -4,6 +4,7 @@ import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.features.Features;
 import com.zergatul.cheatutils.font.SystemFonts;
 import com.zergatul.cheatutils.modules.Modules;
+import com.zergatul.cheatutils.modules.PanicMode;
 import com.zergatul.cheatutils.modules.scripting.keybindings.KeyBindings;
 import com.zergatul.cheatutils.modules.utilities.Profiles;
 import com.zergatul.cheatutils.web.WebServer;
@@ -34,6 +35,7 @@ public final class ModLifecycle {
         SystemFonts.initAsync();
         Profiles.INSTANCE.init();
         KeyBindings.INSTANCE.registerKeyMappings(registry);
+        PanicMode.INSTANCE.registerKeyMapping(registry);
 
         stage = Stage.KEY_MAPPINGS_REGISTERED;
     }
