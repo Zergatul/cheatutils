@@ -1,6 +1,5 @@
 package com.zergatul.cheatutils.modules.esp.block;
 
-import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.common.events.BlockUpdateEvent;
 import com.zergatul.cheatutils.controllers.BlockEventsProcessor;
 import com.zergatul.cheatutils.controllers.SnapshotChunk;
@@ -24,11 +23,7 @@ public class BlockFinder {
     // Owner sets are changed only on the block-scan executor.
     private final Map<String, Set<Block>> requestedByOwner = new HashMap<>();
 
-    private BlockFinder() {
-        Events.ChunkLoaded.add(this::onChunkLoaded);
-        Events.ChunkUnloaded.add(this::onChunkUnloaded);
-        Events.BlockUpdated.add(this::onBlockUpdated);
-    }
+    private BlockFinder() {}
 
     public @Nullable Set<BlockPos> getPositons(Block block) {
         return map.get(block);
@@ -100,7 +95,7 @@ public class BlockFinder {
         blackList.clear();
     }
 
-    private void onChunkLoaded(SnapshotChunk chunk) {
+    public void processChunkLoaded(SnapshotChunk chunk) {
         int minY = chunk.getMinY();
         int xc = chunk.getPos().x() << 4;
         int zc = chunk.getPos().z() << 4;
@@ -117,7 +112,7 @@ public class BlockFinder {
         }
     }
 
-    private void onChunkUnloaded(ChunkPos pos) {
+    public void processChunkUnloaded(ChunkPos pos) {
         final int cx = pos.x();
         final int cz = pos.z();
         for (Set<BlockPos> set : map.values()) {
@@ -125,7 +120,7 @@ public class BlockFinder {
         }
     }
 
-    private void onBlockUpdated(BlockUpdateEvent event) {
+    public void processBlockUpdated(BlockUpdateEvent event) {
         BlockPos pos = event.pos();
         for (Set<BlockPos> set : map.values()) {
             set.remove(pos);

@@ -150,6 +150,7 @@ public class ScriptActivation<T> {
             return CompletableFuture.failedFuture(throwable);
         }
         execution.set(future);
+        ScriptExecutionManager.INSTANCE.track(ref, future);
         future.whenComplete((_, throwable) -> {
             execution.compareAndSet(future, null);
             Throwable failure = ScriptRuntimeFailureHandler.unwrapFailure(throwable);

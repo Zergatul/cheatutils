@@ -108,7 +108,7 @@ public class BlockEventsProcessor {
 
         // no need to update queue, since task group for uploaded chunk will not do anything
         ChunkPos pos = chunk.getPos();
-        executor.execute(() -> Events.ChunkUnloaded.trigger(pos));
+        executor.execute(() -> processChunkUnloaded(pos));
     }
 
     // main thread
@@ -234,14 +234,23 @@ public class BlockEventsProcessor {
     // worker thread: BlockEventsProcessor.executor
     private void processSnapshot(ChunkScanTaskGroup group, SnapshotChunk chunk) {
         if (group.scanAllConfigs) {
+            // BlockFinder is internal cache maintenance and must keep up while WORLD hooks are paused.
+            BlockFinder.INSTANCE.processChunkLoaded(chunk);
             Events.ChunkLoaded.trigger(chunk);
-        }
-        if (group.queuedBlocksForScan != null) {
+        } else if (group.queuedBlocksForScan != null) {
             BlockFinder.INSTANCE.scanChunkForBlocks(chunk, group.queuedBlocksForScan);
         }
         if (group.queuedBlockUpdates != null) {
-            group.queuedBlockUpdates.forEach(Events.BlockUpdated::trigger);
+            group.queuedBlockUpdates.forEach(event -> {
+                BlockFinder.INSTANCE.processBlockUpdated(event);
+                Events.BlockUpdated.trigger(event);
+            });
         }
+    }
+
+    private void processChunkUnloaded(ChunkPos pos) {
+        BlockFinder.INSTANCE.processChunkUnloaded(pos);
+        Events.ChunkUnloaded.trigger(pos);
     }
 
     // any thread
