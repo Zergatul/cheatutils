@@ -35,5 +35,8 @@
   "button.drop.all": "Drop All",
   "key.zergatul.cheatutils.panic_mode": "Toggle Panic Mode",
   "message.zergatul.cheatutils.panic_mode.enabled": "Panic Mode enabled.",
-  "message.zergatul.cheatutils.panic_mode.disabled": "Panic Mode disabled."
+  "message.zergatul.cheatutils.panic_mode.disabled": "Panic Mode disabled.",
+  "key.zergatul.cheatutils.base_finder": "Toggle Base Finder",
+  "message.zergatul.cheatutils.base_finder.enabled": "Base Finder enabled. Scanning loaded client-side chunks.",
+  "message.zergatul.cheatutils.base_finder.disabled": "Base Finder disabled."
 }

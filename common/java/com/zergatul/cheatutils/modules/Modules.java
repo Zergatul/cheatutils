@@ -7,6 +7,7 @@ import com.zergatul.cheatutils.modules.automation.schematica.Schematica;
 import com.zergatul.cheatutils.modules.esp.*;
 import com.zergatul.cheatutils.modules.esp.block.BlockEsp;
 import com.zergatul.cheatutils.modules.esp.block.BlockFinder;
+import com.zergatul.cheatutils.modules.esp.block.BaseFinder;
 import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
 import com.zergatul.cheatutils.modules.hacks.*;
 import com.zergatul.cheatutils.modules.scripting.*;
@@ -26,13 +27,13 @@ public class Modules {
 
         //Order dependent modules -> legacy method, use Event.event.add(function, priority) for new modules, use the priority value instead
         //==========================
-
         //===========================
 
         register(FakeRotation.INSTANCE);
         register(BlockEventsProcessor.INSTANCE);
         register(SpeedCounterController.INSTANCE);
         register(BlockFinder.INSTANCE);
+        register(BaseFinder.INSTANCE);
         register(PreRenderGuiExecutor.INSTANCE);
 
         register(AutoTotem.INSTANCE);
@@ -118,7 +119,6 @@ public class Modules {
         register(TridentHack.INSTANCE);
 
         register(EventsScripting.INSTANCE);
-
         register(Privacy.INSTANCE);
 
         register(ClientTickEndExecutor.INSTANCE);
