@@ -47,6 +47,7 @@ public final class BaseFinder implements Module {
     private final Set<Block> shulkerBlocks = new HashSet<>();
     private volatile List<Cluster> clusters = List.of();
     private volatile long buildGeneration;
+    private volatile boolean buildInProgress;
     private boolean enabled;
     private int ticks;
 
@@ -95,6 +96,7 @@ public final class BaseFinder implements Module {
     private void clearClusters() {
         ClientThread.assertCurrent();
         buildGeneration++;
+        buildInProgress = false;
         clusters = List.of();
         ticks = 0;
     }
@@ -102,6 +104,8 @@ public final class BaseFinder implements Module {
     private void applyConfig(BaseFinderConfig config) {
         ClientThread.assertCurrent();
         enabled = config.enabled();
+        buildGeneration++;
+        buildInProgress = false;
         Set<Block> requested = config.enabled() ? getTrackedBlocks(config) : Set.of();
         BlockFinder.INSTANCE.trackBlocks("base-finder", requested);
         if (enabled) {
@@ -147,12 +151,13 @@ public final class BaseFinder implements Module {
 
         if (mc.level == null || mc.player == null) {
             buildGeneration++;
+            buildInProgress = false;
             clusters = List.of();
             return;
         }
 
         BaseFinderConfig config = settings.get();
-        if (++ticks >= config.rescanInterval()) {
+        if (!buildInProgress && ++ticks >= config.rescanInterval()) {
             ticks = 0;
             refreshClusters(config);
         }
@@ -161,11 +166,13 @@ public final class BaseFinder implements Module {
     private void refreshClusters(BaseFinderConfig config) {
         if (mc.level == null) {
             buildGeneration++;
+            buildInProgress = false;
             clusters = List.of();
             return;
         }
 
         long generation = ++buildGeneration;
+        buildInProgress = true;
         Set<Block> trackedBlocks = getTrackedBlocks(config);
         BlockEventsProcessor.INSTANCE.getExecutor().execute(() ->
                 continueClusterBuild(new ClusterBuild(trackedBlocks, config), generation));
@@ -184,8 +191,11 @@ public final class BaseFinder implements Module {
 
         List<Cluster> result = build.result();
         ClientThread.post(() -> {
-            if (generation == buildGeneration && enabled && settings.get().enabled()) {
-                clusters = result;
+            if (generation == buildGeneration) {
+                if (enabled && settings.get().enabled()) {
+                    clusters = result;
+                }
+                buildInProgress = false;
             }
         });
     }

@@ -108,7 +108,7 @@ public abstract class MixinMultiPlayerGameMode implements MultiPlayerGameModeExt
 
     @Inject(at = @At("HEAD"), method = "continueDestroyBlock")
     private void onContinueDestroyBlock(BlockPos pos, Direction direction, CallbackInfoReturnable<Boolean> info) {
-        if (PanicModeState.isActive(PanicModeCategory.COMBAT)) return;
+        if (PanicModeState.isActive(PanicModeCategory.AUTOMATION)) return;
         FastBreakConfig config = FastBreak.INSTANCE.getSettings().get();
         if (config.enabled() && config.disableDestroyDelay()) {
             this.destroyDelay = 0;

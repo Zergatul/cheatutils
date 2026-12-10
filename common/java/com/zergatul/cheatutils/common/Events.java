@@ -57,8 +57,8 @@ public class Events {
     public static final ParameterizedEventHandler<RenderGuiEvent> PostRenderGui = new ParameterizedEventHandler<>(PanicModeCategory.VISUALS);
 
     public static final SimpleEventHandler BeforeHandleKeyBindings = new SimpleEventHandler(PanicModeCategory.AUTOMATION);
-    public static final ParameterizedEventHandler<BlockPos> StartDestroyBlock = new ParameterizedEventHandler<>(PanicModeCategory.COMBAT);
-    public static final ParameterizedEventHandler<ContinueDestroyBlockEvent> ContinueDestroyBlock = new ParameterizedEventHandler<>(PanicModeCategory.COMBAT);
+    public static final ParameterizedEventHandler<BlockPos> StartDestroyBlock = new ParameterizedEventHandler<>(PanicModeCategory.AUTOMATION);
+    public static final ParameterizedEventHandler<ContinueDestroyBlockEvent> ContinueDestroyBlock = new ParameterizedEventHandler<>(PanicModeCategory.AUTOMATION);
     public static final SimpleEventHandler AfterHandleKeyBindings = new SimpleEventHandler(PanicModeCategory.AUTOMATION);
 
     public static final SimpleEventHandler BeforeEntitiesTick = new SimpleEventHandler(PanicModeCategory.AUTOMATION);

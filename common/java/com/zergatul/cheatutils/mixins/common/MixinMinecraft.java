@@ -169,7 +169,7 @@ public abstract class MixinMinecraft {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;continueAttack(Z)V"))
     private boolean onShouldContinueAttack(Minecraft instance, boolean down) {
         // vanilla would stop module breaking when attack is not held
-        return PanicModeState.isActive(PanicModeCategory.COMBAT) || !BlockBreaking.INSTANCE.isActive();
+        return PanicModeState.isActive(PanicModeCategory.AUTOMATION) || !BlockBreaking.INSTANCE.isActive();
     }
 
     @ModifyExpressionValue(
