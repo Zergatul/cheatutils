@@ -118,6 +118,7 @@ public abstract class MixinMinecraft {
 
     @Inject(at = @At("TAIL"), method = "runTick")
     private void onRunTickEnd(boolean advanceGameTime, CallbackInfo info) {
+        Events.InternalMainLoopFrameEnd.trigger();
         Events.MainLoopFrameEnd.trigger();
     }
 

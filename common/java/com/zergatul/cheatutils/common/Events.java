@@ -92,6 +92,7 @@ public class Events {
     //public static final LitePacketEventHandler BeforeSendPacketNettyThread = new LitePacketEventHandler();
 
     // runs after each frame rendered, close to the main game loop
+    public static final SimpleEventHandler InternalMainLoopFrameEnd = new SimpleEventHandler(true);
     public static final SimpleEventHandler MainLoopFrameEnd = new SimpleEventHandler(PanicModeCategory.GENERAL);
 
 

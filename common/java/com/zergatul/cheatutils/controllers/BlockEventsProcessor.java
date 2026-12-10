@@ -47,7 +47,7 @@ public class BlockEventsProcessor {
         Events.RawChunkLoaded.add(this::onChunkLoaded);
         Events.RawChunkUnloaded.add(this::onChunkUnloaded);
         Events.RawBlockUpdated.add(this::onBlockUpdated);
-        Events.MainLoopFrameEnd.add(this::onFrameEnd);
+        Events.InternalMainLoopFrameEnd.add(this::onFrameEnd);
         Events.LevelUnload.add(this::onLevelUnload);
         Events.Close.add(this::onClose);
     }
