@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.zergatul.cheatutils.common.IKeyBindingRegistry;
 import com.zergatul.cheatutils.modules.scripting.keybindings.KeyBindings;
 import com.zergatul.cheatutils.scripting.ScriptExecutionManager;
+import com.zergatul.cheatutils.scripting.workspace.ScriptWorkspace;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -34,6 +35,8 @@ public final class PanicMode {
             PanicModeState.setActive(active);
             if (active) {
                 ScriptExecutionManager.INSTANCE.cancelAll();
+            } else {
+                ScriptWorkspace.INSTANCE.onPanicModeDisabled();
             }
             Minecraft.getInstance().gui.getChat().addMessage(Component.translatable(
                     active
