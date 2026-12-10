@@ -39,6 +39,21 @@ public class PanicModeStateTests {
     }
 
     @Test
+    public void resumesEventDispatchAfterPanicModeIsDisabled() {
+        AtomicInteger calls = new AtomicInteger();
+        SimpleEventHandler handler = new SimpleEventHandler();
+        handler.add(calls::incrementAndGet);
+
+        PanicModeState.setActive(true);
+        handler.trigger();
+        assertEquals(0, calls.get());
+
+        PanicModeState.setActive(false);
+        handler.trigger();
+        assertEquals(1, calls.get());
+    }
+
+    @Test
     public void allowsLifecycleEventsWhileActive() {
         AtomicInteger calls = new AtomicInteger();
         SimpleEventHandler handler = new SimpleEventHandler(true);
