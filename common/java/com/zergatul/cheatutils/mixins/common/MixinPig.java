@@ -2,6 +2,7 @@ package com.zergatul.cheatutils.mixins.common;
 
 import com.zergatul.cheatutils.configs.modules.PigHackConfig;
 import com.zergatul.cheatutils.modules.PanicModeState;
+import com.zergatul.cheatutils.modules.PanicModeCategory;
 import com.zergatul.cheatutils.modules.hacks.PigHack;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.player.Player;
@@ -15,7 +16,7 @@ public abstract class MixinPig {
 
     @Inject(at = @At("HEAD"), method = "getRiddenSpeed(Lnet/minecraft/world/entity/player/Player;)F", cancellable = true)
     private void onGetRiddenSpeed(Player controller, CallbackInfoReturnable<Float> info) {
-        if (PanicModeState.isActive()) return;
+        if (PanicModeState.isActive(PanicModeCategory.MOVEMENT)) return;
         PigHackConfig config = PigHack.INSTANCE.getSettings().get();
         if (config.enabled() && config.overrideSteeringSpeed()) {
             var pig = (Pig) (Object) this;
