@@ -41,7 +41,7 @@
                 <switch-checkbox v-model="config.cancelAsyncScripts" :disabled="!config.pauseScripts" @change="update()">Cancel running asynchronous scripts</switch-checkbox>
             </legend>
             <div class="section-description">
-                Cancels asynchronous script executions that are already running when Panic Mode is activated. This option applies when script suspension is enabled.
+                Immediately cancels running asynchronous script executions while script suspension is enabled. New asynchronous executions are not started until scripts resume.
             </div>
         </fieldset>
     </div>

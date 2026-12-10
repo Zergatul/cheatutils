@@ -8,6 +8,7 @@ import com.zergatul.cheatutils.common.events.S2CPacketEventHandler;
 import com.zergatul.cheatutils.common.events.SimpleCancellableEvent;
 import com.zergatul.cheatutils.common.events.SimpleEventHandler;
 import com.zergatul.cheatutils.scripting.ScriptExecutionManager;
+import com.zergatul.cheatutils.scripting.ScriptActivation;
 import com.zergatul.cheatutils.scripting.ScriptType;
 import com.zergatul.cheatutils.scripting.workspace.ScriptRef;
 import java.util.concurrent.CompletableFuture;
@@ -78,6 +79,52 @@ public class PanicModeStateTests {
         movement.trigger();
 
         assertEquals(1, calls.get());
+    }
+
+    @Test
+    public void scriptActivationSuppressesSynchronousAndAsyncPrograms() {
+        PanicModeState.configure(new PanicModeConfig(
+                true, true, false,
+                true, true, true, true, true, true, true));
+        PanicModeState.setActive(true);
+        AtomicInteger calls = new AtomicInteger();
+        ScriptActivation<Runnable> activation = new ScriptActivation<>(
+                new ScriptRef(ScriptType.EVENTS),
+                () -> calls.incrementAndGet());
+
+        assertTrue(activation.run("test", calls::incrementAndGet));
+        assertFalse(activation.test("test", () -> {
+            calls.incrementAndGet();
+            return true;
+        }));
+        CompletableFuture<?> execution = activation.execute(() -> {
+            calls.incrementAndGet();
+            return new CompletableFuture<>();
+        });
+
+        assertEquals(0, calls.get());
+        assertTrue(execution.isDone());
+        assertFalse(execution.isCancelled());
+    }
+
+    @Test
+    public void existingAsyncExecutionsRemainTrackedWhenCancellationIsDisabled() {
+        PanicModeState.configure(new PanicModeConfig(
+                true, true, false,
+                true, true, true, true, true, true, true));
+        PanicModeState.setActive(true);
+        CompletableFuture<Void> future = new CompletableFuture<>();
+        ScriptRef ref = new ScriptRef(ScriptType.KEYBINDING, "already-running");
+
+        ScriptExecutionManager.INSTANCE.track(ref, future);
+        assertFalse(future.isDone());
+
+        PanicModeState.configure(new PanicModeConfig(
+                true, true, true,
+                true, true, true, true, true, true, true));
+        ScriptExecutionManager.INSTANCE.cancelAll();
+
+        assertTrue(future.isCancelled());
     }
 
     @Test

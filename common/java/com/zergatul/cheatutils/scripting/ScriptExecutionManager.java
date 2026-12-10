@@ -118,13 +118,13 @@ public class ScriptExecutionManager {
         Objects.requireNonNull(ref);
         Objects.requireNonNull(future);
 
-        if (PanicModeState.shouldBlockScripts()) {
-            if (PanicModeState.shouldCancelAsyncScripts()) {
-                future.cancel(false);
-            }
+        if (PanicModeState.shouldCancelAsyncScripts()) {
+            future.cancel(false);
             return;
         }
 
+        // If scripts are paused without cancellation, keep tracking the existing execution so a later
+        // change to the cancellation option can still stop it.
         CompletableFuture<?> previous;
         synchronized (this) {
             previous = namedExecutions.put(ref, future);
