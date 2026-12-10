@@ -79,6 +79,9 @@ public class ScriptWorkspace {
         long generation = profileGeneration.getAsLong();
         ClassCompilationResult compilation = code == null || code.isEmpty() ? null : slot.compileScript(code);
         return ClientThread.call(() -> {
+            if (PanicModeState.isActive()) {
+                throw new ScriptSaveRejectedException("Panic Mode is active. Disable it before applying script changes.");
+            }
             if (profileGeneration.getAsLong() != generation) {
                 throw new ScriptSaveRejectedException("Profile was changed while saving the script. The script was not saved.");
             }
