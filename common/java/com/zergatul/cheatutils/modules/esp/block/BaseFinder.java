@@ -97,6 +97,7 @@ public final class BaseFinder implements Module {
         if (enabled) {
             refreshClusters(config);
         } else {
+            buildGeneration++;
             clusters = List.of();
         }
     }
@@ -135,6 +136,7 @@ public final class BaseFinder implements Module {
         }
 
         if (mc.level == null || mc.player == null) {
+            buildGeneration++;
             clusters = List.of();
             return;
         }
@@ -155,17 +157,8 @@ public final class BaseFinder implements Module {
 
         long generation = ++buildGeneration;
         Set<Block> trackedBlocks = getTrackedBlocks(config);
-        BlockEventsProcessor.INSTANCE.getExecutor().execute(() -> {
-            Set<BlockPos> positions = new HashSet<>();
-            for (Block block : trackedBlocks) {
-                Set<BlockPos> found = BlockFinder.INSTANCE.getPositons(block);
-                if (found != null) {
-                    positions.addAll(found);
-                }
-            }
-            ClusterBuild build = new ClusterBuild(positions, config);
-            continueClusterBuild(build, generation);
-        });
+        BlockEventsProcessor.INSTANCE.getExecutor().execute(() ->
+                continueClusterBuild(new ClusterBuild(trackedBlocks, config), generation));
     }
 
     // Clustering is sliced into short worker tasks so a large discovered area cannot monopolize
@@ -194,7 +187,9 @@ public final class BaseFinder implements Module {
         private final long maxDistanceSqr;
         private final Map<Cell, List<BlockPos>> grid = new HashMap<>();
         private final Set<BlockPos> remaining = new HashSet<>();
-        private final Iterator<BlockPos> positionIterator;
+        private final Iterator<Block> blockIterator;
+        private Iterator<BlockPos> blockPositionIterator;
+        private boolean indexingComplete;
         private final ArrayDeque<BlockPos> queue = new ArrayDeque<>();
         private final List<Cluster> result = new ArrayList<>();
 
@@ -205,24 +200,34 @@ public final class BaseFinder implements Module {
         private int dy;
         private int dz;
         private boolean componentStarted;
-        private int gridBuildCount;
         private int minX, minY, minZ, maxX, maxY, maxZ, count;
 
-        private ClusterBuild(Set<BlockPos> positions, BaseFinderConfig config) {
+        private ClusterBuild(Set<Block> blocks, BaseFinderConfig config) {
             this.config = config;
             this.cellSize = Math.max(4, config.clusterDistance() / 2);
             this.cellRadius = (config.clusterDistance() + cellSize - 1) / cellSize;
             this.maxDistanceSqr = (long) config.clusterDistance() * config.clusterDistance();
-            this.positionIterator = positions.iterator();
+            this.blockIterator = blocks.iterator();
         }
 
         private boolean advance(int budget) {
             while (budget-- > 0) {
-                if (positionIterator.hasNext()) {
-                    BlockPos pos = positionIterator.next();
-                    remaining.add(pos);
-                    grid.computeIfAbsent(cell(pos, cellSize), _ -> new ArrayList<>()).add(pos);
-                    gridBuildCount++;
+                if (!indexingComplete) {
+                    if (blockPositionIterator != null && blockPositionIterator.hasNext()) {
+                        BlockPos pos = blockPositionIterator.next();
+                        if (remaining.add(pos)) {
+                            grid.computeIfAbsent(cell(pos, cellSize), _ -> new ArrayList<>()).add(pos);
+                        }
+                        continue;
+                    }
+
+                    if (blockIterator.hasNext()) {
+                        Set<BlockPos> positions = BlockFinder.INSTANCE.getPositons(blockIterator.next());
+                        blockPositionIterator = positions == null ? null : positions.iterator();
+                        continue;
+                    }
+
+                    indexingComplete = true;
                     continue;
                 }
 
@@ -261,9 +266,6 @@ public final class BaseFinder implements Module {
                         continue;
                     }
 
-                    if (positionIterator.hasNext()) {
-                        continue;
-                    }
                     if (remaining.isEmpty()) {
                         return true;
                     }

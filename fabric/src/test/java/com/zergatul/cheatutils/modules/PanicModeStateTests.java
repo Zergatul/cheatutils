@@ -19,12 +19,14 @@ public class PanicModeStateTests {
 
     @BeforeEach
     public void beforeEach() {
+        PanicModeState.configure(PanicModeConfig.defaults());
         PanicModeState.setActive(false);
     }
 
     @AfterEach
     public void afterEach() {
         PanicModeState.setActive(false);
+        PanicModeState.configure(PanicModeConfig.defaults());
     }
 
     @Test

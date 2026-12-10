@@ -132,7 +132,7 @@ public class Events {
     public static final SimpleEventHandler Close = new SimpleEventHandler(true);
     public static final ParameterizedEventHandler<ContainerClickEvent> ContainerMenuClick = new ParameterizedEventHandler<>(PanicModeCategory.AUTOMATION);
     public static final CancelableEventHandler<ContainerScreenCalculateHoveredSlotEvent> ContainerCalculateHoveredSlot = new CancelableEventHandler<>(PanicModeCategory.AUTOMATION);
-    public static final CancelableEventHandler<PlayerReleaseUsingItemEvent> PlayerReleaseUsingItem = new CancelableEventHandler<>();
+    public static final CancelableEventHandler<PlayerReleaseUsingItemEvent> PlayerReleaseUsingItem = new CancelableEventHandler<>(PanicModeCategory.COMBAT);
     public static final CancelableEventHandler<PlayerTurnByMouseEvent> PlayerTurnByMouse = new CancelableEventHandler<>(PanicModeCategory.MOVEMENT);
     public static final ParameterizedEventHandler<PlayerInfoUpdateEvent> PlayerInfoUpdated = new ParameterizedEventHandler<>(PanicModeCategory.INTERFACE);
     public static final ParameterizedEventHandler<ContainerScreenRenderEvent> ContainerScreenAfterRenderContents = new ParameterizedEventHandler<>(PanicModeCategory.VISUALS);
