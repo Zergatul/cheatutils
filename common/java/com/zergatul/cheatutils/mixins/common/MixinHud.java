@@ -2,6 +2,7 @@ package com.zergatul.cheatutils.mixins.common;
 
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.modules.PanicModeState;
+import com.zergatul.cheatutils.modules.PanicModeCategory;
 import com.zergatul.cheatutils.common.events.RenderGuiEvent;
 import com.zergatul.cheatutils.configs.modules.StatusEffectsConfig;
 import com.zergatul.cheatutils.modules.visuals.ArmorOverlay;
@@ -40,7 +41,7 @@ public abstract class MixinHud {
 
     @Inject(at = @At("HEAD"), method = "extractEffects", cancellable = true)
     private void onExtractEffects(GuiGraphicsExtractor graphics, CallbackInfo info) {
-        if (PanicModeState.isActive()) return;
+        if (PanicModeState.isActive(PanicModeCategory.VISUALS)) return;
         StatusEffectsConfig config = BetterStatusEffects.INSTANCE.getSettings().get();
         if (config.enabled()) {
             info.cancel();
@@ -60,7 +61,7 @@ public abstract class MixinHud {
 
     @Inject(at = @At("TAIL"), method = "extractPlayerHealth")
     private void onExtractPlayerHealth(GuiGraphicsExtractor graphics, CallbackInfo info) {
-        if (PanicModeState.isActive()) return;
+        if (PanicModeState.isActive(PanicModeCategory.VISUALS)) return;
         Player player = this.getCameraPlayer();
         if (player == null) {
             return;

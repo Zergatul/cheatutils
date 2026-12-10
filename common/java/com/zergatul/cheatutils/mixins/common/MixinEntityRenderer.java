@@ -2,6 +2,7 @@ package com.zergatul.cheatutils.mixins.common;
 
 import com.zergatul.cheatutils.configs.modules.EntityEspEntry;
 import com.zergatul.cheatutils.modules.PanicModeState;
+import com.zergatul.cheatutils.modules.PanicModeCategory;
 import com.zergatul.cheatutils.modules.esp.EspGlobal;
 import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -27,7 +28,7 @@ public abstract class MixinEntityRenderer {
             double belowNameDistance,
             CallbackInfo info
     ) {
-        if (PanicModeState.isActive()) return;
+        if (PanicModeState.isActive(PanicModeCategory.VISUALS)) return;
         if (EspGlobal.enabled) {
             for (EntityEspEntry entityConfig : EntityEsp.INSTANCE.getSettings().get().entries()) {
                 if (entityConfig.enabled() && entityConfig.drawTitles() && entityConfig.isValidEntity(entity)) {
