@@ -102,7 +102,7 @@ public final class BaseFinder implements Module {
     private void applyConfig(BaseFinderConfig config) {
         ClientThread.assertCurrent();
         enabled = config.enabled();
-        Set<Block> requested = getTrackedBlocks(config);
+        Set<Block> requested = config.enabled() ? getTrackedBlocks(config) : Set.of();
         BlockFinder.INSTANCE.trackBlocks("base-finder", requested);
         if (enabled) {
             refreshClusters(config);

@@ -3,6 +3,7 @@ package com.zergatul.cheatutils.mixins.common;
 import com.zergatul.cheatutils.controllers.PlayerInfoController;
 import com.zergatul.cheatutils.modules.PanicModeState;
 import com.zergatul.cheatutils.modules.PanicModeCategory;
+import com.zergatul.cheatutils.modules.PanicModeCategory;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import org.spongepowered.asm.mixin.Final;

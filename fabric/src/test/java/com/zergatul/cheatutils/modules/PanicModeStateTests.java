@@ -34,6 +34,19 @@ public class PanicModeStateTests {
     }
 
     @Test
+    public void missingCategoryOptionsDefaultToPausedForLegacyProfiles() {
+        PanicModeConfig legacy = new PanicModeConfig(true, true, true, null, null, null, null, null, null, null);
+
+        assertTrue(legacy.pauseVisuals());
+        assertTrue(legacy.pauseMovement());
+        assertTrue(legacy.pauseCombat());
+        assertTrue(legacy.pauseAutomation());
+        assertTrue(legacy.pauseWorld());
+        assertTrue(legacy.pauseInterface());
+        assertTrue(legacy.pauseGeneral());
+    }
+
+    @Test
     public void categoriesCanBePausedIndependently() {
         PanicModeState.configure(new PanicModeConfig(
                 true, true, true,

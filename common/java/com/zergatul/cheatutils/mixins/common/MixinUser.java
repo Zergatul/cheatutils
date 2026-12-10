@@ -3,6 +3,7 @@ package com.zergatul.cheatutils.mixins.common;
 import com.zergatul.cheatutils.configs.modules.UserNameConfig;
 import com.zergatul.cheatutils.modules.PanicModeState;
 import com.zergatul.cheatutils.modules.PanicModeCategory;
+import com.zergatul.cheatutils.modules.PanicModeCategory;
 import com.zergatul.cheatutils.modules.utilities.UserName;
 import net.minecraft.client.User;
 import org.spongepowered.asm.mixin.Mixin;
