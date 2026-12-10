@@ -142,7 +142,7 @@ public class BlockEventsProcessor {
         executor.execute(BlockFinder.INSTANCE::clearPositions);
 
         for (ChunkPos pos : capturedChunks.keySet()) {
-            executor.execute(() -> Events.ChunkUnloaded.trigger(pos));
+            executor.execute(() -> processChunkUnloaded(pos));
         }
         capturedChunks.clear();
     }
@@ -172,7 +172,7 @@ public class BlockEventsProcessor {
             if (entry.getValue() == Boolean.FALSE) {
                 ChunkPos pos = entry.getKey();
                 iterator.remove();
-                executor.execute(() -> Events.ChunkUnloaded.trigger(pos));
+                executor.execute(() -> processChunkUnloaded(pos));
             }
         }
     }
