@@ -17,8 +17,12 @@ import static org.junit.jupiter.api.Assertions.*;
 public class PanicModeStateTests {
 
     @BeforeEach
+    public void beforeEach() {
+        PanicModeState.setActive(false);
+    }
+
     @AfterEach
-    public void resetPanicMode() {
+    public void afterEach() {
         PanicModeState.setActive(false);
     }
 

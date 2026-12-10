@@ -135,7 +135,7 @@ public class Events {
     public static final CancelableEventHandler<PlayerTurnByMouseEvent> PlayerTurnByMouse = new CancelableEventHandler<>();
     public static final ParameterizedEventHandler<PlayerInfoUpdateEvent> PlayerInfoUpdated = new ParameterizedEventHandler<>();
     public static final ParameterizedEventHandler<ContainerScreenRenderEvent> ContainerScreenAfterRenderContents = new ParameterizedEventHandler<>();
-    public static final ParameterizedEventHandler<ResizeEvent> FramebuffersResize = new ParameterizedEventHandler<>();
+    public static final ParameterizedEventHandler<ResizeEvent> FramebuffersResize = new ParameterizedEventHandler<>(true);
 
     //Attack Events ======================
     public static final CancelableEventHandler<BeforeAttackEvent> BeforeAttack = new CancelableEventHandler<>();

@@ -207,6 +207,7 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
     @Override
     public float maxUpStep() {
         if (PanicModeState.isActive()) return super.maxUpStep();
+        if (PanicModeState.isActive()) return super.maxUpStep();
         StepUpConfig config = StepUp.INSTANCE.getSettings().get();
         if (config.enabled()) {
             return (float) config.height();
