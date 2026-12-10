@@ -2,6 +2,7 @@ package com.zergatul.cheatutils.scripting;
 
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.concurrent.ClientThread;
+import com.zergatul.cheatutils.modules.PanicModeState;
 import com.zergatul.cheatutils.scripting.workspace.ScriptRef;
 import org.jspecify.annotations.Nullable;
 
@@ -53,6 +54,11 @@ public class ScriptExecutionManager {
         Objects.requireNonNull(ref);
         Objects.requireNonNull(script);
 
+        // Do not start new asynchronous work while Panic Mode is configured to pause scripts.
+        if (PanicModeState.shouldBlockScripts()) {
+            return CompletableFuture.completedFuture(null);
+        }
+
         long cancelAllCountBefore;
         synchronized (this) {
             CompletableFuture<?> current = namedExecutions.get(ref);
@@ -92,6 +98,11 @@ public class ScriptExecutionManager {
     public CompletableFuture<?> execute(AsyncRunnable script) {
         ClientThread.assertCurrent();
         Objects.requireNonNull(script);
+
+        // Match named executions: a paused script must not begin its synchronous pre-await section either.
+        if (PanicModeState.shouldBlockScripts()) {
+            return CompletableFuture.completedFuture(null);
+        }
 
         CompletableFuture<?> future = Objects.requireNonNull(script.run(), "Async script returned a null future.");
         track(future);
