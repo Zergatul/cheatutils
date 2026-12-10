@@ -7,6 +7,10 @@ import com.zergatul.cheatutils.common.events.ParameterizedEventHandler;
 import com.zergatul.cheatutils.common.events.S2CPacketEventHandler;
 import com.zergatul.cheatutils.common.events.SimpleCancellableEvent;
 import com.zergatul.cheatutils.common.events.SimpleEventHandler;
+import com.zergatul.cheatutils.scripting.ScriptExecutionManager;
+import com.zergatul.cheatutils.scripting.ScriptType;
+import com.zergatul.cheatutils.scripting.workspace.ScriptRef;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,6 +65,26 @@ public class PanicModeStateTests {
         movement.trigger();
 
         assertEquals(1, calls.get());
+    }
+
+    @Test
+    public void pausedScriptsDoNotStartAsyncKeybindings() {
+        PanicModeState.configure(new PanicModeConfig(
+                true, true, false,
+                true, true, true, true, true, true, true));
+        PanicModeState.setActive(true);
+        AtomicInteger starts = new AtomicInteger();
+
+        CompletableFuture<?> result = ScriptExecutionManager.INSTANCE.execute(
+                new ScriptRef(ScriptType.KEYBINDING, "panic-test"),
+                () -> {
+                    starts.incrementAndGet();
+                    return new CompletableFuture<>();
+                });
+
+        assertEquals(0, starts.get());
+        assertTrue(result.isDone());
+        assertFalse(result.isCancelled());
     }
 
     @Test

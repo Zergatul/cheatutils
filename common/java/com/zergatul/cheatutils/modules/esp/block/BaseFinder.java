@@ -72,6 +72,9 @@ public final class BaseFinder implements Module {
         settings.observe(this::onConfigChanged);
         WebApiRegistry.INSTANCE.register("base-finder", settings, BaseFinderConfig.class);
 
+        Events.ProfileLoaded.add(() -> applyConfig(settings.get()), 1000);
+        Events.LevelUnload.add(this::clearClusters);
+        Events.DimensionChange.add(this::clearClusters);
         Events.ClientTickEnd.add(this::tick);
         Events.AfterHandleKeyBindings.add(this::handleKeyBinding);
         Events.AfterRenderWorld.add(this::render);
@@ -87,6 +90,13 @@ public final class BaseFinder implements Module {
 
     private void onConfigChanged(SettingNotificationReason reason, BaseFinderConfig previous, BaseFinderConfig current) {
         ClientThread.post(() -> applyConfig(current));
+    }
+
+    private void clearClusters() {
+        ClientThread.assertCurrent();
+        buildGeneration++;
+        clusters = List.of();
+        ticks = 0;
     }
 
     private void applyConfig(BaseFinderConfig config) {
@@ -337,7 +347,11 @@ public final class BaseFinder implements Module {
     }
 
     private void render(com.zergatul.cheatutils.common.events.RenderWorldLastEvent event) {
-        if (!enabled || PanicModeState.isActive(PanicModeCategory.VISUALS) || !EspGlobal.enabled || clusters.isEmpty()) {
+        if (!enabled ||
+                PanicModeState.isActive(PanicModeCategory.WORLD) ||
+                PanicModeState.isActive(PanicModeCategory.VISUALS) ||
+                !EspGlobal.enabled ||
+                clusters.isEmpty()) {
             return;
         }
 

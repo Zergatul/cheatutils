@@ -55,7 +55,7 @@ public class EventsScripting implements Module {
 
         Events.ClientTickEnd.add(() -> {
             Installation current = installation;
-            if (isActive(current) && settings.get().enabled()) {
+            if (!PanicModeState.shouldBlockScripts() && isActive(current) && settings.get().enabled()) {
                 if (mc.level == null && mc.player == null) {
                     for (Runnable handler : current.onMenuTickEnd) {
                         if (!current.run("menu tick", handler)) return;

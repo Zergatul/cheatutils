@@ -56,7 +56,11 @@ public class ScriptExecutionManager {
 
         // Do not start new asynchronous work while Panic Mode is configured to pause scripts.
         if (PanicModeState.shouldBlockScripts()) {
-            return CompletableFuture.completedFuture(null);
+            CompletableFuture<Void> skipped = CompletableFuture.completedFuture(null);
+            if (onComplete != null) {
+                skipped.whenComplete((result, throwable) -> onComplete.accept(throwable));
+            }
+            return skipped;
         }
 
         long cancelAllCountBefore;
@@ -113,6 +117,13 @@ public class ScriptExecutionManager {
         ClientThread.assertCurrent();
         Objects.requireNonNull(ref);
         Objects.requireNonNull(future);
+
+        if (PanicModeState.shouldBlockScripts()) {
+            if (PanicModeState.shouldCancelAsyncScripts()) {
+                future.cancel(false);
+            }
+            return;
+        }
 
         CompletableFuture<?> previous;
         synchronized (this) {
