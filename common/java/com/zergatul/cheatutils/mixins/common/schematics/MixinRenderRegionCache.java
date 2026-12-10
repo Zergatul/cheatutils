@@ -2,6 +2,7 @@ package com.zergatul.cheatutils.mixins.common.schematics;
 
 import com.zergatul.cheatutils.extensions.RenderSectionRegionExtension;
 import com.zergatul.cheatutils.modules.PanicModeState;
+import com.zergatul.cheatutils.modules.PanicModeCategory;
 import com.zergatul.cheatutils.modules.automation.schematica.Schematica;
 import com.zergatul.cheatutils.modules.automation.schematica.render.SchematicaSectionCopy;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
@@ -24,7 +25,7 @@ public abstract class MixinRenderRegionCache {
 
     @Inject(at = @At("RETURN"), method = "createRegion")
     private void onExtendRegionCopy(ClientLevel level, long sectionNode, CallbackInfoReturnable<RenderSectionRegion> info) {
-        if (PanicModeState.isActive()) return;
+        if (PanicModeState.isActive(PanicModeCategory.VISUALS)) return;
         Schematica schematica = Schematica.INSTANCE;
         if (!schematica.isBlockRenderingEnabled()) {
             return;
