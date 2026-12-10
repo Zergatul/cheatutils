@@ -1,0 +1,81 @@
+package com.zergatul.cheatutils.modules;
+
+import com.zergatul.cheatutils.common.events.C2SPacketEventHandler;
+import com.zergatul.cheatutils.common.events.CancelableEventHandler;
+import com.zergatul.cheatutils.common.events.ParameterizedEventHandler;
+import com.zergatul.cheatutils.common.events.S2CPacketEventHandler;
+import com.zergatul.cheatutils.common.events.SimpleCancellableEvent;
+import com.zergatul.cheatutils.common.events.SimpleEventHandler;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+public class PanicModeStateTests {
+
+    @BeforeEach
+    @AfterEach
+    public void resetPanicMode() {
+        PanicModeState.setActive(false);
+    }
+
+    @Test
+    public void suspendsSimpleEventsWhileActive() {
+        AtomicInteger calls = new AtomicInteger();
+        SimpleEventHandler handler = new SimpleEventHandler();
+        handler.add(calls::incrementAndGet);
+
+        PanicModeState.setActive(true);
+        handler.trigger();
+
+        assertEquals(0, calls.get());
+    }
+
+    @Test
+    public void allowsLifecycleEventsWhileActive() {
+        AtomicInteger calls = new AtomicInteger();
+        SimpleEventHandler handler = new SimpleEventHandler(true);
+        handler.add(calls::incrementAndGet);
+
+        PanicModeState.setActive(true);
+        handler.trigger();
+
+        assertEquals(1, calls.get());
+    }
+
+    @Test
+    public void suspendsParameterizedAndCancelableEventsWhileActive() {
+        AtomicInteger calls = new AtomicInteger();
+        ParameterizedEventHandler<String> parameterized = new ParameterizedEventHandler<>();
+        parameterized.add(value -> calls.incrementAndGet());
+        CancelableEventHandler<SimpleCancellableEvent> cancelable = new CancelableEventHandler<>();
+        cancelable.add(SimpleCancellableEvent::cancel);
+        SimpleCancellableEvent event = new SimpleCancellableEvent();
+
+        PanicModeState.setActive(true);
+        parameterized.trigger("value");
+        boolean canceled = cancelable.trigger(event);
+
+        assertEquals(0, calls.get());
+        assertFalse(canceled);
+        assertFalse(event.isCanceled());
+    }
+
+    @Test
+    public void packetEventsPassThroughWhileActive() {
+        AtomicInteger calls = new AtomicInteger();
+        C2SPacketEventHandler c2s = new C2SPacketEventHandler();
+        c2s.add((connection, packet) -> { calls.incrementAndGet(); return false; });
+        S2CPacketEventHandler s2c = new S2CPacketEventHandler();
+        s2c.add((listener, packet) -> { calls.incrementAndGet(); return false; });
+
+        PanicModeState.setActive(true);
+
+        assertTrue(c2s.trigger(null, null));
+        assertTrue(s2c.trigger(null, null));
+        assertEquals(0, calls.get());
+    }
+}

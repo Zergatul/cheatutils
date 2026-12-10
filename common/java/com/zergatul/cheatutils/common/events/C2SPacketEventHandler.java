@@ -2,8 +2,8 @@ package com.zergatul.cheatutils.common.events;
 
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
-import org.jetbrains.annotations.NotNull;
 import com.zergatul.cheatutils.modules.PanicModeState;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.Collections;

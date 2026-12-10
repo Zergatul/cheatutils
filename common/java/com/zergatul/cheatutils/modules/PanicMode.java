@@ -2,7 +2,6 @@ package com.zergatul.cheatutils.modules;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.zergatul.cheatutils.common.IKeyBindingRegistry;
-import com.zergatul.cheatutils.configs.modules.KeyBindingsConfig;
 import com.zergatul.cheatutils.modules.scripting.keybindings.KeyBindings;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;

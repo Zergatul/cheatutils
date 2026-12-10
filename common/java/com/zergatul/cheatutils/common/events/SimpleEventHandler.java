@@ -1,7 +1,7 @@
 package com.zergatul.cheatutils.common.events;
 
-import org.jetbrains.annotations.NotNull;
 import com.zergatul.cheatutils.modules.PanicModeState;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.Collections;
