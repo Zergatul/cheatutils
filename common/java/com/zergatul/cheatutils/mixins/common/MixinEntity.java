@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.mixins.common;
 
 import com.zergatul.cheatutils.configs.modules.ElytraTunnelConfig;
+import com.zergatul.cheatutils.modules.PanicModeState;
 import com.zergatul.cheatutils.configs.modules.MovementHackConfig;
 import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
 import com.zergatul.cheatutils.modules.esp.FreeCam;
@@ -22,6 +23,7 @@ public abstract class MixinEntity {
 
     @Inject(at = @At("HEAD"), method = "getTeamColor()I", cancellable = true)
     private void onGetTeamColor(CallbackInfoReturnable<Integer> info) {
+        if (PanicModeState.isActive()) return;
         Integer color = EntityEsp.INSTANCE.getOutlineColor((Entity) (Object) this);
         if (color != null) {
             info.setReturnValue(color);
@@ -31,6 +33,7 @@ public abstract class MixinEntity {
 
     @Inject(at = @At("HEAD"), method = "getEyePosition(F)Lnet/minecraft/world/phys/Vec3;", cancellable = true)
     private void onGetEyePosition(float partialTickTime, CallbackInfoReturnable<Vec3> info) {
+        if (PanicModeState.isActive()) return;
         FreeCam freeCam = FreeCam.INSTANCE;
         if (freeCam.shouldOverrideCameraEntityPosition((Entity) (Object) this)) {
             info.setReturnValue(new Vec3(freeCam.getX(), freeCam.getY(), freeCam.getZ()));
@@ -39,6 +42,7 @@ public abstract class MixinEntity {
 
     @Inject(at = @At("HEAD"), method = "getViewVector(F)Lnet/minecraft/world/phys/Vec3;", cancellable = true)
     private void onGetViewVector(float partialTickTime, CallbackInfoReturnable<Vec3> info) {
+        if (PanicModeState.isActive()) return;
         FreeCam freeCam = FreeCam.INSTANCE;
         if (freeCam.shouldOverrideCameraEntityPosition((Entity) (Object) this)) {
             info.setReturnValue(Entity.calculateViewVector(freeCam.getXRot(), freeCam.getYRot()));
@@ -47,6 +51,7 @@ public abstract class MixinEntity {
 
     @Inject(at = @At("TAIL"), method = "collide(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;", cancellable = true)
     private void onCollide(Vec3 vec31, CallbackInfoReturnable<Vec3> info) {
+        if (PanicModeState.isActive()) return;
         ElytraTunnelConfig config = ElytraTunnel.INSTANCE.getSettings().get();
         if (config.enabled()) {
             Entity entity = (Entity) (Object) this;
@@ -80,7 +85,7 @@ public abstract class MixinEntity {
 
     @Inject(at = @At("TAIL"), method = "getInputVector(Lnet/minecraft/world/phys/Vec3;FF)Lnet/minecraft/world/phys/Vec3;", cancellable = true)
     private static void onGetInputVector(Vec3 vec3, float f, float f1, CallbackInfoReturnable<Vec3> info) {
-        if (MixinEntityHelper.insideMoveRelativeLocalPlayer) {
+        if (!PanicModeState.isActive() && MixinEntityHelper.insideMoveRelativeLocalPlayer) {
             MovementHackConfig config = Movement.INSTANCE.getSettings().get();
             if (config.scaleInputVector()) {
                 Vec3 vec = info.getReturnValue();

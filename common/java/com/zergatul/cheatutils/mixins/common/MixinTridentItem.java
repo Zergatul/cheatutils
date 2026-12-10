@@ -2,6 +2,7 @@ package com.zergatul.cheatutils.mixins.common;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.zergatul.cheatutils.modules.hacks.TridentHack;
+import com.zergatul.cheatutils.modules.PanicModeState;
 import net.minecraft.world.item.TridentItem;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -15,13 +16,14 @@ public abstract class MixinTridentItem {
             method = "releaseUsing",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;isInWaterOrRain()Z"))
     private boolean onReleaseModifyIsInWaterOrRain(boolean original) {
-        return TridentHack.INSTANCE.shouldOverrideIsInWater() || original;
+        return (!PanicModeState.isActive() && TridentHack.INSTANCE.shouldOverrideIsInWater()) || original;
     }
 
     @ModifyArgs(
             method = "releaseUsing",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;push(DDD)V"))
     private void onModifyPlayerPush(Args args) {
+        if (PanicModeState.isActive()) return;
         double multiplier = TridentHack.INSTANCE.getPushMultiplier();
         if (multiplier != 1) {
             args.set(0, (double) args.get(0) * multiplier);
@@ -34,6 +36,6 @@ public abstract class MixinTridentItem {
             method = "use",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;isInWaterOrRain()Z"))
     private boolean onUseModifyIsInWaterOrRain(boolean original) {
-        return TridentHack.INSTANCE.shouldOverrideIsInWater() || original;
+        return (!PanicModeState.isActive() && TridentHack.INSTANCE.shouldOverrideIsInWater()) || original;
     }
 }

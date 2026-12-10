@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.mixins.common;
 
 import com.zergatul.cheatutils.common.Events;
+import com.zergatul.cheatutils.modules.PanicModeState;
 import com.zergatul.cheatutils.common.events.ContainerScreenCalculateHoveredSlotEvent;
 import com.zergatul.cheatutils.common.events.ContainerScreenRenderEvent;
 import com.zergatul.cheatutils.configs.modules.ContainerButtonsConfig;
@@ -40,6 +41,7 @@ public abstract class MixinAbstractContainerScreen extends Screen {
 
     @Inject(at = @At("TAIL"), method = "init()V")
     private void onInit(CallbackInfo info) {
+        if (PanicModeState.isActive()) return;
         Screen self = this;
         if (!ContainerButtons.INSTANCE.isValidScreen(self)) {
             return;
@@ -92,16 +94,19 @@ public abstract class MixinAbstractContainerScreen extends Screen {
 
     @Unique
     private void onTakeAllPress_CU(Button button) {
+        if (PanicModeState.isActive()) return;
         ContainerButtons.INSTANCE.takeAll(false);
     }
 
     @Unique
     private void onSmartPutPress_CU(Button button) {
+        if (PanicModeState.isActive()) return;
         ContainerButtons.INSTANCE.smartPut();
     }
 
     @Unique
     private void onDropAllPress_CU(Button button) {
+        if (PanicModeState.isActive()) return;
         ContainerButtons.INSTANCE.dropAll(false);
     }
 

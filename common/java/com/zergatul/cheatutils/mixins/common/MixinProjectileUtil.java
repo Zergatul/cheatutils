@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.mixins.common;
 
 import com.zergatul.cheatutils.modules.hacks.HitboxSize;
+import com.zergatul.cheatutils.modules.PanicModeState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.phys.AABB;
@@ -15,6 +16,6 @@ public abstract class MixinProjectileUtil {
             method = "getEntityHitResult(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;D)Lnet/minecraft/world/phys/EntityHitResult;",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getBoundingBox()Lnet/minecraft/world/phys/AABB;"))
     private static AABB onGetTargetEntityBoundingBox(Entity target) {
-        return HitboxSize.INSTANCE.get(target);
+        return PanicModeState.isActive() ? target.getBoundingBox() : HitboxSize.INSTANCE.get(target);
     }
 }

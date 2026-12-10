@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.zergatul.cheatutils.configs.modules.HandsViewConfig;
+import com.zergatul.cheatutils.modules.PanicModeState;
 import com.zergatul.cheatutils.modules.visuals.HandsView;
 import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -31,6 +32,7 @@ public abstract class MixinFirstPersonHandsAndItemsRenderer {
             PlayerRenderState playerState,
             CallbackInfo info
     ) {
+        if (PanicModeState.isActive()) return;
         HandsViewConfig config = HandsView.INSTANCE.getSettings().get();
         if (!config.enabled()) {
             return;
@@ -67,6 +69,7 @@ public abstract class MixinFirstPersonHandsAndItemsRenderer {
             int outlineColor,
             @Local(name = "arm") HumanoidArm arm
     ) {
+        if (PanicModeState.isActive()) return true;
         HandsViewConfig config = HandsView.INSTANCE.getSettings().get();
         if (!config.enabled()) {
             return true;
