@@ -33,10 +33,15 @@ public final class BaseFinder implements Module {
 
     private static final Set<String> CONTAINER_BLOCK_IDS = Set.of(
             "chest", "trapped_chest", "barrel", "ender_chest",
-            "hopper", "dispenser", "dropper"
+            "hopper", "dispenser", "dropper", "crafter",
+            "chiseled_bookshelf", "decorated_pot",
+            "copper_chest", "exposed_copper_chest", "weathered_copper_chest", "oxidized_copper_chest",
+            "waxed_copper_chest", "waxed_exposed_copper_chest", "waxed_weathered_copper_chest", "waxed_oxidized_copper_chest"
     );
     private static final Set<String> WORKSTATION_BLOCK_IDS = Set.of(
-            "furnace", "blast_furnace", "smoker", "brewing_stand", "lectern"
+            "crafting_table", "furnace", "blast_furnace", "smoker", "brewing_stand", "lectern",
+            "smithing_table", "cartography_table", "fletching_table", "grindstone", "loom",
+            "stonecutter", "anvil", "chipped_anvil", "damaged_anvil", "enchanting_table"
     );
 
     private final Minecraft mc = Minecraft.getInstance();
@@ -90,7 +95,9 @@ public final class BaseFinder implements Module {
     }
 
     private void onConfigChanged(SettingNotificationReason reason, BaseFinderConfig previous, BaseFinderConfig current) {
-        ClientThread.post(() -> applyConfig(current));
+        if (reason == SettingNotificationReason.UPDATE) {
+            ClientThread.post(() -> applyConfig(current));
+        }
     }
 
     private void clearClusters() {
@@ -104,6 +111,7 @@ public final class BaseFinder implements Module {
     private void applyConfig(BaseFinderConfig config) {
         ClientThread.assertCurrent();
         enabled = config.enabled();
+        ticks = 0;
         buildGeneration++;
         buildInProgress = false;
         Set<Block> requested = config.enabled() ? getTrackedBlocks(config) : Set.of();
@@ -153,6 +161,7 @@ public final class BaseFinder implements Module {
             buildGeneration++;
             buildInProgress = false;
             clusters = List.of();
+            ticks = 0;
             return;
         }
 
@@ -168,6 +177,7 @@ public final class BaseFinder implements Module {
             buildGeneration++;
             buildInProgress = false;
             clusters = List.of();
+            ticks = 0;
             return;
         }
 

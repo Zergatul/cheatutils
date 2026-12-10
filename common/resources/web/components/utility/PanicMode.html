@@ -16,13 +16,13 @@
         <fieldset>
             <legend>Pause selected module categories</legend>
             <div class="section-description">
-                These categories are independent. Unselected categories continue running while Panic Mode is active.
+                These categories are independent. Unselected categories continue running while Panic Mode is active. The shared chunk cache continues updating in the background so modules can resume without losing state.
             </div>
             <switch-checkbox v-model="config.pauseVisuals" @change="update()">Visuals and ESP</switch-checkbox>
             <switch-checkbox v-model="config.pauseMovement" @change="update()">Movement and player input</switch-checkbox>
             <switch-checkbox v-model="config.pauseCombat" @change="update()">Combat and attacks</switch-checkbox>
             <switch-checkbox v-model="config.pauseAutomation" @change="update()">Automation and packet hooks</switch-checkbox>
-            <switch-checkbox v-model="config.pauseWorld" @change="update()">World and block tracking</switch-checkbox>
+            <switch-checkbox v-model="config.pauseWorld" @change="update()">World modules and block-search overlays</switch-checkbox>
             <switch-checkbox v-model="config.pauseInterface" @change="update()">Interface, chat and containers</switch-checkbox>
             <switch-checkbox v-model="config.pauseGeneral" @change="update()">General module hooks</switch-checkbox>
         </fieldset>

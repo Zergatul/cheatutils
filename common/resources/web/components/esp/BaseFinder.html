@@ -16,8 +16,8 @@
 
         <fieldset>
             <legend>Block categories</legend>
-            <switch-checkbox v-model="config.includeContainers" @change="update()">Containers (chests, barrels, hoppers, dispensers)</switch-checkbox>
-            <switch-checkbox v-model="config.includeWorkstations" @change="update()">Workstations (furnaces, brewing stands, lecterns)</switch-checkbox>
+            <switch-checkbox v-model="config.includeContainers" @change="update()">Containers (chests, barrels, hoppers, dispensers, droppers, pots, bookshelves)</switch-checkbox>
+            <switch-checkbox v-model="config.includeWorkstations" @change="update()">Workstations (crafting tables, anvils, furnaces, brewing stands, lecterns)</switch-checkbox>
             <switch-checkbox v-model="config.includeShulkerBoxes" @change="update()">Shulker boxes</switch-checkbox>
         </fieldset>
 
