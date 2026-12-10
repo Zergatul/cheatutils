@@ -2,6 +2,7 @@ package com.zergatul.cheatutils.mixins.common;
 
 import com.zergatul.cheatutils.controllers.PlayerInfoController;
 import com.zergatul.cheatutils.modules.PanicModeState;
+import com.zergatul.cheatutils.modules.PanicModeCategory;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
 import org.spongepowered.asm.mixin.Final;
@@ -23,13 +24,13 @@ public abstract class MixinClientboundPlayerInfoRemovePacket {
 
     @Inject(at = @At("HEAD"), method = "handle(Lnet/minecraft/network/protocol/game/ClientGamePacketListener;)V")
     private void onBeforeHandle(ClientGamePacketListener listener, CallbackInfo info) {
-        if (PanicModeState.isActive()) return;
+        if (PanicModeState.isActive(PanicModeCategory.INTERFACE)) return;
         PlayerInfoController.INSTANCE.onBeforeUpdate(this.profileIds.stream());
     }
 
     @Inject(at = @At("TAIL"), method = "handle(Lnet/minecraft/network/protocol/game/ClientGamePacketListener;)V")
     private void onAfterHandle(ClientGamePacketListener listener, CallbackInfo info) {
-        if (PanicModeState.isActive()) return;
+        if (PanicModeState.isActive(PanicModeCategory.INTERFACE)) return;
         PlayerInfoController.INSTANCE.onAfterUpdate();
     }
 }
