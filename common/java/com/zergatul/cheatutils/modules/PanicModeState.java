@@ -9,15 +9,40 @@ public final class PanicModeState {
     private static volatile boolean pauseModuleHooks = true;
     private static volatile boolean pauseScripts = true;
     private static volatile boolean cancelAsyncScripts = true;
+    private static volatile boolean pauseVisuals = true;
+    private static volatile boolean pauseMovement = true;
+    private static volatile boolean pauseCombat = true;
+    private static volatile boolean pauseAutomation = true;
+    private static volatile boolean pauseWorld = true;
+    private static volatile boolean pauseInterface = true;
+    private static volatile boolean pauseGeneral = true;
 
     private PanicModeState() {}
 
-    /** True when Panic Mode is enabled and its module/event-hook suspension option is selected. */
+    /** Compatibility helper for direct module hooks that belong to the general category. */
     public static boolean isActive() {
-        return active && pauseModuleHooks;
+        return shouldPause(PanicModeCategory.GENERAL);
     }
 
-    /** Raw Panic Mode state, independent of the selected suspension options. */
+    public static boolean isActive(PanicModeCategory category) {
+        return shouldPause(category);
+    }
+
+    public static boolean shouldPause(PanicModeCategory category) {
+        if (!active || !pauseModuleHooks) {
+            return false;
+        }
+        return switch (category) {
+            case VISUALS -> pauseVisuals;
+            case MOVEMENT -> pauseMovement;
+            case COMBAT -> pauseCombat;
+            case AUTOMATION -> pauseAutomation;
+            case WORLD -> pauseWorld;
+            case INTERFACE -> pauseInterface;
+            case GENERAL -> pauseGeneral;
+        };
+    }
+
     public static boolean isEnabled() {
         return active;
     }
@@ -38,5 +63,12 @@ public final class PanicModeState {
         pauseModuleHooks = config.pauseModuleHooks();
         pauseScripts = config.pauseScripts();
         cancelAsyncScripts = config.cancelAsyncScripts();
+        pauseVisuals = config.pauseVisuals();
+        pauseMovement = config.pauseMovement();
+        pauseCombat = config.pauseCombat();
+        pauseAutomation = config.pauseAutomation();
+        pauseWorld = config.pauseWorld();
+        pauseInterface = config.pauseInterface();
+        pauseGeneral = config.pauseGeneral();
     }
 }

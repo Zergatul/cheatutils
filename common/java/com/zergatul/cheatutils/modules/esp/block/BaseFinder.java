@@ -2,6 +2,7 @@ package com.zergatul.cheatutils.modules.esp.block;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.zergatul.cheatutils.common.Events;
+import com.zergatul.cheatutils.controllers.BlockEventsProcessor;
 import com.zergatul.cheatutils.common.IKeyBindingRegistry;
 import com.zergatul.cheatutils.concurrent.ClientThread;
 import com.zergatul.cheatutils.configs.SettingHandle;
@@ -10,6 +11,7 @@ import com.zergatul.cheatutils.configs.Settings;
 import com.zergatul.cheatutils.configs.modules.BaseFinderConfig;
 import com.zergatul.cheatutils.modules.Module;
 import com.zergatul.cheatutils.modules.PanicModeState;
+import com.zergatul.cheatutils.modules.PanicModeCategory;
 import com.zergatul.cheatutils.modules.esp.EspGlobal;
 import com.zergatul.cheatutils.modules.scripting.keybindings.KeyBindings;
 import com.zergatul.cheatutils.render.InstancedLineRenderer;
@@ -43,7 +45,8 @@ public final class BaseFinder implements Module {
     private final Set<Block> containerBlocks = new HashSet<>();
     private final Set<Block> workstationBlocks = new HashSet<>();
     private final Set<Block> shulkerBlocks = new HashSet<>();
-    private List<Cluster> clusters = List.of();
+    private volatile List<Cluster> clusters = List.of();
+    private volatile long buildGeneration;
     private boolean enabled;
     private int ticks;
 
@@ -113,7 +116,7 @@ public final class BaseFinder implements Module {
     }
 
     private void handleKeyBinding() {
-        if (PanicModeState.isActive()) {
+        if (PanicModeState.isActive(PanicModeCategory.WORLD)) {
             return;
         }
 
@@ -127,7 +130,7 @@ public final class BaseFinder implements Module {
     }
 
     private void tick() {
-        if (!enabled || PanicModeState.isActive()) {
+        if (!enabled || PanicModeState.isActive(PanicModeCategory.WORLD)) {
             return;
         }
 
@@ -145,6 +148,7 @@ public final class BaseFinder implements Module {
 
     private void refreshClusters(BaseFinderConfig config) {
         if (mc.level == null) {
+            buildGeneration++;
             clusters = List.of();
             return;
         }
@@ -157,77 +161,149 @@ public final class BaseFinder implements Module {
             }
         }
 
-        clusters = findClusters(positions, config);
+        long generation = ++buildGeneration;
+        ClusterBuild build = new ClusterBuild(positions, config);
+        BlockEventsProcessor.INSTANCE.getExecutor().execute(() -> continueClusterBuild(build, generation));
     }
 
-    private List<Cluster> findClusters(Set<BlockPos> positions, BaseFinderConfig config) {
-        int cellSize = Math.max(4, config.clusterDistance() / 2);
-        Map<Cell, List<BlockPos>> grid = new HashMap<>();
-        for (BlockPos pos : positions) {
-            grid.computeIfAbsent(cell(pos, cellSize), _ -> new ArrayList<>()).add(pos);
+    // Clustering is sliced into short worker tasks so a large discovered area cannot monopolize
+    // the scanner executor in one uninterrupted operation.
+    private void continueClusterBuild(ClusterBuild build, long generation) {
+        if (!build.advance(1024)) {
+            BlockEventsProcessor.INSTANCE.getExecutor().execute(() -> continueClusterBuild(build, generation));
+            return;
         }
 
-        Set<BlockPos> remaining = new HashSet<>(positions);
-        List<Cluster> result = new ArrayList<>();
-        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
-        long maxDistanceSqr = (long) config.clusterDistance() * config.clusterDistance();
+        List<Cluster> result = build.result();
+        ClientThread.post(() -> {
+            if (generation == buildGeneration && enabled && settings.get().enabled()) {
+                clusters = result;
+            }
+        });
+    }
 
-        while (!remaining.isEmpty()) {
-            BlockPos seed = remaining.iterator().next();
-            remaining.remove(seed);
-            queue.add(seed);
+    private static final class ClusterBuild {
+        private final BaseFinderConfig config;
+        private final int cellSize;
+        private final int cellRadius;
+        private final long maxDistanceSqr;
+        private final Map<Cell, List<BlockPos>> grid = new HashMap<>();
+        private final Set<BlockPos> remaining;
+        private final ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+        private final List<Cluster> result = new ArrayList<>();
 
-            int minX = seed.getX(), minY = seed.getY(), minZ = seed.getZ();
-            int maxX = minX, maxY = minY, maxZ = minZ;
-            int count = 0;
+        private BlockPos current;
+        private List<BlockPos> nearby;
+        private int candidateIndex;
+        private int dx;
+        private int dy;
+        private int dz;
+        private boolean componentStarted;
+        private int minX, minY, minZ, maxX, maxY, maxZ, count;
 
-            while (!queue.isEmpty()) {
-                BlockPos current = queue.removeFirst();
-                count++;
-                minX = Math.min(minX, current.getX());
-                minY = Math.min(minY, current.getY());
-                minZ = Math.min(minZ, current.getZ());
-                maxX = Math.max(maxX, current.getX());
-                maxY = Math.max(maxY, current.getY());
-                maxZ = Math.max(maxZ, current.getZ());
+        private ClusterBuild(Set<BlockPos> positions, BaseFinderConfig config) {
+            this.config = config;
+            this.cellSize = Math.max(4, config.clusterDistance() / 2);
+            this.cellRadius = (config.clusterDistance() + cellSize - 1) / cellSize;
+            this.maxDistanceSqr = (long) config.clusterDistance() * config.clusterDistance();
+            this.remaining = new HashSet<>(positions);
+            for (BlockPos pos : positions) {
+                grid.computeIfAbsent(cell(pos, cellSize), _ -> new ArrayList<>()).add(pos);
+            }
+        }
 
-                Cell center = cell(current, cellSize);
-                int cellRadius = (config.clusterDistance() + cellSize - 1) / cellSize;
-                for (int dx = -cellRadius; dx <= cellRadius; dx++) {
-                    for (int dy = -cellRadius; dy <= cellRadius; dy++) {
-                        for (int dz = -cellRadius; dz <= cellRadius; dz++) {
-                            List<BlockPos> nearby = grid.get(new Cell(center.x + dx, center.y + dy, center.z + dz));
-                            if (nearby == null) {
-                                continue;
-                            }
+        private boolean advance(int budget) {
+            while (budget-- > 0) {
+                if (current == null) {
+                    if (!queue.isEmpty()) {
+                        current = queue.removeFirst();
+                        count++;
+                        minX = Math.min(minX, current.getX());
+                        minY = Math.min(minY, current.getY());
+                        minZ = Math.min(minZ, current.getZ());
+                        maxX = Math.max(maxX, current.getX());
+                        maxY = Math.max(maxY, current.getY());
+                        maxZ = Math.max(maxZ, current.getZ());
+                        dx = -cellRadius;
+                        dy = -cellRadius;
+                        dz = -cellRadius;
+                        nearby = null;
+                        continue;
+                    }
 
-                            for (BlockPos candidate : nearby) {
-                                if (!remaining.contains(candidate)) {
-                                    continue;
-                                }
+                    if (componentStarted) {
+                        if (count >= config.minClusterSize() &&
+                                maxX - minX <= config.maxWidth() &&
+                                maxY - minY <= config.maxHeight() &&
+                                maxZ - minZ <= config.maxDepth()) {
+                            result.add(new Cluster(minX, minY, minZ, maxX + 1, maxY + 1, maxZ + 1, count));
+                        }
+                        componentStarted = false;
+                        count = 0;
+                        continue;
+                    }
 
-                                long x = (long) candidate.getX() - current.getX();
-                                long y = (long) candidate.getY() - current.getY();
-                                long z = (long) candidate.getZ() - current.getZ();
-                                if (x * x + y * y + z * z <= maxDistanceSqr) {
-                                    remaining.remove(candidate);
-                                    queue.addLast(candidate);
-                                }
-                            }
+                    if (remaining.isEmpty()) {
+                        return true;
+                    }
+
+                    BlockPos seed = remaining.iterator().next();
+                    remaining.remove(seed);
+                    queue.addLast(seed);
+                    componentStarted = true;
+                    continue;
+                }
+
+                if (nearby == null) {
+                    if (dx > cellRadius) {
+                        current = null;
+                        continue;
+                    }
+                    nearby = grid.get(new Cell(
+                            cell(current, cellSize).x + dx,
+                            cell(current, cellSize).y + dy,
+                            cell(current, cellSize).z + dz));
+                    candidateIndex = 0;
+                    if (nearby == null) {
+                        advanceCell();
+                    }
+                    continue;
+                }
+
+                if (candidateIndex < nearby.size()) {
+                    BlockPos candidate = nearby.get(candidateIndex++);
+                    if (remaining.contains(candidate)) {
+                        long x = (long) candidate.getX() - current.getX();
+                        long y = (long) candidate.getY() - current.getY();
+                        long z = (long) candidate.getZ() - current.getZ();
+                        if (x * x + y * y + z * z <= maxDistanceSqr) {
+                            remaining.remove(candidate);
+                            queue.addLast(candidate);
                         }
                     }
+                } else {
+                    nearby = null;
+                    advanceCell();
                 }
             }
+            return false;
+        }
 
-            if (count >= config.minClusterSize() &&
-                    maxX - minX <= config.maxWidth() &&
-                    maxY - minY <= config.maxHeight() &&
-                    maxZ - minZ <= config.maxDepth()) {
-                result.add(new Cluster(minX, minY, minZ, maxX + 1, maxY + 1, maxZ + 1, count));
+        private void advanceCell() {
+            dz++;
+            if (dz > cellRadius) {
+                dz = -cellRadius;
+                dy++;
+                if (dy > cellRadius) {
+                    dy = -cellRadius;
+                    dx++;
+                }
             }
         }
 
-        return List.copyOf(result);
+        private List<Cluster> result() {
+            return List.copyOf(result);
+        }
     }
 
     private static Cell cell(BlockPos pos, int cellSize) {
@@ -238,7 +314,7 @@ public final class BaseFinder implements Module {
     }
 
     private void render(com.zergatul.cheatutils.common.events.RenderWorldLastEvent event) {
-        if (!enabled || PanicModeState.isActive() || !EspGlobal.enabled || clusters.isEmpty()) {
+        if (!enabled || PanicModeState.isActive(PanicModeCategory.VISUALS) || !EspGlobal.enabled || clusters.isEmpty()) {
             return;
         }
 

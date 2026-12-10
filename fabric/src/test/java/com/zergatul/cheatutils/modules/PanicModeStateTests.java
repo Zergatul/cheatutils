@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.modules;
 
 import com.zergatul.cheatutils.common.events.C2SPacketEventHandler;
+import com.zergatul.cheatutils.configs.modules.PanicModeConfig;
 import com.zergatul.cheatutils.common.events.CancelableEventHandler;
 import com.zergatul.cheatutils.common.events.ParameterizedEventHandler;
 import com.zergatul.cheatutils.common.events.S2CPacketEventHandler;
@@ -24,6 +25,40 @@ public class PanicModeStateTests {
     @AfterEach
     public void afterEach() {
         PanicModeState.setActive(false);
+    }
+
+    @Test
+    public void categoriesCanBePausedIndependently() {
+        PanicModeState.configure(new PanicModeConfig(
+                true, true, true,
+                false, true, false, true, false, true, false));
+        PanicModeState.setActive(true);
+
+        assertFalse(PanicModeState.shouldPause(PanicModeCategory.VISUALS));
+        assertTrue(PanicModeState.shouldPause(PanicModeCategory.MOVEMENT));
+        assertFalse(PanicModeState.shouldPause(PanicModeCategory.COMBAT));
+        assertTrue(PanicModeState.shouldPause(PanicModeCategory.AUTOMATION));
+        assertFalse(PanicModeState.shouldPause(PanicModeCategory.WORLD));
+        assertTrue(PanicModeState.shouldPause(PanicModeCategory.INTERFACE));
+        assertFalse(PanicModeState.shouldPause(PanicModeCategory.GENERAL));
+    }
+
+    @Test
+    public void categoryEventRunsWhenItsCategoryIsNotPaused() {
+        AtomicInteger calls = new AtomicInteger();
+        SimpleEventHandler visuals = new SimpleEventHandler(PanicModeCategory.VISUALS);
+        SimpleEventHandler movement = new SimpleEventHandler(PanicModeCategory.MOVEMENT);
+        visuals.add(calls::incrementAndGet);
+        movement.add(calls::incrementAndGet);
+
+        PanicModeState.configure(new PanicModeConfig(
+                true, true, true,
+                false, true, true, true, true, true, true));
+        PanicModeState.setActive(true);
+        visuals.trigger();
+        movement.trigger();
+
+        assertEquals(1, calls.get());
     }
 
     @Test

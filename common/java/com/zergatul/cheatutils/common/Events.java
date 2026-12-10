@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.common;
 
 import com.zergatul.cheatutils.common.events.*;
+import com.zergatul.cheatutils.modules.PanicModeCategory;
 import com.zergatul.cheatutils.controllers.SnapshotChunk;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -24,7 +25,7 @@ public class Events {
     public static final SimpleEventHandler ProfileLoaded = new SimpleEventHandler(true);
 
     // Minecraft.runTick() : begin
-    public static final SimpleEventHandler BeforeProcessQueuedPackets = new SimpleEventHandler();
+    public static final SimpleEventHandler BeforeProcessQueuedPackets = new SimpleEventHandler(PanicModeCategory.AUTOMATION);
     // PacketProcessor.processQueuedPackets() : begin
 
     // not all packets are handled from client thread
@@ -38,41 +39,41 @@ public class Events {
     public static final ParameterizedEventHandler<Entity> EntityAdded = new ParameterizedEventHandler<>();
     public static final ParameterizedEventHandler<Entity> EntityRemoved = new ParameterizedEventHandler<>();
     // PacketProcessor.processQueuedPackets() : end
-    public static final SimpleEventHandler AfterProcessQueuedPackets = new SimpleEventHandler();
+    public static final SimpleEventHandler AfterProcessQueuedPackets = new SimpleEventHandler(PanicModeCategory.GENERAL);
 
-    public static final SimpleEventHandler ClientTickStart = new SimpleEventHandler();
-    public static final SimpleEventHandler InGameTickStart = new SimpleEventHandler();
+    public static final SimpleEventHandler ClientTickStart = new SimpleEventHandler(PanicModeCategory.GENERAL);
+    public static final SimpleEventHandler InGameTickStart = new SimpleEventHandler(PanicModeCategory.GENERAL);
     // GameRenderer.pick(1)
-    public static final SimpleEventHandler RenderStateExtractStart = new SimpleEventHandler();
+    public static final SimpleEventHandler RenderStateExtractStart = new SimpleEventHandler(PanicModeCategory.VISUALS);
     public static final ParameterizedEventHandler<DeltaTracker> RenderTickStart = new ParameterizedEventHandler<>();
     // GameRenderer.pick(partial)
     public static final CancelableEventHandler<SimpleCancellableEvent> ModifyFieldOfViewAnimation = new CancelableEventHandler<>();
     public static final CancelableEventHandler<SimpleCancellableEvent> ModifyFieldOfViewBasedOnLiquid = new CancelableEventHandler<>();
     public static final ParameterizedEventHandler<ModifyFieldOfViewEvent> ModifyCalculatedFieldOfView = new ParameterizedEventHandler<>();
-    public static final SimpleEventHandler BeforeRenderWorld = new SimpleEventHandler();
+    public static final SimpleEventHandler BeforeRenderWorld = new SimpleEventHandler(PanicModeCategory.VISUALS);
     public static final ParameterizedEventHandler<RenderWorldLastEvent> AfterRenderWorld = new ParameterizedEventHandler<>();
     // GetFieldOfView again
     public static final ParameterizedEventHandler<RenderGuiEvent> PreRenderGui = new ParameterizedEventHandler<>();
     public static final ParameterizedEventHandler<RenderGuiEvent> PostRenderGui = new ParameterizedEventHandler<>();
 
-    public static final SimpleEventHandler BeforeHandleKeyBindings = new SimpleEventHandler();
+    public static final SimpleEventHandler BeforeHandleKeyBindings = new SimpleEventHandler(PanicModeCategory.AUTOMATION);
     public static final ParameterizedEventHandler<BlockPos> StartDestroyBlock = new ParameterizedEventHandler<>();
     public static final ParameterizedEventHandler<ContinueDestroyBlockEvent> ContinueDestroyBlock = new ParameterizedEventHandler<>();
-    public static final SimpleEventHandler AfterHandleKeyBindings = new SimpleEventHandler();
+    public static final SimpleEventHandler AfterHandleKeyBindings = new SimpleEventHandler(PanicModeCategory.AUTOMATION);
 
-    public static final SimpleEventHandler BeforeEntitiesTick = new SimpleEventHandler();
+    public static final SimpleEventHandler BeforeEntitiesTick = new SimpleEventHandler(PanicModeCategory.AUTOMATION);
 
-    public static final SimpleEventHandler BeforePlayerAiStep = new SimpleEventHandler();
-    public static final SimpleEventHandler ModifyPlayerInput = new SimpleEventHandler();
+    public static final SimpleEventHandler BeforePlayerAiStep = new SimpleEventHandler(PanicModeCategory.MOVEMENT);
+    public static final SimpleEventHandler ModifyPlayerInput = new SimpleEventHandler(PanicModeCategory.MOVEMENT);
     // player position is calculated here
-    public static final SimpleEventHandler AfterPlayerAiStep = new SimpleEventHandler();
+    public static final SimpleEventHandler AfterPlayerAiStep = new SimpleEventHandler(PanicModeCategory.MOVEMENT);
 
-    public static final SimpleEventHandler BeforeSendPlayerPos = new SimpleEventHandler();
+    public static final SimpleEventHandler BeforeSendPlayerPos = new SimpleEventHandler(PanicModeCategory.MOVEMENT);
     // send player position to the server
-    public static final SimpleEventHandler AfterSendPlayerPos = new SimpleEventHandler();
+    public static final SimpleEventHandler AfterSendPlayerPos = new SimpleEventHandler(PanicModeCategory.MOVEMENT);
 
-    public static final SimpleEventHandler ClientTickEnd = new SimpleEventHandler();
-    public static final SimpleEventHandler InGameTickEnd = new SimpleEventHandler();
+    public static final SimpleEventHandler ClientTickEnd = new SimpleEventHandler(PanicModeCategory.GENERAL);
+    public static final SimpleEventHandler InGameTickEnd = new SimpleEventHandler(PanicModeCategory.GENERAL);
 
     public static final SimpleEventHandler RenderBuffersCleanUp = new SimpleEventHandler(true);
 
@@ -91,11 +92,11 @@ public class Events {
     //public static final LitePacketEventHandler BeforeSendPacketNettyThread = new LitePacketEventHandler();
 
     // runs after each frame rendered, close to the main game loop
-    public static final SimpleEventHandler MainLoopFrameEnd = new SimpleEventHandler();
+    public static final SimpleEventHandler MainLoopFrameEnd = new SimpleEventHandler(PanicModeCategory.GENERAL);
 
 
-    public static final SimpleEventHandler OnBeforePick = new SimpleEventHandler();
-    public static final SimpleEventHandler OnAfterPick = new SimpleEventHandler();
+    public static final SimpleEventHandler OnBeforePick = new SimpleEventHandler(PanicModeCategory.GENERAL);
+    public static final SimpleEventHandler OnAfterPick = new SimpleEventHandler(PanicModeCategory.GENERAL);
 
 
     public static final ParameterizedEventHandler<Connection> ClientPlayerLoggingIn = new ParameterizedEventHandler<>(true);
@@ -120,7 +121,7 @@ public class Events {
 
     public static final CancelableEventHandler<PreRenderTooltipEvent> PreRenderTooltip = new CancelableEventHandler<>();
     public static final ParameterizedEventHandler<Vector2ic> TooltipPositioned = new ParameterizedEventHandler<>();
-    public static final SimpleEventHandler PostRenderTooltip = new SimpleEventHandler();
+    public static final SimpleEventHandler PostRenderTooltip = new SimpleEventHandler(PanicModeCategory.VISUALS);
     public static final ParameterizedEventHandler<ScreenRenderEvent> AfterScreenRendered = new ParameterizedEventHandler<>();
     public static final CancelableEventHandler<SendChatEvent> SendChat = new CancelableEventHandler<>();
 
@@ -139,9 +140,9 @@ public class Events {
 
     //Attack Events ======================
     public static final CancelableEventHandler<BeforeAttackEvent> BeforeAttack = new CancelableEventHandler<>();
-    public static final SimpleEventHandler AfterAttack = new SimpleEventHandler();
-    public static final SimpleEventHandler BeforeStartAttack = new SimpleEventHandler();
-    public static final SimpleEventHandler AfterStartAttack = new SimpleEventHandler();
+    public static final SimpleEventHandler AfterAttack = new SimpleEventHandler(PanicModeCategory.COMBAT);
+    public static final SimpleEventHandler BeforeStartAttack = new SimpleEventHandler(PanicModeCategory.COMBAT);
+    public static final SimpleEventHandler AfterStartAttack = new SimpleEventHandler(PanicModeCategory.COMBAT);
     //=====================================
 
     static {

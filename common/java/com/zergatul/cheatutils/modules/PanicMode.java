@@ -28,7 +28,12 @@ public final class PanicMode {
                 InputConstants.UNKNOWN.getValue(),
                 KeyBindings.INSTANCE.getCategory());
         PanicModeState.configure(settings.get());
-        settings.observe((reason, previous, current) -> PanicModeState.configure(current));
+        settings.observe((reason, previous, current) -> {
+            PanicModeState.configure(current);
+            if (PanicModeState.shouldCancelAsyncScripts()) {
+                ScriptExecutionManager.INSTANCE.cancelAll();
+            }
+        });
         WebApiRegistry.INSTANCE.register("panic-mode", settings, PanicModeConfig.class);
     }
 
