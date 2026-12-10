@@ -2,6 +2,7 @@ package com.zergatul.cheatutils.mixins.neoforge;
 
 import com.zergatul.cheatutils.modules.visuals.ArmorOverlay;
 import com.zergatul.cheatutils.modules.PanicModeState;
+import com.zergatul.cheatutils.modules.PanicModeCategory;
 import com.zergatul.cheatutils.modules.visuals.BetterStatusEffects;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -37,7 +38,7 @@ public abstract class MixinHud {
 
     @Inject(at = @At("TAIL"), method = "extractAirLevel")
     private void onAfterRenderAirLevel(GuiGraphicsExtractor graphics, CallbackInfo info) {
-        if (PanicModeState.isActive()) return;
+        if (PanicModeState.isActive(PanicModeCategory.VISUALS)) return;
         Player player = this.getCameraPlayer();
         if (player == null) {
             return;

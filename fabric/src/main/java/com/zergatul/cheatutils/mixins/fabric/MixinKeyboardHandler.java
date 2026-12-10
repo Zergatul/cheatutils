@@ -3,6 +3,7 @@ package com.zergatul.cheatutils.mixins.fabric;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.zergatul.cheatutils.modules.hacks.InvMove;
 import com.zergatul.cheatutils.modules.PanicModeState;
+import com.zergatul.cheatutils.modules.PanicModeCategory;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
@@ -32,7 +33,7 @@ public abstract class MixinKeyboardHandler {
             if (options.keyDebugModifier.matches(event)) {
                 return;
             }
-            if (!PanicModeState.isActive() && this.minecraft.gui.screen() != null && InvMove.INSTANCE.shouldPassEvents(this.minecraft.gui.screen())) {
+            if (!PanicModeState.isActive(PanicModeCategory.MOVEMENT) && this.minecraft.gui.screen() != null && InvMove.INSTANCE.shouldPassEvents(this.minecraft.gui.screen())) {
                 if (InvMove.INSTANCE.isContainerScreenKey(key)) {
                     return;
                 }
