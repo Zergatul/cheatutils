@@ -3,6 +3,7 @@ package com.zergatul.cheatutils.modules;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.zergatul.cheatutils.common.IKeyBindingRegistry;
 import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.concurrent.ClientThread;
 import com.zergatul.cheatutils.configs.Settings;
 import com.zergatul.cheatutils.configs.modules.PanicModeConfig;
 import com.zergatul.cheatutils.modules.scripting.keybindings.KeyBindings;
@@ -31,7 +32,10 @@ public final class PanicMode {
         settings.observe((reason, previous, current) -> {
             PanicModeState.configure(current);
             if (PanicModeState.shouldCancelAsyncScripts()) {
-                ScriptExecutionManager.INSTANCE.cancelAll();
+                ClientThread.post(ScriptExecutionManager.INSTANCE::cancelAll);
+            }
+            if (PanicModeState.isEnabled() && previous.pauseScripts() && !current.pauseScripts()) {
+                ClientThread.post(ScriptWorkspace.INSTANCE::onPanicModeDisabled);
             }
         });
         WebApiRegistry.INSTANCE.register("panic-mode", settings, PanicModeConfig.class);

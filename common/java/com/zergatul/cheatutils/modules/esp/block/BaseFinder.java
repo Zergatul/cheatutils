@@ -153,22 +153,27 @@ public final class BaseFinder implements Module {
             return;
         }
 
-        Set<BlockPos> positions = new HashSet<>();
-        for (Block block : getTrackedBlocks(config)) {
-            Set<BlockPos> found = BlockFinder.INSTANCE.getPositons(block);
-            if (found != null) {
-                positions.addAll(found);
-            }
-        }
-
         long generation = ++buildGeneration;
-        ClusterBuild build = new ClusterBuild(positions, config);
-        BlockEventsProcessor.INSTANCE.getExecutor().execute(() -> continueClusterBuild(build, generation));
+        Set<Block> trackedBlocks = getTrackedBlocks(config);
+        BlockEventsProcessor.INSTANCE.getExecutor().execute(() -> {
+            Set<BlockPos> positions = new HashSet<>();
+            for (Block block : trackedBlocks) {
+                Set<BlockPos> found = BlockFinder.INSTANCE.getPositons(block);
+                if (found != null) {
+                    positions.addAll(found);
+                }
+            }
+            ClusterBuild build = new ClusterBuild(positions, config);
+            continueClusterBuild(build, generation);
+        });
     }
 
     // Clustering is sliced into short worker tasks so a large discovered area cannot monopolize
     // the scanner executor in one uninterrupted operation.
     private void continueClusterBuild(ClusterBuild build, long generation) {
+        if (generation != buildGeneration || !enabled) {
+            return;
+        }
         if (!build.advance(1024)) {
             BlockEventsProcessor.INSTANCE.getExecutor().execute(() -> continueClusterBuild(build, generation));
             return;
@@ -188,7 +193,8 @@ public final class BaseFinder implements Module {
         private final int cellRadius;
         private final long maxDistanceSqr;
         private final Map<Cell, List<BlockPos>> grid = new HashMap<>();
-        private final Set<BlockPos> remaining;
+        private final Set<BlockPos> remaining = new HashSet<>();
+        private final Iterator<BlockPos> positionIterator;
         private final ArrayDeque<BlockPos> queue = new ArrayDeque<>();
         private final List<Cluster> result = new ArrayList<>();
 
@@ -199,6 +205,7 @@ public final class BaseFinder implements Module {
         private int dy;
         private int dz;
         private boolean componentStarted;
+        private int gridBuildCount;
         private int minX, minY, minZ, maxX, maxY, maxZ, count;
 
         private ClusterBuild(Set<BlockPos> positions, BaseFinderConfig config) {
@@ -206,24 +213,35 @@ public final class BaseFinder implements Module {
             this.cellSize = Math.max(4, config.clusterDistance() / 2);
             this.cellRadius = (config.clusterDistance() + cellSize - 1) / cellSize;
             this.maxDistanceSqr = (long) config.clusterDistance() * config.clusterDistance();
-            this.remaining = new HashSet<>(positions);
-            for (BlockPos pos : positions) {
-                grid.computeIfAbsent(cell(pos, cellSize), _ -> new ArrayList<>()).add(pos);
-            }
+            this.positionIterator = positions.iterator();
         }
 
         private boolean advance(int budget) {
             while (budget-- > 0) {
+                if (positionIterator.hasNext()) {
+                    BlockPos pos = positionIterator.next();
+                    remaining.add(pos);
+                    grid.computeIfAbsent(cell(pos, cellSize), _ -> new ArrayList<>()).add(pos);
+                    gridBuildCount++;
+                    continue;
+                }
+
                 if (current == null) {
                     if (!queue.isEmpty()) {
                         current = queue.removeFirst();
+                        if (count == 0) {
+                            minX = maxX = current.getX();
+                            minY = maxY = current.getY();
+                            minZ = maxZ = current.getZ();
+                        } else {
+                            minX = Math.min(minX, current.getX());
+                            minY = Math.min(minY, current.getY());
+                            minZ = Math.min(minZ, current.getZ());
+                            maxX = Math.max(maxX, current.getX());
+                            maxY = Math.max(maxY, current.getY());
+                            maxZ = Math.max(maxZ, current.getZ());
+                        }
                         count++;
-                        minX = Math.min(minX, current.getX());
-                        minY = Math.min(minY, current.getY());
-                        minZ = Math.min(minZ, current.getZ());
-                        maxX = Math.max(maxX, current.getX());
-                        maxY = Math.max(maxY, current.getY());
-                        maxZ = Math.max(maxZ, current.getZ());
                         dx = -cellRadius;
                         dy = -cellRadius;
                         dz = -cellRadius;
@@ -243,6 +261,9 @@ public final class BaseFinder implements Module {
                         continue;
                     }
 
+                    if (positionIterator.hasNext()) {
+                        continue;
+                    }
                     if (remaining.isEmpty()) {
                         return true;
                     }
