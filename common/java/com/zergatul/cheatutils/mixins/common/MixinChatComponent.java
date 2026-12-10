@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.mixins.common;
 
 import com.zergatul.cheatutils.common.Events;
+import com.zergatul.cheatutils.modules.PanicModeState;
 import com.zergatul.cheatutils.configs.modules.ChatUtilitiesConfig;
 import com.zergatul.cheatutils.modules.utilities.ChatUtilities;
 import net.minecraft.client.gui.components.ChatComponent;
@@ -21,6 +22,7 @@ public abstract class MixinChatComponent {
             method = "addMessageToQueue",
             constant = @Constant(intValue = 100))
     private int addMessageToQueueModifyMaxChatHistory(int size) {
+        if (PanicModeState.isActive()) return size;
         ChatUtilitiesConfig config = ChatUtilities.INSTANCE.getSettings().get();
         return config.overrideMessageLimit() ? config.messageLimit() : size;
     }
@@ -29,6 +31,7 @@ public abstract class MixinChatComponent {
             method = "addMessageToDisplayQueue",
             constant = @Constant(intValue = 100))
     private int addMessageToDisplayQueueModifyMaxChatHistory(int size) {
+        if (PanicModeState.isActive()) return size;
         ChatUtilitiesConfig config = ChatUtilities.INSTANCE.getSettings().get();
         return config.overrideMessageLimit() ? config.messageLimit() : size;
     }
@@ -38,6 +41,7 @@ public abstract class MixinChatComponent {
             at = @At(value = "STORE"),
             name = "message")
     private GuiMessage onGuiMessageCreated(GuiMessage message) {
+        if (PanicModeState.isActive()) return message;
         ChatUtilities.INSTANCE.onGuiMessageCreated(message);
         return message;
     }
@@ -47,7 +51,7 @@ public abstract class MixinChatComponent {
             method = "addMessageToDisplayQueue",
             argsOnly = true)
     private GuiMessage onModifyMessageBeforeWrapping(GuiMessage message) {
-        return ChatUtilities.INSTANCE.onGuiMessageUpdate(message);
+        return PanicModeState.isActive() ? message : ChatUtilities.INSTANCE.onGuiMessageUpdate(message);
     }
 
     @Inject(at = @At("HEAD"), method = "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/multiplayer/chat/GuiMessageSource;Lnet/minecraft/client/multiplayer/chat/GuiMessageTag;)V")

@@ -3,6 +3,7 @@ package com.zergatul.cheatutils.mixins.common.sodium;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.zergatul.cheatutils.extensions.SodiumLevelSliceExtension;
+import com.zergatul.cheatutils.modules.PanicModeState;
 import com.zergatul.cheatutils.modules.automation.schematica.Schematica;
 import com.zergatul.cheatutils.modules.automation.schematica.render.SchematicaSectionCopy;
 import net.caffeinemc.mods.sodium.client.world.LevelSlice;
@@ -54,6 +55,7 @@ public abstract class MixinLevelSlice implements SodiumLevelSliceExtension {
             method = "prepare",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/LevelChunkSection;hasOnlyAir()Z"))
     private static boolean onCheckSectionEmpty(boolean original, @Local(argsOnly = true) SectionPos pos) {
+        if (PanicModeState.isActive()) return original;
         Schematica schematica = Schematica.INSTANCE;
         return original && (!schematica.isBlockRenderingEnabled() || !schematica.hasBlocksAtSection(pos.asLong()));
     }
@@ -64,6 +66,7 @@ public abstract class MixinLevelSlice implements SodiumLevelSliceExtension {
         this.schematicaSectionArrayLength_CU = 0;
         this.schematicaView_CU = false;
         this.schematicaShadeBlocks_CU = false;
+        if (PanicModeState.isActive()) return;
 
         Schematica schematica = Schematica.INSTANCE;
         if (!schematica.isBlockRenderingEnabled()) {
@@ -109,6 +112,7 @@ public abstract class MixinLevelSlice implements SodiumLevelSliceExtension {
 
     @Inject(method = "getBlockState(III)Lnet/minecraft/world/level/block/state/BlockState;", at = @At("RETURN"), cancellable = true)
     private void onGetBlockState(int x, int y, int z, CallbackInfoReturnable<BlockState> info) {
+        if (PanicModeState.isActive()) return;
         if (this.schematicaView_CU && info.getReturnValue().isAir()) {
             BlockState state = this.getSchematicaBlockState_CU(x, y, z);
             if (!state.isAir()) {

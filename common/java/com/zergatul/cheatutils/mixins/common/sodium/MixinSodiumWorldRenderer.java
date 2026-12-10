@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.mixins.common.sodium;
 
 import com.zergatul.cheatutils.modules.esp.FreeCam;
+import com.zergatul.cheatutils.modules.PanicModeState;
 import com.zergatul.cheatutils.modules.visuals.Fog;
 import net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer;
 import net.caffeinemc.mods.sodium.client.util.FogParameters;
@@ -17,6 +18,7 @@ public abstract class MixinSodiumWorldRenderer {
             argsOnly = true,
             ordinal = 0)
     private FogParameters onOverrideFogParameters(FogParameters original) {
+        if (PanicModeState.isActive()) return original;
         if (!Fog.INSTANCE.getSettings().get().enabled()) {
             return original;
         }
@@ -38,7 +40,7 @@ public abstract class MixinSodiumWorldRenderer {
             argsOnly = true,
             ordinal = 0)
     private boolean onOverrideUseOcclusionCulling(boolean useOcclusionCulling) {
-        if (FreeCam.INSTANCE.isActive()) {
+        if (!PanicModeState.isActive() && FreeCam.INSTANCE.isActive()) {
             return false;
         } else {
             return useOcclusionCulling;
