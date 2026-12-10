@@ -1,0 +1,34 @@
+<div class="module-main" v-if="config">
+    <div class="description">
+        Panic Mode is toggled with its key binding. These settings determine which runtime features are suspended while it is active.
+    </div>
+
+    <div class="module-sections">
+        <fieldset>
+            <legend>
+                <switch-checkbox v-model="config.pauseModuleHooks" @change="update()">Pause module hooks and event handlers</switch-checkbox>
+            </legend>
+            <div class="section-description">
+                Suspends the mod's guarded event callbacks, rendering hooks, movement and automation integrations.
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>
+                <switch-checkbox v-model="config.pauseScripts" @change="update()">Pause scripts</switch-checkbox>
+            </legend>
+            <div class="section-description">
+                Stops event-script callbacks and defers script profile reloads and edits until Panic Mode is disabled.
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>
+                <switch-checkbox v-model="config.cancelAsyncScripts" :disabled="!config.pauseScripts" @change="update()">Cancel running asynchronous scripts</switch-checkbox>
+            </legend>
+            <div class="section-description">
+                Cancels asynchronous script executions that are already running when Panic Mode is activated. This option applies when script suspension is enabled.
+            </div>
+        </fieldset>
+    </div>
+</div>

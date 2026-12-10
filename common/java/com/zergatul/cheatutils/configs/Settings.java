@@ -38,6 +38,7 @@ public final class Settings {
         registry.register(BlockAutomationConfig::defaults);
         registry.register(BlockEntityDistanceConfig::defaults);
         registry.register(BlockEspConfig::defaults);
+        registry.register(BaseFinderConfig::defaults);
         registry.register(BoatHackConfig::defaults);
         registry.register(BobHurtConfig::defaults);
         registry.register(BreachSwapConfig::defaults);
@@ -75,6 +76,7 @@ public final class Settings {
         registry.register(MovementHackConfig::defaults);
         registry.register(NewChunksConfig::defaults);
         registry.register(NoFallConfig::defaults);
+        registry.register(PanicModeConfig::defaults);
         registry.register(ParkourAssistConfig::defaults);
         registry.register(PerformanceConfig::defaults);
         registry.register(PigHackConfig::defaults);

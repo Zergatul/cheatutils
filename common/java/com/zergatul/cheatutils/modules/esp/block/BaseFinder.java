@@ -3,11 +3,17 @@ package com.zergatul.cheatutils.modules.esp.block;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.common.IKeyBindingRegistry;
+import com.zergatul.cheatutils.concurrent.ClientThread;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.SettingNotificationReason;
+import com.zergatul.cheatutils.configs.Settings;
+import com.zergatul.cheatutils.configs.modules.BaseFinderConfig;
 import com.zergatul.cheatutils.modules.Module;
 import com.zergatul.cheatutils.modules.PanicModeState;
 import com.zergatul.cheatutils.modules.esp.EspGlobal;
 import com.zergatul.cheatutils.modules.scripting.keybindings.KeyBindings;
 import com.zergatul.cheatutils.render.InstancedLineRenderer;
+import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -23,19 +29,20 @@ public final class BaseFinder implements Module {
 
     public static final BaseFinder INSTANCE = new BaseFinder();
 
-    private static final Set<String> STORAGE_BLOCK_IDS = Set.of(
+    private static final Set<String> CONTAINER_BLOCK_IDS = Set.of(
             "chest", "trapped_chest", "barrel", "ender_chest",
-            "furnace", "blast_furnace", "smoker", "hopper",
-            "dispenser", "dropper", "brewing_stand", "lectern"
+            "hopper", "dispenser", "dropper"
     );
-    private static final int CLUSTER_DISTANCE = 12;
-    private static final int MIN_CLUSTER_SIZE = 3;
-    private static final int CELL_SIZE = 8;
-    private static final int RESCAN_INTERVAL = 20;
+    private static final Set<String> WORKSTATION_BLOCK_IDS = Set.of(
+            "furnace", "blast_furnace", "smoker", "brewing_stand", "lectern"
+    );
 
     private final Minecraft mc = Minecraft.getInstance();
     private final KeyMapping key;
-    private final Set<Block> trackedBlocks;
+    private final SettingHandle<BaseFinderConfig> settings = Settings.get(BaseFinderConfig.class);
+    private final Set<Block> containerBlocks = new HashSet<>();
+    private final Set<Block> workstationBlocks = new HashSet<>();
+    private final Set<Block> shulkerBlocks = new HashSet<>();
     private List<Cluster> clusters = List.of();
     private boolean enabled;
     private int ticks;
@@ -46,13 +53,21 @@ public final class BaseFinder implements Module {
                 InputConstants.UNKNOWN.getValue(),
                 KeyBindings.INSTANCE.getCategory());
 
-        trackedBlocks = new HashSet<>();
         for (Block block : BuiltInRegistries.BLOCK) {
             Identifier id = BuiltInRegistries.BLOCK.getKey(block);
-            if (STORAGE_BLOCK_IDS.contains(id.getPath()) || id.getPath().endsWith("_shulker_box")) {
-                trackedBlocks.add(block);
+            if (CONTAINER_BLOCK_IDS.contains(id.getPath())) {
+                containerBlocks.add(block);
+            }
+            if (WORKSTATION_BLOCK_IDS.contains(id.getPath())) {
+                workstationBlocks.add(block);
+            }
+            if (id.getPath().endsWith("_shulker_box")) {
+                shulkerBlocks.add(block);
             }
         }
+
+        settings.observe(this::onConfigChanged);
+        WebApiRegistry.INSTANCE.register("base-finder", settings, BaseFinderConfig.class);
 
         Events.ClientTickEnd.add(this::tick);
         Events.AfterHandleKeyBindings.add(this::handleKeyBinding);
@@ -63,21 +78,49 @@ public final class BaseFinder implements Module {
         registry.register(key);
     }
 
+    public SettingHandle<BaseFinderConfig> getSettings() {
+        return settings;
+    }
+
+    private void onConfigChanged(SettingNotificationReason reason, BaseFinderConfig previous, BaseFinderConfig current) {
+        ClientThread.post(() -> applyConfig(current));
+    }
+
+    private void applyConfig(BaseFinderConfig config) {
+        ClientThread.assertCurrent();
+        enabled = config.enabled();
+        Set<Block> requested = getTrackedBlocks(config);
+        BlockFinder.INSTANCE.trackBlocks("base-finder", requested);
+        if (enabled) {
+            refreshClusters(config);
+        } else {
+            clusters = List.of();
+        }
+    }
+
+    private Set<Block> getTrackedBlocks(BaseFinderConfig config) {
+        Set<Block> result = new HashSet<>();
+        if (config.includeContainers()) {
+            result.addAll(containerBlocks);
+        }
+        if (config.includeWorkstations()) {
+            result.addAll(workstationBlocks);
+        }
+        if (config.includeShulkerBoxes()) {
+            result.addAll(shulkerBlocks);
+        }
+        return result;
+    }
+
     private void handleKeyBinding() {
         if (PanicModeState.isActive()) {
             return;
         }
 
         while (key.consumeClick()) {
-            enabled = !enabled;
-            if (enabled) {
-                BlockFinder.INSTANCE.trackBlocks(trackedBlocks);
-                refreshClusters();
-            } else {
-                clusters = List.of();
-            }
+            settings.update(config -> config.withEnabled(!config.enabled()));
             mc.gui.getChat().addMessage(Component.translatable(
-                    enabled
+                    settings.get().enabled()
                             ? "message.zergatul.cheatutils.base_finder.enabled"
                             : "message.zergatul.cheatutils.base_finder.disabled"));
         }
@@ -93,39 +136,41 @@ public final class BaseFinder implements Module {
             return;
         }
 
-        if (++ticks >= RESCAN_INTERVAL) {
+        BaseFinderConfig config = settings.get();
+        if (++ticks >= config.rescanInterval()) {
             ticks = 0;
-            refreshClusters();
+            refreshClusters(config);
         }
     }
 
-    private void refreshClusters() {
+    private void refreshClusters(BaseFinderConfig config) {
         if (mc.level == null) {
             clusters = List.of();
             return;
         }
 
         Set<BlockPos> positions = new HashSet<>();
-        for (Block block : trackedBlocks) {
+        for (Block block : getTrackedBlocks(config)) {
             Set<BlockPos> found = BlockFinder.INSTANCE.getPositons(block);
             if (found != null) {
                 positions.addAll(found);
             }
         }
 
-        clusters = findClusters(positions);
+        clusters = findClusters(positions, config);
     }
 
-    private List<Cluster> findClusters(Set<BlockPos> positions) {
+    private List<Cluster> findClusters(Set<BlockPos> positions, BaseFinderConfig config) {
+        int cellSize = Math.max(4, config.clusterDistance() / 2);
         Map<Cell, List<BlockPos>> grid = new HashMap<>();
         for (BlockPos pos : positions) {
-            grid.computeIfAbsent(cell(pos), _ -> new ArrayList<>()).add(pos);
+            grid.computeIfAbsent(cell(pos, cellSize), _ -> new ArrayList<>()).add(pos);
         }
 
         Set<BlockPos> remaining = new HashSet<>(positions);
         List<Cluster> result = new ArrayList<>();
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
-        long maxDistanceSqr = (long) CLUSTER_DISTANCE * CLUSTER_DISTANCE;
+        long maxDistanceSqr = (long) config.clusterDistance() * config.clusterDistance();
 
         while (!remaining.isEmpty()) {
             BlockPos seed = remaining.iterator().next();
@@ -146,10 +191,11 @@ public final class BaseFinder implements Module {
                 maxY = Math.max(maxY, current.getY());
                 maxZ = Math.max(maxZ, current.getZ());
 
-                Cell center = cell(current);
-                for (int dx = -2; dx <= 2; dx++) {
-                    for (int dy = -2; dy <= 2; dy++) {
-                        for (int dz = -2; dz <= 2; dz++) {
+                Cell center = cell(current, cellSize);
+                int cellRadius = (config.clusterDistance() + cellSize - 1) / cellSize;
+                for (int dx = -cellRadius; dx <= cellRadius; dx++) {
+                    for (int dy = -cellRadius; dy <= cellRadius; dy++) {
+                        for (int dz = -cellRadius; dz <= cellRadius; dz++) {
                             List<BlockPos> nearby = grid.get(new Cell(center.x + dx, center.y + dy, center.z + dz));
                             if (nearby == null) {
                                 continue;
@@ -173,8 +219,10 @@ public final class BaseFinder implements Module {
                 }
             }
 
-            if (count >= MIN_CLUSTER_SIZE &&
-                    maxX - minX <= 48 && maxY - minY <= 32 && maxZ - minZ <= 48) {
+            if (count >= config.minClusterSize() &&
+                    maxX - minX <= config.maxWidth() &&
+                    maxY - minY <= config.maxHeight() &&
+                    maxZ - minZ <= config.maxDepth()) {
                 result.add(new Cluster(minX, minY, minZ, maxX + 1, maxY + 1, maxZ + 1, count));
             }
         }
@@ -182,11 +230,11 @@ public final class BaseFinder implements Module {
         return List.copyOf(result);
     }
 
-    private static Cell cell(BlockPos pos) {
+    private static Cell cell(BlockPos pos, int cellSize) {
         return new Cell(
-                Math.floorDiv(pos.getX(), CELL_SIZE),
-                Math.floorDiv(pos.getY(), CELL_SIZE),
-                Math.floorDiv(pos.getZ(), CELL_SIZE));
+                Math.floorDiv(pos.getX(), cellSize),
+                Math.floorDiv(pos.getY(), cellSize),
+                Math.floorDiv(pos.getZ(), cellSize));
     }
 
     private void render(com.zergatul.cheatutils.common.events.RenderWorldLastEvent event) {
@@ -198,13 +246,14 @@ public final class BaseFinder implements Module {
         InstancedLineRenderer renderer = InstancedLineRenderer.getInstance();
         renderer.begin();
 
+        float width = settings.get().lineWidth();
         for (Cluster cluster : clusters) {
             renderer.cuboid(
                     camera,
                     cluster.minX - 1, cluster.minY - 1, cluster.minZ - 1,
                     cluster.maxX + 1, cluster.maxY + 1, cluster.maxZ + 1,
                     0xFFFFA52A,
-                    2.0f);
+                    width);
         }
 
         renderer.end(event.getMvp());

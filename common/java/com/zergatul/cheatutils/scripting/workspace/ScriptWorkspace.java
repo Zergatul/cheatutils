@@ -79,7 +79,7 @@ public class ScriptWorkspace {
         long generation = profileGeneration.getAsLong();
         ClassCompilationResult compilation = code == null || code.isEmpty() ? null : slot.compileScript(code);
         return ClientThread.call(() -> {
-            if (PanicModeState.isActive()) {
+            if (PanicModeState.shouldBlockScripts()) {
                 throw new ScriptSaveRejectedException("Panic Mode is active. Disable it before applying script changes.");
             }
             if (profileGeneration.getAsLong() != generation) {
@@ -91,7 +91,7 @@ public class ScriptWorkspace {
 
     void reloadAll() {
         ClientThread.assertCurrent();
-        if (PanicModeState.isActive()) {
+        if (PanicModeState.shouldBlockScripts()) {
             reloadPending = true;
             return;
         }

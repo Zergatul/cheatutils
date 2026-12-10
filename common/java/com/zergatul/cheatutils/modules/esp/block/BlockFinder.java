@@ -21,6 +21,8 @@ public class BlockFinder {
 
     private final Map<Block, Set<BlockPos>> map = new ConcurrentHashMap<>();
     private final Set<BlockPos> blackList = ConcurrentHashMap.newKeySet();
+    // Owner sets are changed only on the block-scan executor.
+    private final Map<String, Set<Block>> requestedByOwner = new HashMap<>();
 
     private BlockFinder() {
         Events.ChunkLoaded.add(this::onChunkLoaded);
@@ -32,10 +34,25 @@ public class BlockFinder {
         return map.get(block);
     }
 
+    /** Backwards-compatible owner for existing callers such as Block ESP. */
     public void trackBlocks(Set<Block> blocks) {
+        trackBlocks("block-esp", blocks);
+    }
+
+    /**
+     * Registers the blocks needed by one feature. The scanner tracks the union of all owners' requests,
+     * so enabling one feature cannot silently remove another feature's block cache.
+     */
+    public void trackBlocks(String owner, Set<Block> blocks) {
+        Set<Block> requested = Set.copyOf(blocks);
         BlockEventsProcessor.INSTANCE.getExecutor().execute(() -> {
+            requestedByOwner.put(owner, requested);
+
+            Set<Block> union = new HashSet<>();
+            requestedByOwner.values().forEach(union::addAll);
+
             List<Block> added = new ArrayList<>();
-            for (Block block : blocks) {
+            for (Block block : union) {
                 if (!map.containsKey(block)) {
                     added.add(block);
                     map.put(block, ConcurrentHashMap.newKeySet());
@@ -48,7 +65,7 @@ public class BlockFinder {
 
             List<Block> removed = new ArrayList<>();
             for (Block block : map.keySet()) {
-                if (!blocks.contains(block)) {
+                if (!union.contains(block)) {
                     removed.add(block);
                 }
             }
@@ -84,7 +101,6 @@ public class BlockFinder {
     }
 
     private void onChunkLoaded(SnapshotChunk chunk) {
-        // need to call unload?
         int minY = chunk.getMinY();
         int xc = chunk.getPos().x() << 4;
         int zc = chunk.getPos().z() << 4;

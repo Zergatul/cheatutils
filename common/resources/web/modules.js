@@ -151,6 +151,15 @@ module({
 
 module({
     group: 'esp',
+    name: 'Base Finder',
+    component: 'BaseFinder',
+    path: 'base-finder',
+    tags: ['base', 'finder', 'storage', 'cluster', 'esp']
+});
+
+
+module({
+    group: 'esp',
     name: 'Block ESP',
     component: 'BlockEsp',
     path: 'block-esp',
@@ -636,6 +645,15 @@ module({
 });
 
 // Utility Modules =================
+
+module({
+    group: 'utility',
+    name: 'Panic Mode',
+    component: 'PanicMode',
+    path: 'panic-mode',
+    tags: ['panic', 'emergency', 'suspend', 'scripts']
+});
+
 
 module({
     group: 'utility',
