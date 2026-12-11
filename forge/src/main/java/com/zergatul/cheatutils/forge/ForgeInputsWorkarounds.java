@@ -27,7 +27,7 @@ public final class ForgeInputsWorkarounds implements LoaderInputsWorkarounds {
         }
 
         StringBuilder sb = new StringBuilder();
-        displayName.visit(cc -> {
+        displayName.visitWithoutResult(cc -> {
             sb.append(cc);
             return Optional.empty();
         });

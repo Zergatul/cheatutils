@@ -95,7 +95,8 @@ public final class ClientWorld {
                 Map.of(),
                 ServerLinks.EMPTY,
                 Map.of(),
-                false);
+                false,
+                null);
         listener = new ClientPacketListener(mc, connection.connection(), cookie);
         addPlayerInfo(profile, GameType.SURVIVAL);
 
@@ -103,7 +104,7 @@ public final class ClientWorld {
         mc.gameMode = gameMode = new MultiPlayerGameMode(mc, listener);
         ClientLevel.ClientLevelData levelData = new ClientLevel.ClientLevelData(Difficulty.NORMAL, false, false);
         Holder<DimensionType> dimensionType = registries.lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD);
-        level = new ClientLevel(listener, levelData, Level.OVERWORLD, dimensionType, chunkRadius, chunkRadius, null, false, 0, SEA_LEVEL);
+        level = new ClientLevel(listener, levelData, Level.OVERWORLD, dimensionType, chunkRadius, chunkRadius, null, SEA_LEVEL);
         ((ClientPacketListenerAccessor) listener).setLevelData_Test(levelData);
         ((ClientPacketListenerAccessor) listener).setLevel_Test(level);
         mc.level = level;

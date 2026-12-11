@@ -10,7 +10,8 @@ public record FreeCamConfig(
         boolean renderHands,
         boolean target,
         boolean spectatorFlight,
-        boolean rememberInputState
+        boolean rememberInputState,
+        boolean showMyName
 ) implements ImmutableConfig {
 
     public FreeCamConfig {
@@ -28,6 +29,7 @@ public record FreeCamConfig(
                 .target(true)
                 .spectatorFlight(false)
                 .rememberInputState(false)
+                .showMyName(false)
                 .build();
     }
 
@@ -61,6 +63,10 @@ public record FreeCamConfig(
         return Builder.from(this).rememberInputState(rememberInputState).build();
     }
 
+    public FreeCamConfig withShowMyName(boolean showMyName) {
+        return Builder.from(this).showMyName(showMyName).build();
+    }
+
     public static class Builder {
 
         private double acceleration;
@@ -70,6 +76,7 @@ public record FreeCamConfig(
         private boolean target;
         private boolean spectatorFlight;
         private boolean rememberInputState;
+        private boolean showMyName;
 
         private Builder() {}
 
@@ -81,7 +88,8 @@ public record FreeCamConfig(
                     .renderHands(config.renderHands)
                     .target(config.target)
                     .spectatorFlight(config.spectatorFlight)
-                    .rememberInputState(config.rememberInputState);
+                    .rememberInputState(config.rememberInputState)
+                    .showMyName(config.showMyName);
         }
 
         public Builder acceleration(double acceleration) {
@@ -119,8 +127,13 @@ public record FreeCamConfig(
             return this;
         }
 
+        public Builder showMyName(boolean showMyName) {
+            this.showMyName = showMyName;
+            return this;
+        }
+
         public FreeCamConfig build() {
-            return new FreeCamConfig(acceleration, maxSpeed, slowdownFactor, renderHands, target, spectatorFlight, rememberInputState);
+            return new FreeCamConfig(acceleration, maxSpeed, slowdownFactor, renderHands, target, spectatorFlight, rememberInputState, showMyName);
         }
     }
 

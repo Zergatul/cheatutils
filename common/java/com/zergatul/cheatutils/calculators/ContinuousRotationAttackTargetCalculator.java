@@ -112,7 +112,7 @@ public abstract class ContinuousRotationAttackTargetCalculator extends AttackTar
         }
 
         Rotation next = RotationStep.step(client, client.add(aim.delta()), config.xRotSpeed() / 20, config.yRotSpeed() / 20);
-        next = new Rotation(Mth.clamp(next.xRot(), -90, 90), next.yRot());
+        next = new Rotation(Math.clamp(next.xRot(), -90, 90), next.yRot());
 
         // claim rotation for this tick, so other modules don't replace rotation the attack relies on
         if (!FakeRotation.INSTANCE.setServerRotation(next)) {

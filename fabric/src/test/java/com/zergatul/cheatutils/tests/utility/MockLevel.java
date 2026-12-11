@@ -57,11 +57,9 @@ public class MockLevel extends Level {
             RegistryAccess registryAccess,
             Holder<DimensionType> dimensionTypeRegistration,
             boolean isClientSide,
-            boolean isDebug,
-            long biomeZoomSeed,
             int maxChainedNeighborUpdates
     ) {
-        super(levelData, dimension, registryAccess, dimensionTypeRegistration, isClientSide, isDebug, biomeZoomSeed, maxChainedNeighborUpdates);
+        super(levelData, dimension, registryAccess, dimensionTypeRegistration, isClientSide, maxChainedNeighborUpdates);
         this.chunkSource = new MockChunkSource(this);
         this.entityStorage = new MockLevelEntityStorage();
     }
@@ -70,7 +68,7 @@ public class MockLevel extends Level {
         WritableLevelData levelData = new MockWritableLevelData();
         RegistryAccess registryAccess = new MockRegistryAccess();
         Holder<DimensionType> dimensionType = registryAccess.lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD);
-        return new MockLevel(levelData, Level.OVERWORLD, registryAccess, dimensionType, true, false, 0, 0);
+        return new MockLevel(levelData, Level.OVERWORLD, registryAccess, dimensionType, true, 0);
     }
 
     public void block(int x, int y, int z, Block block) {
@@ -122,11 +120,6 @@ public class MockLevel extends Level {
 
     @Override
     public void explode(@Nullable Entity source, @Nullable DamageSource damageSource, @Nullable ExplosionDamageCalculator damageCalculator, double x, double y, double z, float r, boolean fire, ExplosionInteraction interactionType, ParticleOptions smallExplosionParticles, ParticleOptions largeExplosionParticles, WeightedList<ExplosionParticleInfo> blockParticles, Holder<SoundEvent> explosionSound) {
-        throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public String gatherChunkSourceStats() {
         throw new UnsupportedOperationException();
     }
 
@@ -186,7 +179,7 @@ public class MockLevel extends Level {
     }
 
     @Override
-    public Holder<Biome> getUncachedNoiseBiome(int quartX, int quartY, int quartZ) {
+    public Holder<Biome> getUncachedBiome(int x, int y, int z) {
         throw new UnsupportedOperationException();
     }
 

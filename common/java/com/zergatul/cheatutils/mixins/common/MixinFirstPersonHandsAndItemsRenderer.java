@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.state.level.PlayerRenderState;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,13 +19,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
 public abstract class MixinFirstPersonHandsAndItemsRenderer {
 
-    @Inject(at = @At("HEAD"), method = "renderPlayerArm", cancellable = true)
-    private void onBeforeRenderPlayerArm(
+    @Inject(at = @At("HEAD"), method = "submitPlayerArm", cancellable = true)
+    private void onBeforeSubmitPlayerArm(
             PoseStack poseStack,
             SubmitNodeCollector submitNodeCollector,
             int lightCoords,
             float inverseArmHeight,
             float attackValue,
+            InteractionHand hand,
             HumanoidArm arm,
             PlayerRenderState playerState,
             CallbackInfo info

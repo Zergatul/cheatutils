@@ -1,5 +1,6 @@
 package com.zergatul.cheatutils.mixins.common;
 
+import com.zergatul.cheatutils.configs.modules.EntityEspConfig;
 import com.zergatul.cheatutils.configs.modules.EntityEspEntry;
 import com.zergatul.cheatutils.modules.esp.EspGlobal;
 import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
@@ -26,12 +27,19 @@ public abstract class MixinEntityRenderer {
             double belowNameDistance,
             CallbackInfo info
     ) {
-        if (EspGlobal.enabled) {
-            for (EntityEspEntry entityConfig : EntityEsp.INSTANCE.getSettings().get().entries()) {
-                if (entityConfig.enabled() && entityConfig.drawTitles() && entityConfig.isValidEntity(entity)) {
-                    info.cancel();
-                    return;
-                }
+        if (!EspGlobal.enabled) {
+            return;
+        }
+
+        EntityEspConfig config = EntityEsp.INSTANCE.getSettings().get();
+        if (!config.isEnabled()) {
+            return;
+        }
+
+        for (EntityEspEntry entityConfig : config.entries()) {
+            if (entityConfig.enabled() && entityConfig.drawTitles() && entityConfig.isValidEntity(entity)) {
+                info.cancel();
+                return;
             }
         }
     }

@@ -24,8 +24,8 @@ public final class RotationStep {
         }
 
         return new Rotation(
-                (float) (from.xRot() + Mth.clamp(deltaXRot, -maxXRotStep, maxXRotStep)),
-                (float) (from.yRot() + Mth.clamp(deltaYRot, -maxYRotStep, maxYRotStep)));
+                (float) (from.xRot() + Math.clamp(deltaXRot, -maxXRotStep, maxXRotStep)),
+                (float) (from.yRot() + Math.clamp(deltaYRot, -maxYRotStep, maxYRotStep)));
     }
 
     /**

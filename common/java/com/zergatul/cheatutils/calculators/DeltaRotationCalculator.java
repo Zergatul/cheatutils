@@ -264,8 +264,8 @@ public class DeltaRotationCalculator {
                 return new Rotation((float) (bestDeltaXRot + 0.0), (float) (bestDeltaYRot + 0.0));
             }
 
-            double xRot = Mth.clamp(bestXRot, minXRot, maxXRot);
-            double yRotOffset = Mth.clamp(bestYRotOffset, -maxYRotOffset, maxYRotOffset);
+            double xRot = Math.clamp(bestXRot, minXRot, maxXRot);
+            double yRotOffset = Math.clamp(bestYRotOffset, -maxYRotOffset, maxYRotOffset);
             return new Rotation(
                     (float) (xRot - this.xRot + 0.0),
                     (float) (Mth.wrapDegrees(centerYRot + yRotOffset - this.yRot) + 0.0));
@@ -364,13 +364,13 @@ public class DeltaRotationCalculator {
             double yRotOffset = Mth.wrapDegrees(yRot - centerYRot);
 
             // closest points on xRot sides
-            double clampedYRotOffset = Mth.clamp(yRotOffset, -maxYRotOffset, maxYRotOffset);
+            double clampedYRotOffset = Math.clamp(yRotOffset, -maxYRotOffset, maxYRotOffset);
             point(bb, insideBox, minXRot, clampedYRotOffset);
             point(bb, insideBox, maxXRot, clampedYRotOffset);
 
             if (Double.isFinite(maxYRotOffset)) {
                 // closest points on yRot sides
-                double clampedXRot = Mth.clamp(xRot, minXRot, maxXRot);
+                double clampedXRot = Math.clamp(xRot, minXRot, maxXRot);
                 point(bb, insideBox, clampedXRot, -maxYRotOffset);
                 point(bb, insideBox, clampedXRot, maxYRotOffset);
 

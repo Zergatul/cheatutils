@@ -37,6 +37,7 @@ repositories {
     minecraft.mavenizer(it)
     maven fg.forgeMaven
     maven fg.minecraftLibsMaven
+    maven { url = 'https://maven.fabricmc.net/' }
 }
 
 tasks.register('generateForgeMixinsConfig', Copy) {
@@ -75,6 +76,14 @@ sourceSets.main.compileClasspath += sourceSets.compatStubs.output
 
 dependencies {
     implementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
+}
+
+configurations.named('compileClasspath') {
+    resolutionStrategy.dependencySubstitution {
+        substitute module('org.spongepowered:mixin') using module(
+            'net.fabricmc:sponge-mixin:0.17.5+mixin.0.8.7'
+        )
+    }
 }
 
 tasks.named('processResources', ProcessResources) {
