@@ -47,7 +47,7 @@ public class BlockEventsProcessor {
         Events.RawChunkLoaded.add(this::onChunkLoaded);
         Events.RawChunkUnloaded.add(this::onChunkUnloaded);
         Events.RawBlockUpdated.add(this::onBlockUpdated);
-        Events.MainLoopFrameEnd.add(this::onFrameEnd);
+        Events.InternalMainLoopFrameEnd.add(this::onFrameEnd);
         Events.LevelUnload.add(this::onLevelUnload);
         Events.Close.add(this::onClose);
     }
@@ -108,7 +108,7 @@ public class BlockEventsProcessor {
 
         // no need to update queue, since task group for uploaded chunk will not do anything
         ChunkPos pos = chunk.getPos();
-        executor.execute(() -> Events.ChunkUnloaded.trigger(pos));
+        executor.execute(() -> processChunkUnloaded(pos));
     }
 
     // main thread
@@ -142,7 +142,7 @@ public class BlockEventsProcessor {
         executor.execute(BlockFinder.INSTANCE::clearPositions);
 
         for (ChunkPos pos : capturedChunks.keySet()) {
-            executor.execute(() -> Events.ChunkUnloaded.trigger(pos));
+            executor.execute(() -> processChunkUnloaded(pos));
         }
         capturedChunks.clear();
     }
@@ -172,7 +172,7 @@ public class BlockEventsProcessor {
             if (entry.getValue() == Boolean.FALSE) {
                 ChunkPos pos = entry.getKey();
                 iterator.remove();
-                executor.execute(() -> Events.ChunkUnloaded.trigger(pos));
+                executor.execute(() -> processChunkUnloaded(pos));
             }
         }
     }
@@ -234,14 +234,23 @@ public class BlockEventsProcessor {
     // worker thread: BlockEventsProcessor.executor
     private void processSnapshot(ChunkScanTaskGroup group, SnapshotChunk chunk) {
         if (group.scanAllConfigs) {
+            // BlockFinder is internal cache maintenance and must keep up while WORLD hooks are paused.
+            BlockFinder.INSTANCE.processChunkLoaded(chunk);
             Events.ChunkLoaded.trigger(chunk);
-        }
-        if (group.queuedBlocksForScan != null) {
+        } else if (group.queuedBlocksForScan != null) {
             BlockFinder.INSTANCE.scanChunkForBlocks(chunk, group.queuedBlocksForScan);
         }
         if (group.queuedBlockUpdates != null) {
-            group.queuedBlockUpdates.forEach(Events.BlockUpdated::trigger);
+            group.queuedBlockUpdates.forEach(event -> {
+                BlockFinder.INSTANCE.processBlockUpdated(event);
+                Events.BlockUpdated.trigger(event);
+            });
         }
+    }
+
+    private void processChunkUnloaded(ChunkPos pos) {
+        BlockFinder.INSTANCE.processChunkUnloaded(pos);
+        Events.ChunkUnloaded.trigger(pos);
     }
 
     // any thread

@@ -3,6 +3,8 @@ package com.zergatul.cheatutils.mixins.common;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.zergatul.cheatutils.common.Events;
+import com.zergatul.cheatutils.modules.PanicModeState;
+import com.zergatul.cheatutils.modules.PanicModeCategory;
 import com.zergatul.cheatutils.common.events.ResizeEvent;
 import com.zergatul.cheatutils.configs.modules.BobHurtConfig;
 import com.zergatul.cheatutils.extensions.LevelRendererExtension;
@@ -42,7 +44,7 @@ public abstract class MixinGameRenderer {
             method = "renderItemInHand",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/CameraType;isFirstPerson()Z", ordinal = 0))
     private boolean onRenderItemInHandIsFirstPerson(CameraType cameraType) {
-        return FreeCam.INSTANCE.onRenderItemInHandIsFirstPerson(cameraType);
+        return PanicModeState.isActive(PanicModeCategory.VISUALS) ? cameraType.isFirstPerson() : FreeCam.INSTANCE.onRenderItemInHandIsFirstPerson(cameraType);
     }
 
     @Inject(method = "extract", at = @At("HEAD"))
@@ -78,11 +80,12 @@ public abstract class MixinGameRenderer {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/CameraType;isFirstPerson()Z"))
     private boolean onModifyIsFirstPerson3dCrosshair(boolean isFirstPerson) {
         // maybe need priority=2000 like in another call site
-        return FreeCam.INSTANCE.onRenderCrosshairIsFirstPerson(isFirstPerson);
+        return PanicModeState.isActive(PanicModeCategory.VISUALS) ? isFirstPerson : FreeCam.INSTANCE.onRenderCrosshairIsFirstPerson(isFirstPerson);
     }
 
     @Inject(at = @At("HEAD"), method = "bobHurt", cancellable = true)
     private void onBobHurt(final CameraRenderState cameraState, final PoseStack poseStack, CallbackInfo info) {
+        if (PanicModeState.isActive(PanicModeCategory.VISUALS)) return;
         BobHurtConfig config = BobHurt.INSTANCE.getSettings().get();
         if (config.enabled()) {
             info.cancel();
@@ -91,7 +94,7 @@ public abstract class MixinGameRenderer {
 
     @Inject(at = @At("HEAD"), method = "nightVisionScale", cancellable = true)
     private static void onBeforeNightVisionScale(LivingEntity camera, float a, CallbackInfoReturnable<Float> info) {
-        if (FullBright.INSTANCE.shouldFakeNighVision()) {
+        if (!PanicModeState.isActive(PanicModeCategory.VISUALS) && FullBright.INSTANCE.shouldFakeNighVision()) {
             info.setReturnValue(1f);
         }
     }

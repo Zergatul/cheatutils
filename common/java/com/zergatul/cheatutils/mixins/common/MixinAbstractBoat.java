@@ -1,6 +1,8 @@
 package com.zergatul.cheatutils.mixins.common;
 
 import com.zergatul.cheatutils.configs.modules.BoatHackConfig;
+import com.zergatul.cheatutils.modules.PanicModeState;
+import com.zergatul.cheatutils.modules.PanicModeCategory;
 import com.zergatul.cheatutils.modules.hacks.BoatHack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -40,6 +42,7 @@ public abstract class MixinAbstractBoat extends Entity {
             return;
         }
 
+        if (PanicModeState.isActive(PanicModeCategory.MOVEMENT)) return;
         BoatHackConfig config = BoatHack.INSTANCE.getSettings().get();
         if (config.fly()) {
             this.inputUp = false;
@@ -56,6 +59,10 @@ public abstract class MixinAbstractBoat extends Entity {
             return;
         }
 
+        if (PanicModeState.isActive(PanicModeCategory.MOVEMENT)) {
+            super.move(type, speed);
+            return;
+        }
         BoatHackConfig config = BoatHack.INSTANCE.getSettings().get();
         if (!config.fly()) {
             super.move(type, speed);

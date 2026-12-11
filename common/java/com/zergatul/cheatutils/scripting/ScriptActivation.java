@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.scripting;
 
 import com.zergatul.cheatutils.scripting.workspace.ScriptRef;
+import com.zergatul.cheatutils.modules.PanicModeState;
 import com.zergatul.scripting.compiler.DynamicCompilerClassLoader;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -98,6 +99,9 @@ public class ScriptActivation<T> {
         if (!isActive()) {
             return false;
         }
+        if (PanicModeState.shouldBlockScripts()) {
+            return true;
+        }
         try {
             action.run();
             return isActive();
@@ -122,7 +126,7 @@ public class ScriptActivation<T> {
     }
 
     public boolean test(String context, BooleanSupplier predicate) {
-        if (!isActive()) {
+        if (!isActive() || PanicModeState.shouldBlockScripts()) {
             return false;
         }
         try {
@@ -135,7 +139,7 @@ public class ScriptActivation<T> {
 
     /** Returns the original future so cancellation still reaches the generated state machine. */
     public CompletableFuture<?> execute(AsyncRunnable action) {
-        if (!isActive()) {
+        if (!isActive() || PanicModeState.shouldBlockScripts()) {
             return CompletableFuture.completedFuture(null);
         }
         CompletableFuture<?> future;
@@ -146,6 +150,7 @@ public class ScriptActivation<T> {
             return CompletableFuture.failedFuture(throwable);
         }
         execution.set(future);
+        ScriptExecutionManager.INSTANCE.track(ref, future);
         future.whenComplete((_, throwable) -> {
             execution.compareAndSet(future, null);
             Throwable failure = ScriptRuntimeFailureHandler.unwrapFailure(throwable);

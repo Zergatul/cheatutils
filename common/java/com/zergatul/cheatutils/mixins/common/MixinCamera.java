@@ -2,6 +2,8 @@ package com.zergatul.cheatutils.mixins.common;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.zergatul.cheatutils.common.Events;
+import com.zergatul.cheatutils.modules.PanicModeState;
+import com.zergatul.cheatutils.modules.PanicModeCategory;
 import com.zergatul.cheatutils.common.events.SimpleCancellableEvent;
 import com.zergatul.cheatutils.modules.esp.FreeCam;
 import net.minecraft.client.Camera;
@@ -28,6 +30,7 @@ public abstract class MixinCamera {
             method = "alignWithEntity",
             cancellable = true)
     private void onAlignWithEntity(float partialTicks, CallbackInfo info) {
+        if (PanicModeState.isActive(PanicModeCategory.VISUALS)) return;
         FreeCam freeCam = FreeCam.INSTANCE;
         if (freeCam.isActive()) {
             this.detached = true;
@@ -50,7 +53,7 @@ public abstract class MixinCamera {
             method = "extractRenderState",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isSpectator()Z"))
     private boolean onExtractRenderStateModifyIsSpectator(boolean isSpectator) {
-        if (FreeCam.INSTANCE.isActive()) {
+        if (!PanicModeState.isActive(PanicModeCategory.VISUALS) && FreeCam.INSTANCE.isActive()) {
             return true;
         } else {
             return isSpectator;

@@ -1,6 +1,8 @@
 package com.zergatul.cheatutils.mixins.forge;
 
 import com.zergatul.cheatutils.modules.hacks.InvMove;
+import com.zergatul.cheatutils.modules.PanicModeState;
+import com.zergatul.cheatutils.modules.PanicModeCategory;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.KeyEvent;
@@ -22,7 +24,7 @@ public abstract class MixinKeyboardHandler {
             method = "keyPress",
             at = @At("TAIL"))
     private void onKeyPress(long handle, int action, KeyEvent event, CallbackInfo info) {
-        if (handle == this.minecraft.getWindow().handle()) {
+        if (!PanicModeState.isActive(PanicModeCategory.MOVEMENT) && handle == this.minecraft.getWindow().handle()) {
             InvMove.INSTANCE.onKeyPress(action, event);
         }
     }

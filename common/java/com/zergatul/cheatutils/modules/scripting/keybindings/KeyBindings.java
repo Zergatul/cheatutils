@@ -39,6 +39,7 @@ public class KeyBindings implements Module {
 
     private final SettingHandle<KeyBindingsConfig> settings = Settings.get(KeyBindingsConfig.class);
     private final Minecraft mc = Minecraft.getInstance();
+    private final KeyMapping.Category category;
     private final KeyMapping[] keys;
     private final Map<String, ScriptActivation<AsyncRunnable>> scripts;
     private final @Nullable ScriptActivation<AsyncRunnable>[] bindings;
@@ -49,14 +50,18 @@ public class KeyBindings implements Module {
         WebApiRegistry.INSTANCE.register(new ConfigWebApi());
         WebApiRegistry.INSTANCE.register(new CodeWebApi());
 
-        KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(Constants.MOD_ID, "common"));
+        this.category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(Constants.MOD_ID, "common"));
         this.keys = new KeyMapping[KeyBindingEntry.KEYS_COUNT];
         for (int i = 0; i < keys.length; i++) {
-            this.keys[i] = new KeyMapping("key.zergatul.cheatutils.reserved" + i, InputConstants.UNKNOWN.getValue(), category);
+            this.keys[i] = new KeyMapping("key.zergatul.cheatutils.reserved" + i, InputConstants.UNKNOWN.getValue(), this.category);
         }
 
         this.scripts = new HashMap<>();
         this.bindings = new ScriptActivation[KeyBindingEntry.KEYS_COUNT];
+    }
+
+    public KeyMapping.Category getCategory() {
+        return category;
     }
 
     public SettingHandle<KeyBindingsConfig> getSettings() {

@@ -1,5 +1,7 @@
 package com.zergatul.cheatutils.common.events;
 
+import com.zergatul.cheatutils.modules.PanicModeState;
+import com.zergatul.cheatutils.modules.PanicModeCategory;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -7,6 +9,21 @@ import java.util.Collections;
 import java.util.List;
 
 public class SimpleEventHandler {
+
+    private final boolean runDuringPanic;
+    private final PanicModeCategory category;
+
+    public SimpleEventHandler() { this(PanicModeCategory.GENERAL); }
+
+    public SimpleEventHandler(boolean runDuringPanic) {
+        this.runDuringPanic = runDuringPanic;
+        this.category = PanicModeCategory.GENERAL;
+    }
+
+    public SimpleEventHandler(PanicModeCategory category) {
+        this.runDuringPanic = false;
+        this.category = category;
+    }
 
     private final List<Entry> entries = new ArrayList<>();
     private final List<Runnable> handlers = new ArrayList<>();
@@ -35,6 +52,7 @@ public class SimpleEventHandler {
     }
 
     public void trigger() {
+        if (!runDuringPanic && PanicModeState.shouldPause(category)) return;
         for (Runnable handler : handlers) {
             handler.run();
         }

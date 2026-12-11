@@ -3,6 +3,8 @@ package com.zergatul.cheatutils.mixins.common;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.zergatul.cheatutils.common.Events;
+import com.zergatul.cheatutils.modules.PanicModeState;
+import com.zergatul.cheatutils.modules.PanicModeCategory;
 import com.zergatul.cheatutils.common.events.BeforeAttackEvent;
 import com.zergatul.cheatutils.common.events.ContinueDestroyBlockEvent;
 import com.zergatul.cheatutils.common.events.PlayerReleaseUsingItemEvent;
@@ -74,6 +76,7 @@ public abstract class MixinMultiPlayerGameMode implements MultiPlayerGameModeExt
 
     @Inject(at = @At("HEAD"), method = "useItemOn(Lnet/minecraft/client/player/LocalPlayer;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;", cancellable = true)
     private void onUseItemOn(LocalPlayer player, InteractionHand hand, BlockHitResult blockHit, CallbackInfoReturnable<InteractionResult> info) {
+        if (PanicModeState.isActive(PanicModeCategory.AUTOMATION)) return;
         AntiRespawnResetConfig config = AntiRespawnReset.INSTANCE.getSettings().get();
         if (config.enabled()) {
             BlockState state = player.level().getBlockState(blockHit.getBlockPos());
@@ -105,6 +108,7 @@ public abstract class MixinMultiPlayerGameMode implements MultiPlayerGameModeExt
 
     @Inject(at = @At("HEAD"), method = "continueDestroyBlock")
     private void onContinueDestroyBlock(BlockPos pos, Direction direction, CallbackInfoReturnable<Boolean> info) {
+        if (PanicModeState.isActive(PanicModeCategory.AUTOMATION)) return;
         FastBreakConfig config = FastBreak.INSTANCE.getSettings().get();
         if (config.enabled() && config.disableDestroyDelay()) {
             this.destroyDelay = 0;

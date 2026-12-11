@@ -4,6 +4,8 @@ import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.features.Features;
 import com.zergatul.cheatutils.font.SystemFonts;
 import com.zergatul.cheatutils.modules.Modules;
+import com.zergatul.cheatutils.modules.PanicMode;
+import com.zergatul.cheatutils.modules.esp.block.BaseFinder;
 import com.zergatul.cheatutils.modules.scripting.keybindings.KeyBindings;
 import com.zergatul.cheatutils.modules.utilities.Profiles;
 import com.zergatul.cheatutils.web.WebServer;
@@ -34,6 +36,8 @@ public final class ModLifecycle {
         SystemFonts.initAsync();
         Profiles.INSTANCE.init();
         KeyBindings.INSTANCE.registerKeyMappings(registry);
+        PanicMode.INSTANCE.registerKeyMapping(registry);
+        BaseFinder.INSTANCE.registerKeyMapping(registry);
 
         stage = Stage.KEY_MAPPINGS_REGISTERED;
     }
@@ -41,7 +45,6 @@ public final class ModLifecycle {
     /** Step 2, at the end of the Minecraft constructor: options, font and renderers exist, nothing has ticked yet. */
     public static void onClientCreated() {
         if (stage == Stage.NEW) {
-            // the loader didn't run step 1, for example because its mod loading failed: let it report that
             LOGGER.error("Key mappings were not registered, CheatUtils is not started.");
             return;
         }
@@ -50,9 +53,7 @@ public final class ModLifecycle {
 
         Modules.register();
         Features.register();
-        // triggers initial SettingHandle<T>.observer handles registered by all modules constructors
         ConfigStore.INSTANCE.initialNotify();
-        // last, so every web API is registered before the first request
         WebServer.INSTANCE.start();
 
         stage = Stage.STARTED;

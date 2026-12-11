@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.common;
 
 import com.zergatul.cheatutils.common.events.*;
+import com.zergatul.cheatutils.modules.PanicModeCategory;
 import com.zergatul.cheatutils.controllers.SnapshotChunk;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -21,10 +22,10 @@ public class Events {
     // to better understand sequence of events they are ordered in trigger order
 
     // client thread, outside the config store lock: after a profile was published (including the initial one at the first client tick)
-    public static final SimpleEventHandler ProfileLoaded = new SimpleEventHandler();
+    public static final SimpleEventHandler ProfileLoaded = new SimpleEventHandler(true);
 
     // Minecraft.runTick() : begin
-    public static final SimpleEventHandler BeforeProcessQueuedPackets = new SimpleEventHandler();
+    public static final SimpleEventHandler BeforeProcessQueuedPackets = new SimpleEventHandler(PanicModeCategory.AUTOMATION);
     // PacketProcessor.processQueuedPackets() : begin
 
     // not all packets are handled from client thread
@@ -33,48 +34,48 @@ public class Events {
     // - login handshake packets
     // - ClientboundKeepAlivePacket
     // - ClientboundChunkBatchFinishedPacket
-    public static final S2CPacketEventHandler BeforeHandlePacketClientThread = new S2CPacketEventHandler();
+    public static final S2CPacketEventHandler BeforeHandlePacketClientThread = new S2CPacketEventHandler(PanicModeCategory.AUTOMATION);
 
-    public static final ParameterizedEventHandler<Entity> EntityAdded = new ParameterizedEventHandler<>();
-    public static final ParameterizedEventHandler<Entity> EntityRemoved = new ParameterizedEventHandler<>();
+    public static final ParameterizedEventHandler<Entity> EntityAdded = new ParameterizedEventHandler<>(PanicModeCategory.WORLD);
+    public static final ParameterizedEventHandler<Entity> EntityRemoved = new ParameterizedEventHandler<>(PanicModeCategory.WORLD);
     // PacketProcessor.processQueuedPackets() : end
-    public static final SimpleEventHandler AfterProcessQueuedPackets = new SimpleEventHandler();
+    public static final SimpleEventHandler AfterProcessQueuedPackets = new SimpleEventHandler(PanicModeCategory.GENERAL);
 
-    public static final SimpleEventHandler ClientTickStart = new SimpleEventHandler();
-    public static final SimpleEventHandler InGameTickStart = new SimpleEventHandler();
+    public static final SimpleEventHandler ClientTickStart = new SimpleEventHandler(PanicModeCategory.GENERAL);
+    public static final SimpleEventHandler InGameTickStart = new SimpleEventHandler(PanicModeCategory.GENERAL);
     // GameRenderer.pick(1)
-    public static final SimpleEventHandler RenderStateExtractStart = new SimpleEventHandler();
-    public static final ParameterizedEventHandler<DeltaTracker> RenderTickStart = new ParameterizedEventHandler<>();
+    public static final SimpleEventHandler RenderStateExtractStart = new SimpleEventHandler(PanicModeCategory.VISUALS);
+    public static final ParameterizedEventHandler<DeltaTracker> RenderTickStart = new ParameterizedEventHandler<>(PanicModeCategory.VISUALS);
     // GameRenderer.pick(partial)
-    public static final CancelableEventHandler<SimpleCancellableEvent> ModifyFieldOfViewAnimation = new CancelableEventHandler<>();
-    public static final CancelableEventHandler<SimpleCancellableEvent> ModifyFieldOfViewBasedOnLiquid = new CancelableEventHandler<>();
-    public static final ParameterizedEventHandler<ModifyFieldOfViewEvent> ModifyCalculatedFieldOfView = new ParameterizedEventHandler<>();
-    public static final SimpleEventHandler BeforeRenderWorld = new SimpleEventHandler();
-    public static final ParameterizedEventHandler<RenderWorldLastEvent> AfterRenderWorld = new ParameterizedEventHandler<>();
+    public static final CancelableEventHandler<SimpleCancellableEvent> ModifyFieldOfViewAnimation = new CancelableEventHandler<>(PanicModeCategory.VISUALS);
+    public static final CancelableEventHandler<SimpleCancellableEvent> ModifyFieldOfViewBasedOnLiquid = new CancelableEventHandler<>(PanicModeCategory.VISUALS);
+    public static final ParameterizedEventHandler<ModifyFieldOfViewEvent> ModifyCalculatedFieldOfView = new ParameterizedEventHandler<>(PanicModeCategory.VISUALS);
+    public static final SimpleEventHandler BeforeRenderWorld = new SimpleEventHandler(PanicModeCategory.VISUALS);
+    public static final ParameterizedEventHandler<RenderWorldLastEvent> AfterRenderWorld = new ParameterizedEventHandler<>(PanicModeCategory.VISUALS);
     // GetFieldOfView again
-    public static final ParameterizedEventHandler<RenderGuiEvent> PreRenderGui = new ParameterizedEventHandler<>();
-    public static final ParameterizedEventHandler<RenderGuiEvent> PostRenderGui = new ParameterizedEventHandler<>();
+    public static final ParameterizedEventHandler<RenderGuiEvent> PreRenderGui = new ParameterizedEventHandler<>(PanicModeCategory.VISUALS);
+    public static final ParameterizedEventHandler<RenderGuiEvent> PostRenderGui = new ParameterizedEventHandler<>(PanicModeCategory.VISUALS);
 
-    public static final SimpleEventHandler BeforeHandleKeyBindings = new SimpleEventHandler();
-    public static final ParameterizedEventHandler<BlockPos> StartDestroyBlock = new ParameterizedEventHandler<>();
-    public static final ParameterizedEventHandler<ContinueDestroyBlockEvent> ContinueDestroyBlock = new ParameterizedEventHandler<>();
-    public static final SimpleEventHandler AfterHandleKeyBindings = new SimpleEventHandler();
+    public static final SimpleEventHandler BeforeHandleKeyBindings = new SimpleEventHandler(PanicModeCategory.AUTOMATION);
+    public static final ParameterizedEventHandler<BlockPos> StartDestroyBlock = new ParameterizedEventHandler<>(PanicModeCategory.AUTOMATION);
+    public static final ParameterizedEventHandler<ContinueDestroyBlockEvent> ContinueDestroyBlock = new ParameterizedEventHandler<>(PanicModeCategory.AUTOMATION);
+    public static final SimpleEventHandler AfterHandleKeyBindings = new SimpleEventHandler(PanicModeCategory.AUTOMATION);
 
-    public static final SimpleEventHandler BeforeEntitiesTick = new SimpleEventHandler();
+    public static final SimpleEventHandler BeforeEntitiesTick = new SimpleEventHandler(PanicModeCategory.AUTOMATION);
 
-    public static final SimpleEventHandler BeforePlayerAiStep = new SimpleEventHandler();
-    public static final SimpleEventHandler ModifyPlayerInput = new SimpleEventHandler();
+    public static final SimpleEventHandler BeforePlayerAiStep = new SimpleEventHandler(PanicModeCategory.MOVEMENT);
+    public static final SimpleEventHandler ModifyPlayerInput = new SimpleEventHandler(PanicModeCategory.MOVEMENT);
     // player position is calculated here
-    public static final SimpleEventHandler AfterPlayerAiStep = new SimpleEventHandler();
+    public static final SimpleEventHandler AfterPlayerAiStep = new SimpleEventHandler(PanicModeCategory.MOVEMENT);
 
-    public static final SimpleEventHandler BeforeSendPlayerPos = new SimpleEventHandler();
+    public static final SimpleEventHandler BeforeSendPlayerPos = new SimpleEventHandler(PanicModeCategory.MOVEMENT);
     // send player position to the server
-    public static final SimpleEventHandler AfterSendPlayerPos = new SimpleEventHandler();
+    public static final SimpleEventHandler AfterSendPlayerPos = new SimpleEventHandler(PanicModeCategory.MOVEMENT);
 
-    public static final SimpleEventHandler ClientTickEnd = new SimpleEventHandler();
-    public static final SimpleEventHandler InGameTickEnd = new SimpleEventHandler();
+    public static final SimpleEventHandler ClientTickEnd = new SimpleEventHandler(PanicModeCategory.GENERAL);
+    public static final SimpleEventHandler InGameTickEnd = new SimpleEventHandler(PanicModeCategory.GENERAL);
 
-    public static final SimpleEventHandler RenderBuffersCleanUp = new SimpleEventHandler();
+    public static final SimpleEventHandler RenderBuffersCleanUp = new SimpleEventHandler(true);
 
     // can be triggered from almost any place
     // this event runs only from main thread
@@ -84,64 +85,65 @@ public class Events {
     // - login handshake packets
     // - ServerboundKeepAlivePacket
     // - ServerboundChunkBatchReceivedPacket
-    public static final C2SPacketEventHandler BeforeSendPacketClientThread = new C2SPacketEventHandler();
+    public static final C2SPacketEventHandler BeforeSendPacketClientThread = new C2SPacketEventHandler(PanicModeCategory.AUTOMATION);
 
     // processes all packets in Netty thread
     // runs after BeforeSendPacketClientThread
     //public static final LitePacketEventHandler BeforeSendPacketNettyThread = new LitePacketEventHandler();
 
     // runs after each frame rendered, close to the main game loop
-    public static final SimpleEventHandler MainLoopFrameEnd = new SimpleEventHandler();
+    public static final SimpleEventHandler InternalMainLoopFrameEnd = new SimpleEventHandler(true);
+    public static final SimpleEventHandler MainLoopFrameEnd = new SimpleEventHandler(PanicModeCategory.GENERAL);
 
 
-    public static final SimpleEventHandler OnBeforePick = new SimpleEventHandler();
-    public static final SimpleEventHandler OnAfterPick = new SimpleEventHandler();
+    public static final SimpleEventHandler OnBeforePick = new SimpleEventHandler(PanicModeCategory.GENERAL);
+    public static final SimpleEventHandler OnAfterPick = new SimpleEventHandler(PanicModeCategory.GENERAL);
 
 
-    public static final ParameterizedEventHandler<Connection> ClientPlayerLoggingIn = new ParameterizedEventHandler<>();
-    public static final SimpleEventHandler ClientPlayerLoggingOut = new SimpleEventHandler();
-    public static final ParameterizedEventHandler<LevelChunk> RawChunkLoaded = new ParameterizedEventHandler<>();
-    public static final ParameterizedEventHandler<LevelChunk> RawChunkUnloaded = new ParameterizedEventHandler<>();
-    public static final ParameterizedEventHandler<BlockUpdateEvent> RawBlockUpdated = new ParameterizedEventHandler<>();
+    public static final ParameterizedEventHandler<Connection> ClientPlayerLoggingIn = new ParameterizedEventHandler<>(true);
+    public static final SimpleEventHandler ClientPlayerLoggingOut = new SimpleEventHandler(true);
+    public static final ParameterizedEventHandler<LevelChunk> RawChunkLoaded = new ParameterizedEventHandler<>(true);
+    public static final ParameterizedEventHandler<LevelChunk> RawChunkUnloaded = new ParameterizedEventHandler<>(true);
+    public static final ParameterizedEventHandler<BlockUpdateEvent> RawBlockUpdated = new ParameterizedEventHandler<>(true);
 
     // below 3 events run in separate thread owned by BlockEventsProcessor class
-    public static final ParameterizedEventHandler<SnapshotChunk> ChunkLoaded = new ParameterizedEventHandler<>();
-    public static final ParameterizedEventHandler<ChunkPos> ChunkUnloaded = new ParameterizedEventHandler<>();
-    public static final ParameterizedEventHandler<BlockUpdateEvent> BlockUpdated = new ParameterizedEventHandler<>();
+    public static final ParameterizedEventHandler<SnapshotChunk> ChunkLoaded = new ParameterizedEventHandler<>(PanicModeCategory.WORLD);
+    public static final ParameterizedEventHandler<ChunkPos> ChunkUnloaded = new ParameterizedEventHandler<>(PanicModeCategory.WORLD);
+    public static final ParameterizedEventHandler<BlockUpdateEvent> BlockUpdated = new ParameterizedEventHandler<>(PanicModeCategory.WORLD);
 
 
-    public static final CancelableEventHandler<PreRenderGuiOverlayEvent> PreRenderGuiOverlay = new CancelableEventHandler<>();
+    public static final CancelableEventHandler<PreRenderGuiOverlayEvent> PreRenderGuiOverlay = new CancelableEventHandler<>(PanicModeCategory.VISUALS);
 
-    public static final CancelableEventHandler<MouseScrollEvent> MouseScroll = new CancelableEventHandler<>();
+    public static final CancelableEventHandler<MouseScrollEvent> MouseScroll = new CancelableEventHandler<>(PanicModeCategory.INTERFACE);
 
-    public static final SimpleEventHandler LevelUnload = new SimpleEventHandler();
-    public static final SimpleEventHandler DimensionChange = new SimpleEventHandler();
-    public static final ParameterizedEventHandler<GatherTooltipComponentsEvent> GatherTooltipComponents = new ParameterizedEventHandler<>();
+    public static final SimpleEventHandler LevelUnload = new SimpleEventHandler(true);
+    public static final SimpleEventHandler DimensionChange = new SimpleEventHandler(true);
+    public static final ParameterizedEventHandler<GatherTooltipComponentsEvent> GatherTooltipComponents = new ParameterizedEventHandler<>(PanicModeCategory.INTERFACE);
 
-    public static final CancelableEventHandler<PreRenderTooltipEvent> PreRenderTooltip = new CancelableEventHandler<>();
-    public static final ParameterizedEventHandler<Vector2ic> TooltipPositioned = new ParameterizedEventHandler<>();
-    public static final SimpleEventHandler PostRenderTooltip = new SimpleEventHandler();
-    public static final ParameterizedEventHandler<ScreenRenderEvent> AfterScreenRendered = new ParameterizedEventHandler<>();
-    public static final CancelableEventHandler<SendChatEvent> SendChat = new CancelableEventHandler<>();
+    public static final CancelableEventHandler<PreRenderTooltipEvent> PreRenderTooltip = new CancelableEventHandler<>(PanicModeCategory.VISUALS);
+    public static final ParameterizedEventHandler<Vector2ic> TooltipPositioned = new ParameterizedEventHandler<>(PanicModeCategory.VISUALS);
+    public static final SimpleEventHandler PostRenderTooltip = new SimpleEventHandler(PanicModeCategory.VISUALS);
+    public static final ParameterizedEventHandler<ScreenRenderEvent> AfterScreenRendered = new ParameterizedEventHandler<>(PanicModeCategory.VISUALS);
+    public static final CancelableEventHandler<SendChatEvent> SendChat = new CancelableEventHandler<>(PanicModeCategory.INTERFACE);
 
-    public static final ParameterizedEventHandler<Entity> EntityInteract = new ParameterizedEventHandler<>();
-    public static final ParameterizedEventHandler<BlockPos> BeforeInstaMine = new ParameterizedEventHandler<>();
-    public static final SimpleEventHandler WindowResize = new SimpleEventHandler();
-    public static final ParameterizedEventHandler<Component> ChatMessageAdded = new ParameterizedEventHandler<>();
-    public static final SimpleEventHandler Close = new SimpleEventHandler();
-    public static final ParameterizedEventHandler<ContainerClickEvent> ContainerMenuClick = new ParameterizedEventHandler<>();
-    public static final CancelableEventHandler<ContainerScreenCalculateHoveredSlotEvent> ContainerCalculateHoveredSlot = new CancelableEventHandler<>();
-    public static final CancelableEventHandler<PlayerReleaseUsingItemEvent> PlayerReleaseUsingItem = new CancelableEventHandler<>();
-    public static final CancelableEventHandler<PlayerTurnByMouseEvent> PlayerTurnByMouse = new CancelableEventHandler<>();
-    public static final ParameterizedEventHandler<PlayerInfoUpdateEvent> PlayerInfoUpdated = new ParameterizedEventHandler<>();
-    public static final ParameterizedEventHandler<ContainerScreenRenderEvent> ContainerScreenAfterRenderContents = new ParameterizedEventHandler<>();
-    public static final ParameterizedEventHandler<ResizeEvent> FramebuffersResize = new ParameterizedEventHandler<>();
+    public static final ParameterizedEventHandler<Entity> EntityInteract = new ParameterizedEventHandler<>(PanicModeCategory.AUTOMATION);
+    public static final ParameterizedEventHandler<BlockPos> BeforeInstaMine = new ParameterizedEventHandler<>(PanicModeCategory.AUTOMATION);
+    public static final SimpleEventHandler WindowResize = new SimpleEventHandler(true);
+    public static final ParameterizedEventHandler<Component> ChatMessageAdded = new ParameterizedEventHandler<>(PanicModeCategory.INTERFACE);
+    public static final SimpleEventHandler Close = new SimpleEventHandler(true);
+    public static final ParameterizedEventHandler<ContainerClickEvent> ContainerMenuClick = new ParameterizedEventHandler<>(PanicModeCategory.INTERFACE);
+    public static final CancelableEventHandler<ContainerScreenCalculateHoveredSlotEvent> ContainerCalculateHoveredSlot = new CancelableEventHandler<>(PanicModeCategory.INTERFACE);
+    public static final CancelableEventHandler<PlayerReleaseUsingItemEvent> PlayerReleaseUsingItem = new CancelableEventHandler<>(PanicModeCategory.COMBAT);
+    public static final CancelableEventHandler<PlayerTurnByMouseEvent> PlayerTurnByMouse = new CancelableEventHandler<>(PanicModeCategory.MOVEMENT);
+    public static final ParameterizedEventHandler<PlayerInfoUpdateEvent> PlayerInfoUpdated = new ParameterizedEventHandler<>(PanicModeCategory.INTERFACE);
+    public static final ParameterizedEventHandler<ContainerScreenRenderEvent> ContainerScreenAfterRenderContents = new ParameterizedEventHandler<>(PanicModeCategory.VISUALS);
+    public static final ParameterizedEventHandler<ResizeEvent> FramebuffersResize = new ParameterizedEventHandler<>(true);
 
     //Attack Events ======================
-    public static final CancelableEventHandler<BeforeAttackEvent> BeforeAttack = new CancelableEventHandler<>();
-    public static final SimpleEventHandler AfterAttack = new SimpleEventHandler();
-    public static final SimpleEventHandler BeforeStartAttack = new SimpleEventHandler();
-    public static final SimpleEventHandler AfterStartAttack = new SimpleEventHandler();
+    public static final CancelableEventHandler<BeforeAttackEvent> BeforeAttack = new CancelableEventHandler<>(PanicModeCategory.COMBAT);
+    public static final SimpleEventHandler AfterAttack = new SimpleEventHandler(PanicModeCategory.COMBAT);
+    public static final SimpleEventHandler BeforeStartAttack = new SimpleEventHandler(PanicModeCategory.COMBAT);
+    public static final SimpleEventHandler AfterStartAttack = new SimpleEventHandler(PanicModeCategory.COMBAT);
     //=====================================
 
     static {

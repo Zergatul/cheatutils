@@ -1,0 +1,60 @@
+<div class="module-main" v-if="config">
+    <div class="description">
+        Base Finder groups tracked container and workstation blocks from chunks already loaded by the client.
+        It does not send scan requests to the server.
+    </div>
+
+    <div class="module-sections">
+        <fieldset>
+            <legend>
+                <switch-checkbox v-model="config.enabled" @change="update()">Enabled</switch-checkbox>
+            </legend>
+            <div class="section-description">
+                Toggle Base Finder with its key binding or here.
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Block categories</legend>
+            <switch-checkbox v-model="config.includeContainers" @change="update()">Containers (chests, barrels, hoppers, dispensers, droppers, pots, bookshelves)</switch-checkbox>
+            <switch-checkbox v-model="config.includeWorkstations" @change="update()">Workstations (crafting tables, anvils, furnaces, brewing stands, lecterns)</switch-checkbox>
+            <switch-checkbox v-model="config.includeShulkerBoxes" @change="update()">Shulker boxes</switch-checkbox>
+        </fieldset>
+
+        <fieldset>
+            <legend>Clustering</legend>
+            <div class="flex-row">
+                <span class="field-description">Maximum distance between blocks:</span>
+                <input type="number" min="4" max="64" step="1" class="w5" v-model.number="config.clusterDistance" @change="update()">
+            </div>
+            <div class="flex-row">
+                <span class="field-description">Minimum blocks per cluster:</span>
+                <input type="number" min="2" max="128" step="1" class="w5" v-model.number="config.minClusterSize" @change="update()">
+            </div>
+            <div class="flex-row">
+                <span class="field-description">Maximum width:</span>
+                <input type="number" min="8" max="256" step="1" class="w5" v-model.number="config.maxWidth" @change="update()">
+            </div>
+            <div class="flex-row">
+                <span class="field-description">Maximum height:</span>
+                <input type="number" min="8" max="128" step="1" class="w5" v-model.number="config.maxHeight" @change="update()">
+            </div>
+            <div class="flex-row">
+                <span class="field-description">Maximum depth:</span>
+                <input type="number" min="8" max="256" step="1" class="w5" v-model.number="config.maxDepth" @change="update()">
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Performance and rendering</legend>
+            <div class="flex-row">
+                <span class="field-description">Cluster refresh interval (ticks):</span>
+                <input type="number" min="1" max="200" step="1" class="w5" v-model.number="config.rescanInterval" @change="update()">
+            </div>
+            <div class="flex-row">
+                <span class="field-description">Outline width:</span>
+                <input type="number" min="0.5" max="10" step="0.1" class="w5" v-model.number="config.lineWidth" @change="update()">
+            </div>
+        </fieldset>
+    </div>
+</div>

@@ -6,6 +6,7 @@ import com.zergatul.cheatutils.configs.SettingHandle;
 import com.zergatul.cheatutils.configs.Settings;
 import com.zergatul.cheatutils.configs.modules.EventsScriptingConfig;
 import com.zergatul.cheatutils.modules.Module;
+import com.zergatul.cheatutils.modules.PanicModeState;
 import com.zergatul.cheatutils.modules.automation.AimAssist;
 import com.zergatul.cheatutils.modules.hacks.KillAura;
 import com.zergatul.cheatutils.scripting.ScriptActivation;
@@ -54,7 +55,7 @@ public class EventsScripting implements Module {
 
         Events.ClientTickEnd.add(() -> {
             Installation current = installation;
-            if (isActive(current) && settings.get().enabled()) {
+            if (!PanicModeState.shouldBlockScripts() && isActive(current) && settings.get().enabled()) {
                 if (mc.level == null && mc.player == null) {
                     for (Runnable handler : current.onMenuTickEnd) {
                         if (!current.run("menu tick", handler)) return;
@@ -120,7 +121,7 @@ public class EventsScripting implements Module {
 
         Events.ClientPlayerLoggingIn.add(connection -> {
             Installation current = installation;
-            if (isActive(current) && settings.get().enabled() && !current.onJoinServer.isEmpty()) {
+            if (!PanicModeState.shouldBlockScripts() && isActive(current) && settings.get().enabled() && !current.onJoinServer.isEmpty()) {
                 String address = connection == null ? "" : connection.getRemoteAddress().toString();
                 IntegratedServer integratedServer = mc.getSingleplayerServer();
                 ServerInformation info = new ServerInformation(address, integratedServer);
@@ -208,7 +209,7 @@ public class EventsScripting implements Module {
 
         if (!current.aimAssistTargetPredicates.isEmpty()) {
             List<AimAssist.TargetPredicate> predicates = List.copyOf(current.aimAssistTargetPredicates);
-            AimAssist.INSTANCE.setTargetPredicate(entityId -> current.activation.test("Aim Assist target filter", () -> {
+            AimAssist.INSTANCE.setTargetPredicate(entityId -> !PanicModeState.shouldBlockScripts() && current.activation.test("Aim Assist target filter", () -> {
                 for (AimAssist.TargetPredicate predicate : predicates) {
                     if (!predicate.test(entityId)) return false;
                 }
@@ -217,7 +218,7 @@ public class EventsScripting implements Module {
         }
         if (!current.killAuraTargetPredicates.isEmpty()) {
             List<KillAura.TargetPredicate> predicates = List.copyOf(current.killAuraTargetPredicates);
-            KillAura.INSTANCE.setTargetPredicate(entityId -> current.activation.test("Kill Aura target filter", () -> {
+            KillAura.INSTANCE.setTargetPredicate(entityId -> !PanicModeState.shouldBlockScripts() && current.activation.test("Kill Aura target filter", () -> {
                 for (KillAura.TargetPredicate predicate : predicates) {
                     if (!predicate.test(entityId)) return false;
                 }
@@ -283,7 +284,7 @@ public class EventsScripting implements Module {
     }
 
     private boolean canTrigger(@Nullable Installation installation) {
-        return isActive(installation) && mc.player != null && settings.get().enabled();
+        return !PanicModeState.shouldBlockScripts() && isActive(installation) && mc.player != null && settings.get().enabled();
     }
 
     /**

@@ -1,0 +1,48 @@
+<div class="module-main" v-if="config">
+    <div class="description">
+        Panic Mode is toggled with its key binding. These settings determine which runtime features are suspended while it is active.
+    </div>
+
+    <div class="module-sections">
+        <fieldset>
+            <legend>
+                <switch-checkbox v-model="config.pauseModuleHooks" @change="update()">Pause module hooks and event handlers</switch-checkbox>
+            </legend>
+            <div class="section-description">
+                Suspends the mod's guarded event callbacks, rendering hooks, movement and automation integrations.
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Pause selected module categories</legend>
+            <div class="section-description">
+                These categories are independent. Unselected categories continue running while Panic Mode is active. The shared chunk cache continues updating in the background so modules can resume without losing state.
+            </div>
+            <switch-checkbox v-model="config.pauseVisuals" @change="update()">Visuals and ESP</switch-checkbox>
+            <switch-checkbox v-model="config.pauseMovement" @change="update()">Movement and player input</switch-checkbox>
+            <switch-checkbox v-model="config.pauseCombat" @change="update()">Combat and attacks</switch-checkbox>
+            <switch-checkbox v-model="config.pauseAutomation" @change="update()">Automation and packet hooks</switch-checkbox>
+            <switch-checkbox v-model="config.pauseWorld" @change="update()">World modules and block-search overlays</switch-checkbox>
+            <switch-checkbox v-model="config.pauseInterface" @change="update()">Interface, chat and containers</switch-checkbox>
+            <switch-checkbox v-model="config.pauseGeneral" @change="update()">General module hooks</switch-checkbox>
+        </fieldset>
+
+        <fieldset>
+            <legend>
+                <switch-checkbox v-model="config.pauseScripts" @change="update()">Pause scripts</switch-checkbox>
+            </legend>
+            <div class="section-description">
+                Stops event-script callbacks and defers script profile reloads and edits until Panic Mode is disabled.
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>
+                <switch-checkbox v-model="config.cancelAsyncScripts" :disabled="!config.pauseScripts" @change="update()">Cancel running asynchronous scripts</switch-checkbox>
+            </legend>
+            <div class="section-description">
+                Immediately cancels running asynchronous script executions while script suspension is enabled. New asynchronous executions are not started until scripts resume.
+            </div>
+        </fieldset>
+    </div>
+</div>

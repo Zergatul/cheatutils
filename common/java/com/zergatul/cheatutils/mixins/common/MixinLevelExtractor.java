@@ -2,6 +2,8 @@ package com.zergatul.cheatutils.mixins.common;
 
 import com.llamalad7.mixinextras.sugar.Local;
 import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
+import com.zergatul.cheatutils.modules.PanicModeState;
+import com.zergatul.cheatutils.modules.PanicModeCategory;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -29,6 +31,7 @@ public abstract class MixinLevelExtractor {
             @Local(name = "entity") Entity entity,
             @Local(name = "state") EntityRenderState state
     ) {
+        if (PanicModeState.isActive(PanicModeCategory.VISUALS)) return;
         EntityEsp.INSTANCE.captureEntityRenderState(entity, state);
     }
 }

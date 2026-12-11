@@ -2,6 +2,7 @@ package com.zergatul.cheatutils.scripting;
 
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.concurrent.ClientThread;
+import com.zergatul.cheatutils.modules.PanicModeState;
 import com.zergatul.cheatutils.scripting.workspace.ScriptRef;
 import org.jspecify.annotations.Nullable;
 
@@ -53,6 +54,15 @@ public class ScriptExecutionManager {
         Objects.requireNonNull(ref);
         Objects.requireNonNull(script);
 
+        // Do not start new asynchronous work while Panic Mode is configured to pause scripts.
+        if (PanicModeState.shouldBlockScripts()) {
+            CompletableFuture<Void> skipped = CompletableFuture.completedFuture(null);
+            if (onComplete != null) {
+                skipped.whenComplete((result, throwable) -> onComplete.accept(throwable));
+            }
+            return skipped;
+        }
+
         long cancelAllCountBefore;
         synchronized (this) {
             CompletableFuture<?> current = namedExecutions.get(ref);
@@ -93,6 +103,11 @@ public class ScriptExecutionManager {
         ClientThread.assertCurrent();
         Objects.requireNonNull(script);
 
+        // Match named executions: a paused script must not begin its synchronous pre-await section either.
+        if (PanicModeState.shouldBlockScripts()) {
+            return CompletableFuture.completedFuture(null);
+        }
+
         CompletableFuture<?> future = Objects.requireNonNull(script.run(), "Async script returned a null future.");
         track(future);
         return future;
@@ -103,6 +118,13 @@ public class ScriptExecutionManager {
         Objects.requireNonNull(ref);
         Objects.requireNonNull(future);
 
+        if (PanicModeState.shouldCancelAsyncScripts()) {
+            future.cancel(false);
+            return;
+        }
+
+        // If scripts are paused without cancellation, keep tracking the existing execution so a later
+        // change to the cancellation option can still stop it.
         CompletableFuture<?> previous;
         synchronized (this) {
             previous = namedExecutions.put(ref, future);
