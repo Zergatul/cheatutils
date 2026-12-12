@@ -14,7 +14,6 @@
     "neoforge.MixinKeyboardHandler",
     "neoforge.MixinKeyMapping",
     "neoforge.MixinLevelRenderer",
-    "neoforge.MixinLightTexture",
     "neoforge.MixinMultiPlayerGameMode"
   ]
 }
