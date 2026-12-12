@@ -47,6 +47,9 @@ public class Events {
 
     public static final SimpleEventHandler ClientTickEnd = new SimpleEventHandler();
 
+    // runs after each frame rendered, close to the main game loop
+    public static final SimpleEventHandler MainLoopFrameEnd = new SimpleEventHandler();
+
 
     public static final ParameterizedEventHandler<Connection> ClientPlayerLoggingIn = new ParameterizedEventHandler<>();
     public static final SimpleEventHandler ClientPlayerLoggingOut = new SimpleEventHandler();
