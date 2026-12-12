@@ -4,7 +4,7 @@ import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.controllers.ScriptsController;
 import com.zergatul.cheatutils.modules.hacks.HitboxSize;
 import com.zergatul.cheatutils.scripting.HitboxSizeFunction;
-import com.zergatul.scripting.compiler.CompilationResult;
+import com.zergatul.scripting.compiler.InstanceCompilationResult;
 
 public class HitboxSizeCodeApi extends CodeApiBase<HitboxSizeFunction> {
 
@@ -14,7 +14,7 @@ public class HitboxSizeCodeApi extends CodeApiBase<HitboxSizeFunction> {
     }
 
     @Override
-    protected CompilationResult compile(String code) {
+    protected InstanceCompilationResult compile(String code) {
         return ScriptsController.instance.compileHitboxSize(code);
     }
 

@@ -3,7 +3,7 @@ package com.zergatul.cheatutils.webui;
 import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.controllers.ScriptsController;
 import com.zergatul.cheatutils.modules.scripting.EventsScripting;
-import com.zergatul.scripting.compiler.CompilationResult;
+import com.zergatul.scripting.compiler.InstanceCompilationResult;
 
 public class EventsScriptingCodeApi extends CodeApiBase<Runnable> {
 
@@ -13,7 +13,7 @@ public class EventsScriptingCodeApi extends CodeApiBase<Runnable> {
     }
 
     @Override
-    protected CompilationResult compile(String code) {
+    protected InstanceCompilationResult compile(String code) {
         return ScriptsController.instance.compileEvents(code);
     }
 

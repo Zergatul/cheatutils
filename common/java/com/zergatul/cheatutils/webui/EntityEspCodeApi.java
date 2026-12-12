@@ -4,7 +4,7 @@ import com.zergatul.cheatutils.concurrent.TickEndExecutor;
 import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.configs.EntityEspConfig;
 import com.zergatul.cheatutils.controllers.ScriptsController;
-import com.zergatul.scripting.compiler.CompilationResult;
+import com.zergatul.scripting.compiler.InstanceCompilationResult;
 
 public class EntityEspCodeApi extends ApiBase {
 
@@ -34,8 +34,8 @@ public class EntityEspCodeApi extends ApiBase {
             return "{ \"ok\": true }";
         }
 
-        CompilationResult result = ScriptsController.instance.compileEntityEsp(request.code);
-        if (result.getProgram() != null) {
+        InstanceCompilationResult result = ScriptsController.instance.compileEntityEsp(request.code);
+        if (result.isSuccess()) {
             TickEndExecutor.instance.execute(() -> {
                 config.code = request.code;
                 config.script = result.getProgram();

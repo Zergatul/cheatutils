@@ -8,7 +8,7 @@ import com.zergatul.cheatutils.configs.ReachConfig;
 import com.zergatul.cheatutils.configs.StepUpConfig;
 import com.zergatul.cheatutils.modules.hacks.ElytraFly;
 import com.zergatul.mixin.ExecuteAfterIfElseCondition;
-import com.zergatul.mixin.ModifyMethodReturnValue;
+import com.zergatul.mixin.ModifyInvocationResult;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
@@ -58,7 +58,7 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
         }
     }
 
-    @ModifyMethodReturnValue(
+    @ModifyInvocationResult(
             method = "modifyInput",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isMovingSlowly()Z"))
     private static boolean onAiStepCrouchCheck(boolean isMovingSlowly) {
