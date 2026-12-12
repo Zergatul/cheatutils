@@ -1,5 +1,6 @@
 package com.zergatul.cheatutils.mixins.common;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.common.events.GetFieldOfViewEvent;
@@ -53,6 +54,14 @@ public abstract class MixinGameRenderer {
     @Inject(at = @At("HEAD"), method = "render")
     private void onBeforeRender(DeltaTracker delta, boolean p_109096_, CallbackInfo info) {
         Events.RenderTickStart.trigger(delta);
+    }
+
+    @ModifyExpressionValue(
+            method = "renderLevel",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/CameraType;isFirstPerson()Z", ordinal = 0))
+    private boolean onModifyIsFirstPerson3dCrosshair(boolean isFirstPerson) {
+        // maybe need priority=2000 like in another call site
+        return FreeCam.instance.onRenderCrosshairIsFirstPerson(isFirstPerson);
     }
 
     @Inject(at = @At("HEAD"), method = "bobHurt(Lcom/mojang/blaze3d/vertex/PoseStack;F)V", cancellable = true)
