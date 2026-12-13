@@ -23,6 +23,7 @@ repositories {
     // Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
     // See https://docs.gradle.org/current/userguide/declaring_repositories.html
     // for more information about repositories.
+    mavenCentral()
 }
 
 loom {
@@ -50,6 +51,8 @@ dependencies {
     annotationProcessor files('../mixin-plugin/annotation-processor/build/libs/annotation-processor.jar')
 
     compileOnly("org.jspecify:jspecify:1.0.0")
+    testImplementation "org.junit.jupiter:junit-jupiter:5.11.4"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
 sourceSets {
@@ -87,6 +90,10 @@ processResources {
 
 tasks.withType(JavaCompile).configureEach {
     it.options.release.set(21)
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
 }
 
 java {

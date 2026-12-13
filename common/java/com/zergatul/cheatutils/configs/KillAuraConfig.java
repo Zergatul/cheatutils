@@ -32,8 +32,6 @@ public class KillAuraConfig extends ModuleConfig implements ValidatableConfig {
     public boolean attackAll;
     public boolean autoRotate;
     public boolean doNotAttackOnItemUse;
-    public boolean scriptEnabled;
-    public String code;
 
     public KillAuraConfig() {
         overrideAttackRange = true;
@@ -62,7 +60,6 @@ public class KillAuraConfig extends ModuleConfig implements ValidatableConfig {
         other.attackAll = attackAll;
         other.autoRotate = autoRotate;
         other.doNotAttackOnItemUse = doNotAttackOnItemUse;
-        other.scriptEnabled = scriptEnabled;
     }
 
     public void validate() {

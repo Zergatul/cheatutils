@@ -2,6 +2,7 @@ package com.zergatul.cheatutils.scripting.workspace.slots;
 
 import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.scripting.ScriptCompilerRegistry;
+import com.zergatul.cheatutils.scripting.ScriptExecutionManager;
 import com.zergatul.cheatutils.scripting.ScriptType;
 import com.zergatul.cheatutils.scripting.workspace.*;
 import com.zergatul.scripting.analysis.AnalysisResult;
@@ -41,12 +42,14 @@ public abstract class SingleScriptSlot extends ScriptSlot {
             throw new IllegalStateException();
         }
 
+        // initial code loaded from config may contain errors
+        instance.code = code;
+        ScriptExecutionManager.instance.cancel(instance.ref);
+        applyScript(null);
+
         if (code == null || code.isEmpty()) {
             return ScriptSaveResult.success();
         }
-
-        // initial code loaded from config may contain errors
-        instance.code = code;
 
         InstanceCompilationResult compilationResult = compileScript(code);
         if (compilationResult.isSuccess()) {
@@ -72,6 +75,7 @@ public abstract class SingleScriptSlot extends ScriptSlot {
 
         if (code == null || code.isEmpty()) {
             instance.code = null;
+            ScriptExecutionManager.instance.cancel(instance.ref);
 
             updateConfigCode(null);
             ConfigStore.instance.requestWrite();
@@ -89,6 +93,7 @@ public abstract class SingleScriptSlot extends ScriptSlot {
 
         if (compilationResult.isSuccess()) {
             instance.code = code;
+            ScriptExecutionManager.instance.cancel(instance.ref);
             updateConfigCode(code);
             ConfigStore.instance.requestWrite();
 
