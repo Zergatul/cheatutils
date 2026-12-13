@@ -93,7 +93,17 @@ sourceSets {
             srcDir '../common/resources'
         }
     }
+
+    compatStubs {
+        java {
+            srcDir '../common/compat-stubs/java'
+        }
+
+        compileClasspath = configurations.compileClasspath
+    }
 }
+
+sourceSets.main.compileClasspath += sourceSets.compatStubs.output
 
 // Sets up a dependency configuration called 'localRuntime'.
 // This configuration should be used instead of 'runtimeOnly' to declare
@@ -170,8 +180,6 @@ tasks.named('jar', org.gradle.jvm.tasks.Jar).configure {
 
 tasks.named('jar', Jar) {
     includeEmptyDirs = false
-    exclude("net/caffeinemc/**")
-    exclude('net/irisshaders/**')
 }
 
 // IDEA no longer automatically downloads sources/javadoc jars for dependencies, so we need to explicitly enable the behavior.

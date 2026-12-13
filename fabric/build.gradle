@@ -73,7 +73,17 @@ sourceSets {
             srcDir '../common/codegen'
         }
     }
+
+    compatStubs {
+        java {
+            srcDir '../common/compat-stubs/java'
+        }
+
+        compileClasspath = configurations.compileClasspath
+    }
 }
+
+sourceSets.main.compileClasspath += sourceSets.compatStubs.output
 
 dependencies {
     codegenImplementation "org.ow2.asm:asm:9.6"
@@ -110,9 +120,6 @@ jar {
     from("LICENSE") {
         rename { "${it}_${project.base.archivesName.get()}"}
     }
-
-    exclude("net/caffeinemc/**")
-    exclude("net/irisshaders/**")
 }
 
 tasks.withType(JavaCompile).configureEach {
