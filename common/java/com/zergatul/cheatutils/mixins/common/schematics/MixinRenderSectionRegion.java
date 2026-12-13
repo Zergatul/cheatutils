@@ -1,8 +1,8 @@
 package com.zergatul.cheatutils.mixins.common.schematics;
 
 import com.zergatul.cheatutils.extensions.RenderSectionRegionExtension;
-import com.zergatul.cheatutils.schematics.SchematicaSectionCopy;
-import com.zergatul.cheatutils.schematics.WrapperRenderSectionRegion;
+import com.zergatul.cheatutils.modules.automation.schematica.render.SchematicaSectionCopy;
+import com.zergatul.cheatutils.modules.automation.schematica.render.WrapperRenderSectionRegion;
 import net.minecraft.client.renderer.chunk.RenderSectionRegion;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.Level;

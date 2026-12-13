@@ -7,6 +7,8 @@ import com.zergatul.cheatutils.common.events.PreRenderTooltipEvent;
 import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.configs.ShulkerTooltipConfig;
 import com.zergatul.cheatutils.utils.ItemUtils;
+import com.zergatul.cheatutils.web.SimpleModuleConfigWebApi;
+import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -48,6 +50,8 @@ public class ShulkerTooltip {
         Events.PostRenderTooltip.add(this::onPostRenderTooltip);
         Events.AfterScreenRendered.add(this::onAfterScreenRendered);
         Events.ContainerCalculateHoveredSlot.add(this::onCalculateHoveredSlot);
+
+        WebApiRegistry.INSTANCE.register(new WebApi());
     }
 
     private void onPreRenderTooltip(PreRenderTooltipEvent event) {
@@ -243,5 +247,22 @@ public class ShulkerTooltip {
     private void clearLocked() {
         locked = false;
         lockedStack = null;
+    }
+
+    private static final class WebApi extends SimpleModuleConfigWebApi<ShulkerTooltipConfig> {
+
+        public WebApi() {
+            super("shulker-tooltip", ShulkerTooltipConfig.class);
+        }
+
+        @Override
+        protected ShulkerTooltipConfig getConfig() {
+            return ConfigStore.instance.getConfig().shulkerTooltipConfig;
+        }
+
+        @Override
+        protected void setConfig(ShulkerTooltipConfig config) {
+            ConfigStore.instance.getConfig().shulkerTooltipConfig = config;
+        }
     }
 }

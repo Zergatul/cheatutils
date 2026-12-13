@@ -1,6 +1,6 @@
 package com.zergatul.cheatutils.extensions;
 
-import com.zergatul.cheatutils.schematics.SchematicaSectionCopy;
+import com.zergatul.cheatutils.modules.automation.schematica.render.SchematicaSectionCopy;
 import net.minecraft.world.level.BlockAndTintGetter;
 
 public interface RenderSectionRegionExtension {

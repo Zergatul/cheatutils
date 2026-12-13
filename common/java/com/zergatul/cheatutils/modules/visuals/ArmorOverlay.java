@@ -1,5 +1,9 @@
 package com.zergatul.cheatutils.modules.visuals;
 
+import com.zergatul.cheatutils.configs.ArmorOverlayConfig;
+import com.zergatul.cheatutils.configs.ConfigStore;
+import com.zergatul.cheatutils.web.SimpleModuleConfigWebApi;
+import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -15,7 +19,7 @@ public class ArmorOverlay {
     private final Minecraft mc = Minecraft.getInstance();
 
     private ArmorOverlay() {
-
+        WebApiRegistry.INSTANCE.register(new WebApi());
     }
 
     public void render(GuiGraphics graphics, Player player, int left, int top) {
@@ -31,5 +35,22 @@ public class ArmorOverlay {
     private void renderItem(GuiGraphics graphics, ItemStack itemStack, int left, int top) {
         graphics.renderItem(itemStack, left, top);
         graphics.renderItemDecorations(mc.font, itemStack, left, top);
+    }
+
+    private static final class WebApi extends SimpleModuleConfigWebApi<ArmorOverlayConfig> {
+
+        public WebApi() {
+            super("armor-overlay", ArmorOverlayConfig .class);
+        }
+
+        @Override
+        protected ArmorOverlayConfig getConfig() {
+            return ConfigStore.instance.getConfig().armorOverlayConfig;
+        }
+
+        @Override
+        protected void setConfig(ArmorOverlayConfig config) {
+            ConfigStore.instance.getConfig().armorOverlayConfig = config;
+        }
     }
 }

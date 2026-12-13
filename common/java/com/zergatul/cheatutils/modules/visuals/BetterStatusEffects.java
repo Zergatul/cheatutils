@@ -2,8 +2,11 @@ package com.zergatul.cheatutils.modules.visuals;
 
 import com.google.common.collect.Ordering;
 import com.zergatul.cheatutils.configs.ConfigStore;
+import com.zergatul.cheatutils.configs.StatusEffectsConfig;
 import com.zergatul.cheatutils.mixins.common.accessors.GuiAccessor;
 import com.zergatul.cheatutils.modules.Module;
+import com.zergatul.cheatutils.web.SimpleModuleConfigWebApi;
+import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
@@ -22,7 +25,7 @@ public class BetterStatusEffects implements Module {
     private final Minecraft mc = Minecraft.getInstance();
 
     private BetterStatusEffects() {
-
+        WebApiRegistry.INSTANCE.register(new WebApi());
     }
 
     public void render(GuiGraphics graphics, Player player, int y) {
@@ -69,6 +72,23 @@ public class BetterStatusEffects implements Module {
             graphics.drawString(mc.font, duration, textLeft, textTop, -1);
 
             left += 25;
+        }
+    }
+
+    private static final class WebApi extends SimpleModuleConfigWebApi<StatusEffectsConfig> {
+
+        public WebApi() {
+            super("status-effects", StatusEffectsConfig.class);
+        }
+
+        @Override
+        protected StatusEffectsConfig getConfig() {
+            return ConfigStore.instance.getConfig().statusEffectsConfig;
+        }
+
+        @Override
+        protected void setConfig(StatusEffectsConfig config) {
+            ConfigStore.instance.getConfig().statusEffectsConfig = config;
         }
     }
 }

@@ -18,9 +18,8 @@ import com.zergatul.cheatutils.scripting.workspace.ScriptRef;
 import com.zergatul.cheatutils.scripting.workspace.ScriptSaveResult;
 import com.zergatul.cheatutils.scripting.workspace.ScriptWorkspace;
 import com.zergatul.cheatutils.scripting.workspace.slots.MultiScriptSlot;
-import com.zergatul.cheatutils.webui.ConfigHttpServer;
+import com.zergatul.cheatutils.web.WebServer;
 import com.zergatul.cheatutils.wrappers.ClassRemapper;
-import com.zergatul.scripting.DiagnosticMessage;
 import net.minecraft.world.level.block.state.BlockState;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -29,7 +28,6 @@ import org.jspecify.annotations.Nullable;
 import java.awt.*;
 import java.io.*;
 import java.util.ArrayList;
-import java.util.List;
 
 public class ConfigStore {
 
@@ -151,10 +149,12 @@ public class ConfigStore {
         config.hitboxSizeConfig.validate();
         config.coreConfig.validate();
         config.blockEntityDistance.validate();
+        config.pigHackConfig.validate();
+        config.elytraTunnelConfig.validate();
 
         config.blocks.refreshMap();
 
-        ConfigHttpServer.instance.onConfigUpdated();
+        WebServer.instance.onConfigUpdated();
         EntityTitle.instance.onTitleFontChange();
         EntityTitle.instance.onEnchantmentFontChange();
         WorldMarkers.instance.onFontChange();
