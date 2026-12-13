@@ -8,14 +8,13 @@ import com.zergatul.cheatutils.collections.ImmutableList;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.configs.EntityEspConfig;
-import com.zergatul.cheatutils.font.StylizedText;
 import com.zergatul.cheatutils.mixins.common.accessors.RenderSetupAccessor;
 import com.zergatul.cheatutils.mixins.common.accessors.RenderTypeAccessor;
 import com.zergatul.cheatutils.modules.Module;
+import com.zergatul.cheatutils.modules.esp.entity.EntityEspScriptRuntime;
 import com.zergatul.cheatutils.modules.utilities.RenderUtilities;
 import com.zergatul.cheatutils.render.*;
 import com.zergatul.cheatutils.common.events.RenderWorldLastEvent;
-import com.zergatul.cheatutils.scripting.modules.EntityEspEvent;
 import com.zergatul.cheatutils.utils.ColorUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -29,7 +28,6 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
-import java.util.function.Predicate;
 
 import static com.zergatul.cheatutils.render.GlHelper.getGlTexture;
 
@@ -40,12 +38,14 @@ public class EntityEsp implements Module {
     private final Minecraft mc = Minecraft.getInstance();
     private final Map<EntityEspConfig, List<EntityTypeVertexConsumerEntry>> outlineVertexConsumers = new HashMap<>();
     private final Map<EntityEspConfig, List<EntityTypeVertexConsumerEntry>> overlayVertexConsumers = new HashMap<>();
-    private final Map<EntityScriptResultKey, EntityScriptResult> scriptResults = new HashMap<>();
+    private final EntityEspScriptRuntime scriptRuntime;
     private boolean enabled = true;
 
     private EntityEsp() {
         Events.BeforeRenderWorld.add(this::onBeforeRender);
         Events.AfterRenderWorld.add(this::render);
+
+        this.scriptRuntime = EntityEspScriptRuntime.INSTANCE;
     }
 
     public boolean isEnabled() {
@@ -57,7 +57,7 @@ public class EntityEsp implements Module {
     }
 
     private void onBeforeRender() {
-        scriptResults.clear();
+        scriptRuntime.clearScriptResults();
     }
 
     public EntityRenderParameters getEntityRenderParameters(Entity entity) {
@@ -183,19 +183,6 @@ public class EntityEsp implements Module {
         return null;
     }
 
-    public StylizedText getTitleOverride(EntityEspConfig config, Entity entity) {
-        if (!config.scriptEnabled || config.script == null) {
-            return null;
-        }
-
-        EntityScriptResult result = scriptResults.get(new EntityScriptResultKey(entity.getId(), config));
-        if (result != null) {
-            return result.title;
-        }
-
-        return executeScript(config, entity).title;
-    }
-
     private void render(RenderWorldLastEvent event) {
         assert mc.level != null && mc.player != null;
 
@@ -275,7 +262,7 @@ public class EntityEsp implements Module {
                             distanceSqr < c.getTracerMaxDistanceSqr()).findFirst().orElse(null);
 
             if (config != null && !isTracerDisabledFromScript(config, entity)) {
-                Integer colorOverrideBoxed = getTracerColorOverride(config, entity);
+                Integer colorOverrideBoxed = scriptRuntime.getTracerColorOverride(config, entity);
                 float r, g, b, a;
                 if (colorOverrideBoxed == null) {
                     r = config.tracerColor.getRed() / 255f;
@@ -424,96 +411,19 @@ public class EntityEsp implements Module {
     }
 
     private boolean isCollisionBoxDisabledFromScript(EntityEspConfig config, Entity entity) {
-        return getBooleanFromScript(config, entity, result -> result.collisionBoxDisabled);
+        return scriptRuntime.getBooleanFromScript(config, entity, result -> result.collisionBoxDisabled);
     }
 
     private boolean isTracerDisabledFromScript(EntityEspConfig config, Entity entity) {
-        return getBooleanFromScript(config, entity, result -> result.tracerDisabled);
+        return scriptRuntime.getBooleanFromScript(config, entity, result -> result.tracerDisabled);
     }
 
     private boolean isOverlayDisabledFromScript(EntityEspConfig config, Entity entity) {
-        return getBooleanFromScript(config, entity, result -> result.overlayDisabled);
+        return scriptRuntime.getBooleanFromScript(config, entity, result -> result.overlayDisabled);
     }
 
     private boolean isOutlineDisabledFromScript(EntityEspConfig config, Entity entity) {
-        return getBooleanFromScript(config, entity, result -> result.outlineDisabled);
-    }
-
-    private Integer getTracerColorOverride(EntityEspConfig config, Entity entity) {
-        if (!config.scriptEnabled || config.script == null) {
-            return null;
-        }
-
-        EntityScriptResult result = scriptResults.get(new EntityScriptResultKey(entity.getId(), config));
-        if (result != null) {
-            return result.tracerColorOverride;
-        } else {
-            return executeScript(config, entity).tracerColorOverride;
-        }
-    }
-
-    private boolean getBooleanFromScript(EntityEspConfig config, Entity entity, Predicate<EntityScriptResult> predicate) {
-        if (!config.scriptEnabled || config.script == null) {
-            return false;
-        }
-
-        EntityScriptResult result = scriptResults.get(new EntityScriptResultKey(entity.getId(), config));
-        if (result != null) {
-            return predicate.test(result);
-        }
-
-        return predicate.test(executeScript(config, entity));
-    }
-
-    private EntityScriptResult executeScript(EntityEspConfig config, Entity entity) {
-        assert config.script != null;
-
-        EntityScriptResult result = new EntityScriptResult(entity.getId(), config);
-        scriptResults.put(new EntityScriptResultKey(entity.getId(), config), result);
-        config.script.accept(entity.getId(), new EntityEspEvent(result));
-        return result;
-    }
-
-    public static class EntityScriptResult {
-
-        public final int id;
-        public final EntityEspConfig config;
-        public boolean tracerDisabled;
-        public boolean outlineDisabled;
-        public boolean overlayDisabled;
-        public boolean collisionBoxDisabled;
-        public StylizedText title;
-        public Integer tracerColorOverride;
-
-        public EntityScriptResult(int id, EntityEspConfig config) {
-            this.id = id;
-            this.config = config;
-        }
-    }
-
-    private static class EntityScriptResultKey {
-
-        private final int id;
-        private final EntityEspConfig config;
-
-        public EntityScriptResultKey(int id, EntityEspConfig config) {
-            this.id = id;
-            this.config = config;
-        }
-
-        @Override
-        public boolean equals(Object obj) {
-            if (obj instanceof EntityScriptResultKey other) {
-                return other.id == id && other.config == config;
-            } else {
-                return false;
-            }
-        }
-
-        @Override
-        public int hashCode() {
-            return 31 * id + config.hashCode();
-        }
+        return scriptRuntime.getBooleanFromScript(config, entity, result -> result.outlineDisabled);
     }
 
     private static class BufferVertexConsumer implements VertexConsumer {

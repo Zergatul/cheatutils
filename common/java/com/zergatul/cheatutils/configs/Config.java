@@ -75,4 +75,5 @@ public class Config {
     public AutoToolConfig autoTool = new AutoToolConfig();
     public BlockEntityDistanceConfig blockEntityDistance = new BlockEntityDistanceConfig();
     public AirPlaceConfig airPlaceConfig = new AirPlaceConfig();
+    public McpServerConfig mcpServerConfig = new McpServerConfig();
 }

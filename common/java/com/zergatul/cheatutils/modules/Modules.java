@@ -105,7 +105,7 @@ public class Modules {
     }
 
     public static void registerKeyBindings() {
-        register(KeyBindingsController.instance);
+        register(KeyBindings.instance);
     }
 
     private static void register(Module module) {

@@ -1,10 +1,11 @@
 package com.zergatul.cheatutils.webui;
 
-import com.zergatul.cheatutils.concurrent.TickEndExecutor;
 import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.configs.EntityEspConfig;
-import com.zergatul.cheatutils.controllers.ScriptsController;
-import com.zergatul.scripting.compiler.InstanceCompilationResult;
+import com.zergatul.cheatutils.scripting.ScriptType;
+import com.zergatul.cheatutils.scripting.workspace.ScriptSaveResult;
+import com.zergatul.cheatutils.scripting.workspace.ScriptWorkspace;
+import com.zergatul.cheatutils.wrappers.ClassRemapper;
 
 public class EntityEspCodeApi extends ApiBase {
 
@@ -25,22 +26,8 @@ public class EntityEspCodeApi extends ApiBase {
             throw new ApiException("Cannot find entity config.", HttpResponseCodes.NOT_FOUND);
         }
 
-        if (request.code == null || request.code.isBlank()) {
-            TickEndExecutor.instance.execute(() -> {
-                config.code = null;
-                config.script = null;
-                ConfigStore.instance.requestWrite();
-            });
-            return "{ \"ok\": true }";
-        }
-
-        InstanceCompilationResult result = ScriptsController.instance.compileEntityEsp(request.code);
+        ScriptSaveResult result = ScriptWorkspace.INSTANCE.get(ScriptType.ENTITY_ESP).save(ClassRemapper.fromObf(request.clazz.getName()), request.code);
         if (result.isSuccess()) {
-            TickEndExecutor.instance.execute(() -> {
-                config.code = request.code;
-                config.script = result.getProgram();
-                ConfigStore.instance.requestWrite();
-            });
             return "{ \"ok\": true }";
         } else {
             return gson.toJson(result.getDiagnostics());

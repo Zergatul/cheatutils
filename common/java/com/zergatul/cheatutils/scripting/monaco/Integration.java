@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
+import com.zergatul.cheatutils.scripting.ScriptCompilerRegistry;
 import com.zergatul.cheatutils.scripting.ScriptType;
 import com.zergatul.cheatutils.utils.ClassPathExplorer;
 import com.zergatul.cheatutils.utils.ColorUtils;
@@ -39,7 +40,7 @@ import java.util.regex.Pattern;
 public class Integration {
 
     public void attach(HttpServer server, String prefix) {
-        CompilationParametersResolver resolver = type -> ScriptType.valueOf(type).createParameters();
+        CompilationParametersResolver resolver = type -> ScriptCompilerRegistry.INSTANCE.getParameters(ScriptType.valueOf(type));
 
         TypeDisplayFormatter typeFormatter = new TypeDisplayFormatter(clazz ->
                 clazz.getName().startsWith("com.zergatul.cheatutils.scripting") ? clazz.getSimpleName() : clazz.getName());
