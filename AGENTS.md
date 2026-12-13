@@ -10,6 +10,16 @@ There is no root Gradle build; `universal` merges the loader-specific artifacts 
 
 Main feature of CheatUtils is scripting system, that allows users to customize different things of the mod itself, or Minecraft as a whole.
 
+## Minecraft sources
+
+Read decompiled Minecraft sources directly from these project-local JARs. Use Fabric for vanilla code and the corresponding patched JAR for loader-specific behavior. Paths are relative to the repository root.
+
+- **Fabric** (Loom) `fabric/.gradle/loom-cache/minecraftMaven/net/minecraft/minecraft-merged-*/26.4/*-sources.jar`
+- **Forge** (ForgeGradle) `forge/.gradle/mavenizer/repo/net/minecraftforge/forge/26.4-*/*-sources.jar`
+- **NeoForge** (ModDevGradle) `neoforge/build/moddev/artifacts/minecraft-patched-26.4.*-sources.jar`
+
+Old versions can coexist. Match the loader's `gradle.properties` (`minecraft_version`, plus `forge_version` or `neo_version` where applicable). If multiple Fabric hashes match, use the one on the compile classpath. If sources are missing, run `.\gradlew.bat genSources` for Fabric or sync the Forge or NeoForge Gradle project, following the Gradle rules below.
+
 ## Design Guidelines
 
 Module configs under `com/zergatul/cheatutils/configs/modules` quite often allow unreasonably high or low values, that will never work even in vanilla Minecraft. Do not restrict configuration values solely to vanilla or typical anti-cheat limits. Allow experimentation; add validation where needed for internal correctness.
