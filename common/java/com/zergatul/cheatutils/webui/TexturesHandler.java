@@ -2,7 +2,7 @@ package com.zergatul.cheatutils.webui;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
-import com.zergatul.cheatutils.concurrent.TickEndExecutor;
+import com.zergatul.cheatutils.concurrent.ClientTickEndExecutor;
 import com.zergatul.cheatutils.render.gl.TextureUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
@@ -23,7 +23,7 @@ public class TexturesHandler implements HttpHandler {
         AbstractTexture texture = textureManager.getTexture(location);
 
         CompletableFuture<byte[]> pngFuture = new CompletableFuture<>();
-        TickEndExecutor.instance.execute(() -> {
+        ClientTickEndExecutor.instance.execute(() -> {
             try {
                 pngFuture.complete(TextureUtils.toPng(texture));
             } catch (IOException e) {

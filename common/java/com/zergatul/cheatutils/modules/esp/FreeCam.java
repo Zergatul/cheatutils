@@ -60,7 +60,7 @@ public class FreeCam implements Module {
 
     private FreeCam() {
         Events.PlayerTurnByMouse.add(this::onPlayerTurnByMouse);
-        Events.ClientTickStart.add(this::onClientTickStart);
+        Events.InGameTickStart.add(this::onClientTickStart);
         Events.RenderTickStart.add(this::onRenderTickStart);
         Events.AfterRenderWorld.add(this::onRenderWorldLast);
         Events.LevelUnload.add(this::onWorldUnload);

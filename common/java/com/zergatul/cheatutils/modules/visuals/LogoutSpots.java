@@ -34,7 +34,7 @@ public class LogoutSpots implements Module {
         Events.ClientPlayerLoggingIn.add(this::onPlayerLoggingIn);
         Events.DimensionChange.add(this::onDimensionChanged);
         Events.PlayerInfoUpdated.add(this::onPlayerInfoUpdated);
-        Events.ClientTickEnd.add(this::onClientTickEnd);
+        Events.InGameTickEnd.add(this::onClientTickEnd);
         Events.AfterRenderWorld.add(this::onAfterRenderWorld); // move before other ESPs?
     }
 

@@ -1,9 +1,6 @@
 package com.zergatul.cheatutils.modules;
 
-import com.zergatul.cheatutils.concurrent.AfterPlayerAiStepExecutor;
-import com.zergatul.cheatutils.concurrent.AfterSendPlayerPosExecutor;
-import com.zergatul.cheatutils.concurrent.PreRenderGuiExecutor;
-import com.zergatul.cheatutils.concurrent.TickEndExecutor;
+import com.zergatul.cheatutils.concurrent.*;
 import com.zergatul.cheatutils.controllers.*;
 import com.zergatul.cheatutils.font.FontBackendHolders;
 import com.zergatul.cheatutils.modules.automation.*;
@@ -86,7 +83,8 @@ public class Modules {
         register(AirPlace.instance);
         register(ContainerSummary.instance);
 
-        register(TickEndExecutor.instance);
+        register(ClientTickEndExecutor.instance);
+        register(InGameTickEndExecutor.instance);
 
         // new order independent modules
         //==========================================
