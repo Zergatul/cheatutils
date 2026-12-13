@@ -68,15 +68,7 @@ sourceSets {
 
 sourceSets.main.compileClasspath += sourceSets.compatStubs.output
 
-// runClientGameTest launches the full client in build/run/clientGameTest.
-fabricApi {
-    configureTests {
-        createSourceSet = true
-        modId = 'cheatutils-gametest'
-        enableGameTests = false
-        enableClientGameTests = true
-    }
-}
+apply from: 'gametest.gradle'
 
 configurations {
     // Loom adds Minecraft to test classpaths only
