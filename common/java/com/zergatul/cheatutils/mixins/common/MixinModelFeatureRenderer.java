@@ -41,7 +41,7 @@ public abstract class MixinModelFeatureRenderer {
             return;
         }
 
-        if (!EntityEsp.instance.isGoodRenderTypeForOverlays(renderType)) {
+        if (!EntityEsp.INSTANCE.isGoodRenderTypeForOverlays(renderType)) {
             return;
         }
 
@@ -49,7 +49,7 @@ public abstract class MixinModelFeatureRenderer {
         if (modelSubmission.sprite() != null) {
             texture = modelSubmission.sprite().atlasLocation();
         } else {
-            texture = EntityEsp.instance.getTextureFromRenderType(renderType).orElse(null);
+            texture = EntityEsp.INSTANCE.getTextureFromRenderType(renderType).orElse(null);
         }
 
         if (texture == null) {
@@ -57,7 +57,7 @@ public abstract class MixinModelFeatureRenderer {
         }
 
         if (parameters.outlineConfig() != null) {
-            VertexConsumer consumer = EntityEsp.instance.getOutlineVertexConsumer(parameters.outlineConfig(), texture);
+            VertexConsumer consumer = EntityEsp.INSTANCE.getOutlineVertexConsumer(parameters.outlineConfig(), texture);
             modelSubmission.model().renderToBuffer(
                     this.poseStack,
                     modelSubmission.sprite() != null ? modelSubmission.sprite().wrap(consumer) : consumer,
@@ -67,7 +67,7 @@ public abstract class MixinModelFeatureRenderer {
         }
 
         if (parameters.overlayConfig() != null) {
-            VertexConsumer consumer = EntityEsp.instance.getOverlayVertexConsumer(parameters.overlayConfig(), texture);
+            VertexConsumer consumer = EntityEsp.INSTANCE.getOverlayVertexConsumer(parameters.overlayConfig(), texture);
             modelSubmission.model().renderToBuffer(
                     this.poseStack,
                     modelSubmission.sprite() != null ? modelSubmission.sprite().wrap(consumer) : consumer,

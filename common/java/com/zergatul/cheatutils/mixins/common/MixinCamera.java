@@ -24,10 +24,10 @@ public abstract class MixinCamera {
             method = "setup",
             cancellable = true)
     private void onSetup(Level level, Entity entity, boolean detached, boolean mirrored, float partialTicks, CallbackInfo info) {
-        FreeCam controller = FreeCam.instance;
-        if (FreeCam.instance.isActive()) {
-            setRotation(controller.getYRot(), controller.getXRot());
-            setPosition(controller.getX(), controller.getY(), controller.getZ());
+        FreeCam freeCam = FreeCam.INSTANCE;
+        if (freeCam.isActive()) {
+            setRotation(freeCam.getYRot(), freeCam.getXRot());
+            setPosition(freeCam.getX(), freeCam.getY(), freeCam.getZ());
             info.cancel();
         }
     }

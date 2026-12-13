@@ -34,7 +34,7 @@ public abstract class MixinLevelRenderer {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;cullTerrain(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;Z)V"),
             index = 2)
     private boolean onCallSetupRender(boolean isSpectator) {
-        if (FreeCam.instance.isActive()) {
+        if (FreeCam.INSTANCE.isActive()) {
             return true;
         } else {
             return isSpectator;
@@ -94,7 +94,7 @@ public abstract class MixinLevelRenderer {
             at = @At(value = "STORE"),
             ordinal = 0)
     private EntityRenderState onModifyEntityRenderState(EntityRenderState state) {
-        ((EntityRenderStateExtension) state).setParameters_CU(EntityEsp.instance.getEntityRenderParameters(currentRenderedEntity_CU));
+        ((EntityRenderStateExtension) state).setParameters_CU(EntityEsp.INSTANCE.getEntityRenderParameters(currentRenderedEntity_CU));
         currentRenderedEntity_CU = null;
         return state;
     }

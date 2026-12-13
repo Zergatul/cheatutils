@@ -1,50 +1,63 @@
 package com.zergatul.cheatutils;
 
-import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.features.Features;
-import com.zergatul.cheatutils.font.SystemFonts;
-import com.zergatul.cheatutils.modules.Modules;
-import com.zergatul.cheatutils.modules.utilities.*;
+import com.mojang.datafixers.util.Either;
+import com.zergatul.cheatutils.common.ModLifecycle;
+import com.zergatul.cheatutils.common.events.GatherTooltipComponentsEvent;
 import com.zergatul.cheatutils.utils.DebugScreenExtensions;
-import com.zergatul.cheatutils.web.WebServer;
-import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent;
-import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraft.network.chat.Component;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
+import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.RegisterDebugEntriesEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RenderTooltipEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 
-@SuppressWarnings("unused")
-@Mod(ModMain.MODID)
-public class ModMain {
+import java.util.ArrayList;
+import java.util.List;
 
-    public static final String MODID = "cheatutils";
-    public static final Logger LOGGER = LogManager.getLogger(ModMain.class);
+import static com.zergatul.cheatutils.common.Events.*;
 
-    public ModMain(IEventBus bus, ModContainer container) {
-        bus.addListener(this::onCommonSetup);
-        bus.addListener(this::onLoadComplete);
-        bus.addListener(this::onRegisterKeybindings);
-    }
+/** Constructed before Minecraft exists: only adds listeners. */
+@Mod(Constants.MOD_ID)
+public final class ModMain {
 
-    private void onCommonSetup(final FMLCommonSetupEvent event) {
-        Modules.register();
-        Features.register();
+    public ModMain(IEventBus modBus) {
+        modBus.addListener(ModMain::onRegisterKeyMappings);
+        modBus.addListener(ModMain::onRegisterDebugEntries);
         NeoForge.EVENT_BUS.register(new NeoForgeEvents());
-        DebugScreenExtensions.register();
     }
 
-    private void onLoadComplete(final FMLLoadCompleteEvent event) {
-        SystemFonts.initAsync();
-        Profiles.instance.init();
-        WebServer.instance.start();
+    private static void onRegisterKeyMappings(final RegisterKeyMappingsEvent event) {
+        ModLifecycle.registerKeyMappings(event::register);
     }
 
-    private void onRegisterKeybindings(final RegisterKeyMappingsEvent event) {
-        Modules.registerKeyBindings();
-        Events.RegisterKeyBindings.trigger(event::register);
+    private static void onRegisterDebugEntries(final RegisterDebugEntriesEvent event) {
+        DebugScreenExtensions.register(event::register);
+    }
+
+    private static class NeoForgeEvents {
+
+        @SubscribeEvent
+        public void onPreRenderTooltip(RenderTooltipEvent.GatherComponents event) {
+            List<Component> list = new ArrayList<>();
+            GatherTooltipComponents.trigger(new GatherTooltipComponentsEvent(event.getItemStack(), list));
+            list.forEach(c -> event.getTooltipElements().add(Either.left(c)));
+        }
+
+        @SubscribeEvent
+        public void onChunkLoad(ChunkEvent.Load event) {
+            if (event.getLevel().isClientSide()) {
+                RawChunkLoaded.trigger(event.getChunk());
+            }
+        }
+
+        @SubscribeEvent
+        public void onChunkUnload(ChunkEvent.Unload event) {
+            if (event.getLevel().isClientSide()) {
+                RawChunkUnloaded.trigger(event.getChunk());
+            }
+        }
     }
 }

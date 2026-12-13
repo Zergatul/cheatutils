@@ -1,7 +1,6 @@
 package com.zergatul.cheatutils.chunkoverlays;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.zergatul.cheatutils.ModMain;
 import com.zergatul.cheatutils.concurrent.ClientTickEndExecutor;
 import com.zergatul.cheatutils.controllers.BlockEventsProcessor;
 import com.zergatul.cheatutils.utils.Dimension;
@@ -11,6 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import org.apache.logging.log4j.LogManager;
 import org.joml.Matrix4f;
 
 import java.io.IOException;
@@ -35,9 +35,9 @@ public abstract class AbstractChunkOverlay {
     }
 
     public final void onEnabledChanged() {
-        ClientTickEndExecutor.instance.execute(() -> {
+        ClientTickEndExecutor.INSTANCE.execute(() -> {
             if (isEnabled()) {
-                AtomicReferenceArray<LevelChunk> chunks = BlockEventsProcessor.instance.getRawChunks();
+                AtomicReferenceArray<LevelChunk> chunks = BlockEventsProcessor.INSTANCE.getRawChunks();
                 for (int i = 0; i < chunks.length(); i++) {
                     LevelChunk chunk = chunks.get(i);
                     if (chunk == null) {
@@ -133,7 +133,7 @@ public abstract class AbstractChunkOverlay {
             return NativeImage.read(stream);
         }
         catch (IOException e) {
-            ModMain.LOGGER.error(String.format("Cannot load image %s", filename), e);
+            LogManager.getLogger(AbstractChunkOverlay.class).error("Cannot load image {}", filename, e);
             return null;
         }
     }

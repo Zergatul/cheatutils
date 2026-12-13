@@ -43,6 +43,11 @@ public class RegistriesWrapper {
         }
 
         @Override
+        public Identifier getDefaultKey() {
+            return registry.getDefaultKey();
+        }
+
+        @Override
         public Collection<T> getValues() {
             return registry.keySet().stream().map(this::getValue).toList();
         }
@@ -58,6 +63,11 @@ public class RegistriesWrapper {
         @Override
         public T getValue(Identifier id) {
             return registry.getValue(id);
+        }
+
+        @Override
+        public Identifier getDefaultKey() {
+            return null;
         }
 
         @Override

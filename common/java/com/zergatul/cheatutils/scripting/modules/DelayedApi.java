@@ -20,12 +20,12 @@ public class DelayedApi {
         }
 
         ScriptActivation<?> owner = ScriptActivation.findOwner(action);
-        InGameTickEndExecutor.instance.waitTicks(ticks).thenRun(() -> {
+        InGameTickEndExecutor.INSTANCE.waitTicks(ticks).thenRun(() -> {
             if (owner == null) {
                 action.run();
             } else {
                 owner.run("delayed callback", action);
             }
-        }).whenComplete((value, throwable) -> ScriptRuntimeFailureHandler.instance.report("Delayed script callback failed.", throwable));
+        }).whenComplete((result, throwable) -> ScriptRuntimeFailureHandler.INSTANCE.report("Delayed script callback failed.", throwable));
     }
 }

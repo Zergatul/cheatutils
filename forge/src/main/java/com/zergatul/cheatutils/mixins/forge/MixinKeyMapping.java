@@ -10,7 +10,7 @@ public abstract class MixinKeyMapping implements IForgeKeyMapping {
 
     @Override
     public boolean isActive() {
-        if (InvMove.instance.shouldIgnoreForgeKeyContext((KeyMapping) (Object) this)) {
+        if (InvMove.INSTANCE.shouldIgnoreForgeKeyContext((KeyMapping) (Object) this)) {
             return true;
         } else {
             return IForgeKeyMapping.super.isActive();
@@ -19,7 +19,7 @@ public abstract class MixinKeyMapping implements IForgeKeyMapping {
 
     @Override
     public boolean isConflictContextAndModifierActive() {
-        if (InvMove.instance.shouldIgnoreForgeKeyContext((KeyMapping) (Object) this)) {
+        if (InvMove.INSTANCE.shouldIgnoreForgeKeyContext((KeyMapping) (Object) this)) {
             return true;
         } else {
             return IForgeKeyMapping.super.isConflictContextAndModifierActive();

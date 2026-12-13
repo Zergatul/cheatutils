@@ -95,7 +95,7 @@ public class TableElement implements Element {
     public void render(RenderingContext context) {
         if (borderWidth > 0) {
             MainFrameBuffer.bind();
-            Color2dRenderer renderer = RenderUtilities.instance.getColor2dRenderer();
+            Color2dRenderer renderer = RenderUtilities.INSTANCE.getColor2dRenderer();
             renderer.begin();
 
             int yCursor = y;

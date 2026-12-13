@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.wrappers;
 
 import com.zergatul.cheatutils.common.WrappedRegistry;
+import net.minecraft.core.DefaultedRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -39,6 +40,11 @@ public class RegistriesWrapper {
         @Override
         public T getValue(Identifier id) {
             return registry.getValue(id);
+        }
+
+        @Override
+        public Identifier getDefaultKey() {
+            return registry instanceof DefaultedRegistry<T> defaulted ? defaulted.getDefaultKey() : null;
         }
 
         @Override

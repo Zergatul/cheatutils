@@ -11,7 +11,7 @@ public class Primitives {
         float g = (float) (color >> 8 & 255) / 255.0F;
         float b = (float) (color & 255) / 255.0F;
 
-        Color2dRenderer renderer = RenderUtilities.instance.getColor2dRenderer();
+        Color2dRenderer renderer = RenderUtilities.INSTANCE.getColor2dRenderer();
         renderer.begin();
         renderer.rect(x, y, width, height, r, g, b, a);
         renderer.end(matrix);

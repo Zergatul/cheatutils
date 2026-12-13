@@ -6,8 +6,10 @@ import com.mojang.blaze3d.vertex.VertexFormatElement;
 import com.zergatul.cheatutils.collections.FloatList;
 import com.zergatul.cheatutils.collections.ImmutableList;
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.EntityEspConfig;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.Settings;
+import com.zergatul.cheatutils.configs.modules.EntityEspConfig;
+import com.zergatul.cheatutils.configs.modules.EntityEspEntry;
 import com.zergatul.cheatutils.mixins.common.accessors.RenderSetupAccessor;
 import com.zergatul.cheatutils.mixins.common.accessors.RenderTypeAccessor;
 import com.zergatul.cheatutils.modules.Module;
@@ -35,11 +37,12 @@ import static com.zergatul.cheatutils.render.GlHelper.getGlTexture;
 
 public class EntityEsp implements Module {
 
-    public static final EntityEsp instance = new EntityEsp();
+    public static final EntityEsp INSTANCE = new EntityEsp();
 
     private final Minecraft mc = Minecraft.getInstance();
-    private final Map<EntityEspConfig, List<EntityTypeVertexConsumerEntry>> outlineVertexConsumers = new HashMap<>();
-    private final Map<EntityEspConfig, List<EntityTypeVertexConsumerEntry>> overlayVertexConsumers = new HashMap<>();
+    private final SettingHandle<EntityEspConfig> settings = Settings.get(EntityEspConfig.class);
+    private final Map<EntityEspEntry, List<EntityTypeVertexConsumerEntry>> outlineVertexConsumers = new IdentityHashMap<>();
+    private final Map<EntityEspEntry, List<EntityTypeVertexConsumerEntry>> overlayVertexConsumers = new IdentityHashMap<>();
     private final EntityEspScriptRuntime scriptRuntime;
     private boolean enabled = true;
 
@@ -53,6 +56,10 @@ public class EntityEsp implements Module {
         WebApiRegistry.INSTANCE.register(new CodeWebApi());
 
         this.scriptRuntime = EntityEspScriptRuntime.INSTANCE;
+    }
+
+    public SettingHandle<EntityEspConfig> getSettings() {
+        return settings;
     }
 
     public boolean isEnabled() {
@@ -72,11 +79,11 @@ public class EntityEsp implements Module {
             return EntityRenderParameters.EMPTY;
         }
 
-        EntityEspConfig outlineConfig = null;
-        EntityEspConfig overlayConfig = null;
+        EntityEspEntry outlineConfig = null;
+        EntityEspEntry overlayConfig = null;
 
-        for (EntityEspConfig config : ConfigStore.instance.getConfig().entities.configs) {
-            if (!config.enabled) {
+        for (EntityEspEntry config : settings.get().entries()) {
+            if (!config.enabled()) {
                 continue;
             }
 
@@ -86,7 +93,7 @@ public class EntityEsp implements Module {
 
             if (outlineConfig == null) {
                 boolean drawOutline = config.useModOutline() &&
-                        entity.distanceToSqr(mc.player) < config.getGlowMaxDistanceSqr() &&
+                        entity.distanceToSqr(mc.player) < config.getOutlineMaxDistanceSqr() &&
                         !isOutlineDisabledFromScript(config, entity);
                 if (drawOutline) {
                     outlineConfig = config;
@@ -94,7 +101,7 @@ public class EntityEsp implements Module {
             }
 
             if (overlayConfig == null) {
-                boolean drawOverlay = config.drawOverlay &&
+                boolean drawOverlay = config.drawOverlay() &&
                         entity.distanceToSqr(mc.player) < config.getOverlayMaxDistanceSqr() &&
                         !isOverlayDisabledFromScript(config, entity);
                 if (drawOverlay) {
@@ -137,7 +144,7 @@ public class EntityEsp implements Module {
         return true;
     }
 
-    public VertexConsumer getOutlineVertexConsumer(EntityEspConfig config, Identifier texture) {
+    public VertexConsumer getOutlineVertexConsumer(EntityEspEntry config, Identifier texture) {
         List<EntityTypeVertexConsumerEntry> entries = outlineVertexConsumers.computeIfAbsent(config, c -> new ArrayList<>());
         for (EntityTypeVertexConsumerEntry entry : entries) {
             if (entry.texture.equals(texture)) {
@@ -150,7 +157,7 @@ public class EntityEsp implements Module {
         return consumer;
     }
 
-    public VertexConsumer getOverlayVertexConsumer(EntityEspConfig config, Identifier texture) {
+    public VertexConsumer getOverlayVertexConsumer(EntityEspEntry config, Identifier texture) {
         List<EntityTypeVertexConsumerEntry> entries = overlayVertexConsumers.computeIfAbsent(config, c -> new ArrayList<>());
         for (EntityTypeVertexConsumerEntry entry : entries) {
             if (entry.texture.equals(texture)) {
@@ -163,28 +170,28 @@ public class EntityEsp implements Module {
         return consumer;
     }
 
-    public boolean shouldEntityGlow(Entity entity) {
+    public boolean shouldEntityHaveOutline(Entity entity) {
         if (!enabled || !EspGlobal.enabled) {
             return false;
         }
         if (mc.player == null) {
             return false;
         }
-        for (EntityEspConfig config : ConfigStore.instance.getConfig().entities.configs) {
-            if (config.useMinecraftOutline() && config.isValidEntity(entity) && entity.distanceToSqr(mc.player) < config.getGlowMaxDistanceSqr()) {
+        for (EntityEspEntry config : settings.get().entries()) {
+            if (config.useMinecraftOutline() && config.isValidEntity(entity) && entity.distanceToSqr(mc.player) < config.getOutlineMaxDistanceSqr()) {
                 return !isOutlineDisabledFromScript(config, entity);
             }
         }
         return false;
     }
 
-    public Integer getGlowColor(Entity entity) {
+    public Integer getOutlineColor(Entity entity) {
         if (!EspGlobal.enabled) {
             return null;
         }
-        for (EntityEspConfig config : ConfigStore.instance.getConfig().entities.configs) {
+        for (EntityEspEntry config : settings.get().entries()) {
             if (config.useMinecraftOutline() && config.isValidEntity(entity)) {
-                return config.glowColor.getRGB();
+                return config.outlineColor().getRGB();
             }
         }
         return null;
@@ -211,13 +218,13 @@ public class EntityEsp implements Module {
 
         MainFrameBuffer.bind();
 
-        LineRenderer lineRenderer = RenderUtilities.instance.getLineRenderer();
-        ThickLineRenderer thickLineRenderer = RenderUtilities.instance.getThickLineRenderer();
+        LineRenderer lineRenderer = RenderUtilities.INSTANCE.getLineRenderer();
+        ThickLineRenderer thickLineRenderer = RenderUtilities.INSTANCE.getThickLineRenderer();
 
         lineRenderer.begin(event, false);
         thickLineRenderer.begin(event, false);
 
-        ImmutableList<EntityEspConfig> list = ConfigStore.instance.getConfig().entities.configs;
+        ImmutableList<EntityEspEntry> list = settings.get().entries();
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (entity instanceof LocalPlayer) {
                 continue;
@@ -232,22 +239,22 @@ public class EntityEsp implements Module {
             double dz = entity.getZ() - playerZ;
             double distanceSqr = dx * dx + dy * dy + dz * dz;
 
-            EntityEspConfig config = list.stream().filter(c ->
-                    c.enabled &&
-                    c.drawOutline &&
+            EntityEspEntry bbConfig = list.stream().filter(c ->
+                    c.enabled() &&
+                    c.drawBoundingBox() &&
                     c.isValidEntity(entity) &&
-                    distanceSqr < c.getOutlineMaxDistanceSqr()).findFirst().orElse(null);
+                    distanceSqr < c.getBoundingBoxMaxDistanceSqr()).findFirst().orElse(null);
 
-            if (config != null && !isCollisionBoxDisabledFromScript(config, entity)) {
+            if (bbConfig != null && !isCollisionBoxDisabledFromScript(bbConfig, entity)) {
                 Vec3 pos = entity.getPosition(partialTicks);
                 AABB box = entity.getDimensions(entity.getPose()).makeBoundingBox(pos);
 
-                float r = config.outlineColor.getRed() / 255f;
-                float g = config.outlineColor.getGreen() / 255f;
-                float b = config.outlineColor.getBlue() / 255f;
-                float a = config.outlineColor.getAlpha() / 255f;
+                float r = bbConfig.boundingBoxColor().getRed() / 255f;
+                float g = bbConfig.boundingBoxColor().getGreen() / 255f;
+                float b = bbConfig.boundingBoxColor().getBlue() / 255f;
+                float a = bbConfig.boundingBoxColor().getAlpha() / 255f;
 
-                final int lineWidth = config.outlineWidth;
+                final float lineWidth = (float) bbConfig.boundingBoxWidth();
                 if (lineWidth == 1) {
                     lineRenderer.cuboid(
                             box.minX, box.minY, box.minZ,
@@ -262,20 +269,20 @@ public class EntityEsp implements Module {
                 }
             }
 
-            config = list.stream().filter(c ->
-                    c.enabled &&
-                            c.drawTracers &&
-                            c.clazz.isInstance(entity) &&
-                            distanceSqr < c.getTracerMaxDistanceSqr()).findFirst().orElse(null);
+            EntityEspEntry tracerConfig = list.stream().filter(c ->
+                    c.enabled() &&
+                    c.drawTracers() &&
+                    c.type().isInstance(entity) &&
+                    distanceSqr < c.getTracerMaxDistanceSqr()).findFirst().orElse(null);
 
-            if (config != null && !isTracerDisabledFromScript(config, entity)) {
-                Integer colorOverrideBoxed = scriptRuntime.getTracerColorOverride(config, entity);
+            if (tracerConfig != null && !isTracerDisabledFromScript(tracerConfig, entity)) {
+                Integer colorOverrideBoxed = scriptRuntime.getTracerColorOverride(tracerConfig, entity);
                 float r, g, b, a;
                 if (colorOverrideBoxed == null) {
-                    r = config.tracerColor.getRed() / 255f;
-                    g = config.tracerColor.getGreen() / 255f;
-                    b = config.tracerColor.getBlue() / 255f;
-                    a = config.tracerColor.getAlpha() / 255f;
+                    r = tracerConfig.tracerColor().getRed() / 255f;
+                    g = tracerConfig.tracerColor().getGreen() / 255f;
+                    b = tracerConfig.tracerColor().getBlue() / 255f;
+                    a = tracerConfig.tracerColor().getAlpha() / 255f;
                 } else {
                     int color = colorOverrideBoxed;
                     r = ColorUtils.r(color);
@@ -285,7 +292,7 @@ public class EntityEsp implements Module {
                 }
 
                 Vec3 pos = entity.getPosition(event.getTickDelta());
-                final int lineWidth = config.tracerWidth;
+                final float lineWidth = (float) tracerConfig.tracerWidth();
                 if (lineWidth == 1) {
                     lineRenderer.line(tracerX, tracerY, tracerZ, pos.x, pos.y, pos.z, r, g, b, a);
                 } else {
@@ -303,8 +310,8 @@ public class EntityEsp implements Module {
     }
 
     private void drawOverlays(RenderWorldLastEvent event) {
-        EntityOverlayRenderer renderer = RenderUtilities.instance.getEntityOverlayRenderer();
-        for (EntityEspConfig config: overlayVertexConsumers.keySet()) {
+        EntityOverlayRenderer renderer = RenderUtilities.INSTANCE.getEntityOverlayRenderer();
+        for (EntityEspEntry config : overlayVertexConsumers.keySet()) {
             renderer.begin();
 
             List<EntityTypeVertexConsumerEntry> entries = overlayVertexConsumers.get(config);
@@ -353,18 +360,18 @@ public class EntityEsp implements Module {
             }
 
             renderer.end(
-                    config.overlayColor.getRed() / 255f,
-                    config.overlayColor.getGreen() / 255f,
-                    config.overlayColor.getBlue() / 255f,
-                    config.overlayColor.getAlpha() / 255f);
+                    config.overlayColor().getRed() / 255f,
+                    config.overlayColor().getGreen() / 255f,
+                    config.overlayColor().getBlue() / 255f,
+                    config.overlayColor().getAlpha() / 255f);
         }
 
         overlayVertexConsumers.clear();
     }
 
     private void drawOutlines(RenderWorldLastEvent event) {
-        EntityOutlineRenderer renderer = RenderUtilities.instance.getEntityOutlineRenderer();
-        for (EntityEspConfig config: outlineVertexConsumers.keySet()) {
+        EntityOutlineRenderer renderer = RenderUtilities.INSTANCE.getEntityOutlineRenderer();
+        for (EntityEspEntry config : outlineVertexConsumers.keySet()) {
             renderer.begin();
 
             for (EntityTypeVertexConsumerEntry entry : outlineVertexConsumers.get(config)) {
@@ -408,28 +415,28 @@ public class EntityEsp implements Module {
             }
 
             renderer.end(
-                    config.glowColor.getRed() / 255f,
-                    config.glowColor.getGreen() / 255f,
-                    config.glowColor.getBlue() / 255f,
-                    config.glowColor.getAlpha() / 255f);
+                    config.outlineColor().getRed() / 255f,
+                    config.outlineColor().getGreen() / 255f,
+                    config.outlineColor().getBlue() / 255f,
+                    config.outlineColor().getAlpha() / 255f);
         }
 
         outlineVertexConsumers.clear();
     }
 
-    private boolean isCollisionBoxDisabledFromScript(EntityEspConfig config, Entity entity) {
+    private boolean isCollisionBoxDisabledFromScript(EntityEspEntry config, Entity entity) {
         return scriptRuntime.getBooleanFromScript(config, entity, result -> result.collisionBoxDisabled);
     }
 
-    private boolean isTracerDisabledFromScript(EntityEspConfig config, Entity entity) {
+    private boolean isTracerDisabledFromScript(EntityEspEntry config, Entity entity) {
         return scriptRuntime.getBooleanFromScript(config, entity, result -> result.tracerDisabled);
     }
 
-    private boolean isOverlayDisabledFromScript(EntityEspConfig config, Entity entity) {
+    private boolean isOverlayDisabledFromScript(EntityEspEntry config, Entity entity) {
         return scriptRuntime.getBooleanFromScript(config, entity, result -> result.overlayDisabled);
     }
 
-    private boolean isOutlineDisabledFromScript(EntityEspConfig config, Entity entity) {
+    private boolean isOutlineDisabledFromScript(EntityEspEntry config, Entity entity) {
         return scriptRuntime.getBooleanFromScript(config, entity, result -> result.outlineDisabled);
     }
 
@@ -487,7 +494,7 @@ public class EntityEsp implements Module {
         }
     }
 
-    public record EntityRenderParameters(EntityEspConfig outlineConfig, EntityEspConfig overlayConfig) {
+    public record EntityRenderParameters(EntityEspEntry outlineConfig, EntityEspEntry overlayConfig) {
         public static final EntityRenderParameters EMPTY = new EntityRenderParameters(null, null);
     }
 

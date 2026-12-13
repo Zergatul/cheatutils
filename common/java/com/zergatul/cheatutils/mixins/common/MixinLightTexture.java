@@ -13,6 +13,6 @@ public abstract class MixinLightTexture {
             method = "updateLightTexture",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;hasEffect(Lnet/minecraft/core/Holder;)Z", ordinal = 0))
     private boolean onOverrideNightVisionEffect(boolean original) {
-        return FullBright.instance.shouldFakeNighVision() || original;
+        return FullBright.INSTANCE.shouldFakeNighVision() || original;
     }
 }

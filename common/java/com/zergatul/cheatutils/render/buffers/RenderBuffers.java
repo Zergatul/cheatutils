@@ -39,7 +39,7 @@ public class RenderBuffers {
         framebufferSetup.run();
 
         if (color2d != null) {
-            Color2dRenderer renderer = RenderUtilities.instance.getColor2dRenderer();
+            Color2dRenderer renderer = RenderUtilities.INSTANCE.getColor2dRenderer();
             renderer.begin();
             renderer.fill(color2d.getList());
             renderer.end(matrix);
@@ -47,7 +47,7 @@ public class RenderBuffers {
         }
 
         if (hasTexColor2dData()) {
-            TextureColor2dRenderer renderer = RenderUtilities.instance.getTextureColor2dRenderer();
+            TextureColor2dRenderer renderer = RenderUtilities.INSTANCE.getTextureColor2dRenderer();
             IntIterator iterator = texColor2d.keySet().iterator();
             while (iterator.hasNext()) {
                 int textureId = iterator.nextInt();

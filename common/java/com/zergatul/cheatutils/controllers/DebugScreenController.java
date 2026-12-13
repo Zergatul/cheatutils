@@ -17,7 +17,7 @@ public class DebugScreenController {
     }
 
     public void onGetGameInformation(List<String> list) {
-        ProfilerSingleThreadExecutor executor = BlockEventsProcessor.instance.getExecutor();
+        ProfilerSingleThreadExecutor executor = BlockEventsProcessor.INSTANCE.getExecutor();
 
         list.add("");
         list.add("Cheat Utils");

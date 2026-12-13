@@ -31,8 +31,8 @@ public abstract class MixinKeyboardHandler {
             if (options.keyDebugModifier.matches(event)) {
                 return;
             }
-            if (this.minecraft.screen != null && InvMove.instance.shouldPassEvents(this.minecraft.screen)) {
-                if (InvMove.instance.isContainerScreenKey(key)) {
+            if (this.minecraft.screen != null && InvMove.INSTANCE.shouldPassEvents(this.minecraft.screen)) {
+                if (InvMove.INSTANCE.isContainerScreenKey(key)) {
                     return;
                 }
                 KeyMapping.set(key, true);

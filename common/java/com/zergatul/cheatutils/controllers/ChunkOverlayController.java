@@ -23,7 +23,7 @@ import static com.zergatul.cheatutils.render.GlHelper.getGlTexture;
 
 public class ChunkOverlayController {
 
-    public static final ChunkOverlayController instance = new ChunkOverlayController();
+    public static final ChunkOverlayController INSTANCE = new ChunkOverlayController();
 
     // store texture of 16x16 chunks
     private static final int SegmentSize = 16;
@@ -108,7 +108,7 @@ public class ChunkOverlayController {
                 float x = (segment.pos.x * 16 * SegmentSize - xc) * multiplier;
                 float y = (segment.pos.z * 16 * SegmentSize - zc) * multiplier;
 
-                Texture2dRenderer renderer = RenderUtilities.instance.getTexture2dRenderer();
+                Texture2dRenderer renderer = RenderUtilities.INSTANCE.getTexture2dRenderer();
                 renderer.begin();
                 renderer.rect(x, y, scale, scale);
                 renderer.end(matrix, getGlTexture(segment.texture.getTexture()).glId());

@@ -2,7 +2,7 @@
 
 ## Warning
 
-If you use download button on github, repository will not work since it is using git submodules.
+If you use download button on GitHub, repository will not work since it is using git submodules.
 
 To download repository with submodules use below command:
 
@@ -27,35 +27,39 @@ Now local website uses static files from this directory instead of mod resources
 
 ### Adding a module to the mod :-
 
-#### Step 1
+#### Step 1: Create your main class file.
 
-Create your main class file.
-This is where most of your modules code will be written.
+This is where most of your module code will be written.
 
-First, navigate to the modules folder located in `common/java/com/zergatul/cheatutils/modules`.
+First, navigate to the modules folder located in [`common/java/com/zergatul/cheatutils/modules`](common/java/com/zergatul/cheatutils/modules).
 Select the folder that best fits your module type.
 from here on, we will refer to a theoretical module named "AutoPearl", however you should follow the same naming conventions
 
-Create a new  file : `"AutoPearl.java"`.
+Create a new  file : [`AutoPearl.java`](common/java/com/zergatul/cheatutils/modules).
 
 the class should be in this format:
 
 ```java
+package com.zergatul.cheatutils.modules.automation;
 import com.zergatul.cheatutils.modules.Module;
 
 public class AutoPearl implements Module {
     public static final AutoPearl instance = new AutoPearl();
-    AutoPearl(){
+    private AutoPearl() {
 
     }
 }
 ```
+Make sure to add the line:
+`package com.zergatul.cheatutils.modules.<folder>;`  
+`<folder>` should be where your class file lives inside the [`modules`](./common/java/com/zergatul/cheatutils/modules) folder.
+in this example, we are putting this under automation:
+`package com.zergatul.cheatutils.modules.automation;`
 
-#### Step 2
+#### Step 2: Register your module in the mod.
 
-For the purposes of this explaination, it is assumed your module is named as "AutoPearl"
-Register your module in the mod.
-Navigate to `Modules.java` in the same directory.
+For the purposes of this explanation, it is assumed your module is named as "AutoPearl"
+Navigate to [`Modules.java`](./common/java/com/zergatul/cheatutils/modules/Modules.java)
 Add your module to the following function
 
 ```java
@@ -66,162 +70,215 @@ public static void register() {
 
 Make sure you place it in the right position, modules are initialized in the order listed here. This includes the order of their events added to EventsApi
 
-#### Step 3
+>[!NOTE]
+> This only applies to legacy modules that do not specify their own importance. Default importance for attached events is `0`
 
-Add your configuration class
+#### Step 3: Add your configuration class
 
-Navigate to `common/java/com/zergatul/cheatutils/configs`
+Module configurations are immutable records:
 
-create a new file `AutoPearlConfig.java`
+- Module configs live in [`configs/modules`](./common/java/com/zergatul/cheatutils/configs/modules). They are records implementing `ImmutableConfig`, with defaults and validation defined in the record itself.
+- [`Settings.java`](./common/java/com/zergatul/cheatutils/configs/Settings.java) lists every module config of a profile. Each one is saved in the profile JSON under its type name in camelCase: `AutoPearlConfig` is stored as `autoPearlConfig`. Modules access their values through `Settings.get(...)` and `SettingHandle<T>`.
+
+##### Immutable configs
+
+For a new module, create `AutoPearlConfig.java` in `configs/modules`:
 
 ```java
-package com.zergatul.cheatutils.configs;
+package com.zergatul.cheatutils.configs.modules;
 
-public class AutoPearlConfig extends ModuleConfig implements ValidatableConfig {
+import com.zergatul.cheatutils.configs.ImmutableConfig;
+import com.zergatul.cheatutils.configs.ToggleableConfig;
+import com.zergatul.cheatutils.utils.MathUtils;
 
-    AutoPearlConfig() {
+public record AutoPearlConfig(
+        boolean enabled,
+        double range
+) implements ImmutableConfig, ToggleableConfig<AutoPearlConfig> {
 
+    public AutoPearlConfig {
+        range = MathUtils.clamp(range, 1, 5);
     }
 
-    @Override
-    public void validate() {
-        return;
-    }
+    // <generated-code>
+    // </generated-code>
 }
 ```
 
-add your config validation inside the `validate()` function, this is where you will add limits to your variables, for example clampign the range of a value.
-If your API will be accessible from the scripting, it is highly recomended to include validation for any variables.
+Put validation and normalization in the compact constructor so they apply whenever a config is created, including updates and JSON loading. Keep nested values and collections immutable too. `ToggleableConfig<T>` is optional; use it when the module has an `enabled` component and needs the standard enable/disable behavior.
 
->[!NOTE]
-> In case if your module does not require validation, you can skip `implements ValidatableConfig` and the overriden `public void validate()` function. When doing this, also skip adding validation to [`Root.java`](#adding-a-module-to-the-mod--)
->
-> If your module does not require enable / disable, you can skip `extends ModuleConfig` as well. This also means you cannot use the `enabled` boolean or the `isEnabled()`  inherited functions. Keep this in mind when creating the website / code for it.
+Generate the `withX(...)` methods and nested `Builder` by running this command from the repository root:
 
-you can also add any more functions or values to change here.
-for example:
-
-```java
-public boolean bl1;
-public double db1;
+```bat
+.\fabric\gradlew.bat -p fabric generateImmutableConfigs
 ```
 
-and so on. These must be public, you can also use functions internally, however functions will not work with the website API.
-The  API directly changes variables.
+This task is manually triggered; compilation does not run it automatically. It scans Java files under `configs` (including `configs/modules`) and replaces the regions between `// <generated-code>` and `// </generated-code>` in marked records. Keep one record component per line and rerun it after changing components. The generated `withEnabled(...)` method also satisfies `ToggleableConfig<T>`.
 
-an example of a minimal config which does not need validation or enable variable:
-
+After this add static `defautls` method like this. Prefer `Builder` instead of calling public constructor directly. This way it is easier to understand parameters, when looking at git diffs, or simple non-IDE text editors:
 ```java
-    public class AutoPearlConfig {}
+public static AutoPearlConfig defaults() {
+    return new Builder()
+            .enabled(false)
+            .range(3)
+            .build();
+}
 ```
 
-Next, navigate to `Config.java`, located in the same directory.
+The public static `defaults()` method supplies the initial configuration. [`ImmutableConfigAdapterFactory`](./common/java/com/zergatul/cheatutils/configs/adapters/ImmutableConfigAdapterFactory.java) also uses it when loading JSON: missing or null properties retain their defaults, and the record constructor validates the resulting values.
 
-Add your config to the class
-
-```java
-    public AutoPearlConfig classNameConfig = new AutoPearlConfig();
-```
-
-Now, navigate to `configStore.java`, located in the same directory and add these lines
+Register it in the `Settings` constructor:
 
 ```java
-    private void onConfigLoaded() {
-            config.classNameConfig.validate();
+registry.register(AutoPearlConfig::defaults);
 ```
 
-#### Step 4
+Prefer alphabetical order by config class name for registrations in [`Settings.java`](./common/java/com/zergatul/cheatutils/configs/Settings.java). The profile JSON is written in this order. Renaming a config class changes its saved key, so add a migration in [`Migrations.java`](./common/java/com/zergatul/cheatutils/configs/Migrations.java) that renames the old key.
 
-Adding the module API for the website  to work with.
-Navigate to `common/java/com/zergatul/cheatutils/scripting/modules/`
-make a new file `AutoPearlConfig.java`
+In your module, obtain a handle:
 
-add these lines
+```java
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.Settings;
+import com.zergatul.cheatutils.configs.modules.AutoPearlConfig;
+
+// Members of AutoPearl:
+private final SettingHandle<AutoPearlConfig> settings = Settings.get(AutoPearlConfig.class);
+
+public SettingHandle<AutoPearlConfig> getSettings() {
+    return settings;
+}
+```
+
+Read record components through accessors and replace values through the handle:
+
+```java
+AutoPearlConfig config = settings.get();
+if (!config.enabled()) {
+    return;
+}
+double range = config.range();
+
+settings.update(current -> current.withRange(3));
+settings.update(current -> current.withEnabled(!current.enabled()));
+```
+
+The handle follows the active profile, requests persistence for changes, and notifies `onChanged((previous, current) -> ...)` listeners for value changes, including profile switches. Keep the handle as a module field; read its current value when needed. Registering a listener does not invoke it, so initial runtime setup belongs to the module. Listeners run synchronously under the store lock and must schedule work on the owning thread without waiting for it.
+
+See [`AirPlaceConfig`](./common/java/com/zergatul/cheatutils/configs/modules/AirPlaceConfig.java) for constructor validation and generated methods, and [`EntityTitle`](./common/java/com/zergatul/cheatutils/modules/esp/EntityTitle.java) for change listeners.
+
+#### Step 4: Register the module's web API
+
+Register the config endpoint in the module constructor using the same settings handle:
+
+```java
+WebApiRegistry.INSTANCE.register("auto-pearl", settings, AutoPearlConfig.class);
+```
+
+Import `com.zergatul.cheatutils.web.WebApiRegistry`. This exposes `/api/auto-pearl` for the website configuration component. See [`AirPlace`](./common/java/com/zergatul/cheatutils/modules/hacks/AirPlace.java) for an existing registration.
+
+#### Step 5 Allow the API to be accessed from scripting tools 
+
+(refers to user side scripting)
+
+This step is **OPTIONAL** and not required for module to function.
+If you want your module configuration to be accessed from scripting
+However, it is recommended to do this step
+
+Create `AutoPearlApi.java` in [`scripting/modules`](./common/java/com/zergatul/cheatutils/scripting/modules). Read and update settings through the module's handle:
 
 ```java
 package com.zergatul.cheatutils.scripting.modules;
 
-import com.zergatul.cheatutils.configs.AutoPearlConfig;
-import com.zergatul.cheatutils.configs.ConfigStore;
+import com.zergatul.cheatutils.modules.automation.AutoPearl;
+import com.zergatul.cheatutils.scripting.ApiType;
+import com.zergatul.cheatutils.scripting.ApiVisibility;
 
-public class AutoPearlApi extends ModuleApi<AutoPearlConfig> {
+public class AutoPearlApi {
 
+    public boolean isEnabled() {
+        return AutoPearl.instance.getSettings().get().enabled();
+    }
 
-    @Override
-    protected AutoPearlConfig getConfig() {
-        return ConfigStore.instance.getConfig().classNameconfig;
+    @ApiVisibility(ApiType.UPDATE)
+    public void toggle() {
+        AutoPearl.instance.getSettings().update(config -> config.withEnabled(!config.enabled()));
     }
 }
 ```
 
-#### Step 5
+Navigate to [`common/java/com/zergatul/cheatutils/scripting/Root.java`](./common/java/com/zergatul/cheatutils/scripting/Root.java)
 
-Allow the API to be accessed from scripting tools (this refers to user side scripting)
-
-Navigate to `common/java/com/zergatul/cheatutils/scripting/Root.java`
-
-Add the following lines inside the Root class.
+Add the following lines inside the `Root` class.
 
 ```java
-public static AutoPearlApi className = new AutoPearlApi();
+public static AutoPearlApi autoPearl = new AutoPearlApi();
 ```
-
-This step is OPTIONAL and not required for module to function.
-If you want your module configuration to be accessed from scripting
-However, it is recomended to do this step
 
 #### Step 6
 
 Adding your module to the website
 
-Navigate to `common/resources/web/modules.js`
+Navigate to [`common/resources/web/modules.js`](./common/resources/web/modules.js)
 
-Add your module under line 21 with the following format:
+Add your module under `line 21` with the following format:
 
 ```javascript
 module({
-    group: 'automation',
+    group: 'groupName',
     name: 'Display Name',
-    component: 'AutoPearl',
+    component: 'componentName',
     path: 'class-name',
     tags: ['search', 'terms', 'identifers']
 });
 ```
-
+The search terms (tags) used should be reflective of the function of the module.
 Make sure you add your module to the correct section with the rest of its group
-There are the following groups that can be used:
+These are the following groups that can be used:
 
 ```javascript
-`automation`
-`esp`
-`hacks`
-`visuals`
-`scripting`
-`utility`
+'automation'
+'esp'
+'hacks'
+'visuals'
+'scripting'
+'utility'
+```
+\
+\
+In our example, we use `'automation'`, change this to match your module type:  
+Example:
+
+```javascript
+module({
+    group: 'automation',
+    name: 'Auto Pearl',
+    component: 'AutoPearl',
+    path: 'auto-pearl',
+    tags: ['pearl', 'automation', 'throw']
+});
 ```
 
-In our example, we used `'automation'`, you can change this to match your module type
-
-now navigate to `common/resources/web/components`
+now navigate to [`common/resources/web/components`](./common/resources/web/components)  
 next, navigate to the relevant folder for your module from the available folders. This is mapped to the groups used, so ensure you use the same folder.
 
-Create 2 new files:
+**Create 2 new files:**
 
 * AutoPearl.js
 * AutoPearl.html
 
-inside the javascript file, add the following:
+inside the `JavaScript` file, add the following:
 
 ```javascript
 import { createSimpleComponent } from '/components/SimpleModule.js';
 
 export function createComponent(template) {
-    return createSimpleComponent('/api/class-name', template);
+    return createSimpleComponent('/api/auto-pearl', template);
 }
 
 ```
 
-if you use any new components as listed in `common/resources/web/components.js` in your html, make sure to include them in your javascript file
+if you use any new components as listed in [`common/resources/web/components.js`](./common/resources/web/components.js) in your html, make sure to include them in your javascript file
 
 for example:
 
@@ -229,7 +286,7 @@ for example:
 import { createSimpleComponent } from '/components/SimpleModule.js'
 
 export function createComponent(template) {
-    return createSimpleComponent('/api/class-name', template, {
+    return createSimpleComponent('/api/auto-pearl', template, {
         components: ['CodeBlock', 'ColorBox']
     });
 }
@@ -237,9 +294,10 @@ export function createComponent(template) {
 
 ##### How to make your html file
 
-This guide will focus on the working, for style and other formatting / component usage, look at the html of other modules already implemented
+This guide will focus on the working.  
+For style and other formatting / component usage, look at the html of other modules already implemented
 
-your barebones html file should look like this:
+**your barebones html file should look like this:**
 
 ```html
 <div class="module-main" v-if="config">
@@ -249,4 +307,4 @@ your barebones html file should look like this:
 
 all components can be found at `common/resources/web/components/common`
 
-[Refer to this Document for more information and examples](./common/\/resources/web/Web%20Examples.md)
+[Refer to this Document for more information and examples](./docs/Web%20Examples.md)

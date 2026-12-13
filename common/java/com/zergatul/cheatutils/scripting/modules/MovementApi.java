@@ -1,63 +1,56 @@
 package com.zergatul.cheatutils.scripting.modules;
 
+import com.zergatul.cheatutils.modules.hacks.Movement;
 import com.zergatul.cheatutils.scripting.ApiVisibility;
 import com.zergatul.cheatutils.scripting.ApiType;
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.MovementHackConfig;
+import com.zergatul.cheatutils.configs.modules.MovementHackConfig;
 
+import java.util.function.UnaryOperator;
+
+@SuppressWarnings("unused")
 public class MovementApi {
 
-    public boolean isSpeedMultiplierEnabled() {
-        var config = getConfig();
-        return config.scaleInputVector;
+    public double getJumpFactor() {
+        return getConfig().jumpHeightFactor();
     }
 
     public double getSpeedMultiplierFactor() {
-        var config = getConfig();
-        return config.inputVectorFactor;
-    }
-
-    @ApiVisibility(ApiType.UPDATE)
-    public void toggleSpeedMultiplier() {
-        var config = getConfig();
-        config.scaleInputVector = !config.scaleInputVector;
-        ConfigStore.instance.requestWrite();
-    }
-
-    @ApiVisibility(ApiType.UPDATE)
-    public void setSpeedMultiplierFactor(double value) {
-        var config = getConfig();
-        config.inputVectorFactor = value;
-        config.validate();
-        ConfigStore.instance.requestWrite();
+        return getConfig().inputVectorFactor();
     }
 
     public boolean isOverrideJumpHeightEnabled() {
-        var config = getConfig();
-        return config.scaleJumpHeight;
+        return getConfig().scaleJumpHeight();
     }
 
-    @ApiVisibility(ApiType.UPDATE)
-    public void toggleOverrideJumpHeight() {
-        var config = getConfig();
-        config.scaleJumpHeight = !config.scaleJumpHeight;
-        ConfigStore.instance.requestWrite();
-    }
-
-    public double getJumpFactor() {
-        var config = getConfig();
-        return config.jumpHeightFactor;
+    public boolean isSpeedMultiplierEnabled() {
+        return getConfig().scaleInputVector();
     }
 
     @ApiVisibility(ApiType.UPDATE)
     public void setJumpFactor(double value) {
-        var config = getConfig();
-        config.jumpHeightFactor = value;
-        config.validate();
-        ConfigStore.instance.requestWrite();
+        update(c -> c.withJumpHeightFactor(value));
+    }
+
+    @ApiVisibility(ApiType.UPDATE)
+    public void setSpeedMultiplierFactor(double value) {
+        update(c -> c.withInputVectorFactor(value));
+    }
+
+    @ApiVisibility(ApiType.UPDATE)
+    public void toggleOverrideJumpHeight() {
+        update(c -> c.withScaleJumpHeight(!c.scaleJumpHeight()));
+    }
+
+    @ApiVisibility(ApiType.UPDATE)
+    public void toggleSpeedMultiplier() {
+        update(c -> c.withScaleInputVector(!c.scaleInputVector()));
+    }
+
+    private void update(UnaryOperator<MovementHackConfig> consumer) {
+        Movement.INSTANCE.getSettings().update(consumer);
     }
 
     private MovementHackConfig getConfig() {
-        return ConfigStore.instance.getConfig().movementHackConfig;
+        return Movement.INSTANCE.getSettings().get();
     }
 }
