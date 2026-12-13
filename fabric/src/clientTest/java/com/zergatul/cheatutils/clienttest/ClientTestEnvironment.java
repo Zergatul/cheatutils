@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
  * Settings start with defaults, tests change them through setting handles; config writes are disabled.
  * <p>
  * Modules and controllers keep {@link Minecraft#getInstance()} in their singletons, so the client must exist before
- * any of them is initialized. Every client test calls {@link #minecraft()} from {@code @BeforeAll}.
+ * any of them is initialized. Creating a {@link ClientSession} initializes the client if necessary.
  */
 public final class ClientTestEnvironment {
 

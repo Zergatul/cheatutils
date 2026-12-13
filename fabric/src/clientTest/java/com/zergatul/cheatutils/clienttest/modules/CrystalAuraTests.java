@@ -1,10 +1,9 @@
 package com.zergatul.cheatutils.clienttest.modules;
 
-import com.zergatul.cheatutils.clienttest.ClientTestEnvironment;
+import com.zergatul.cheatutils.clienttest.ClientSession;
 import com.zergatul.cheatutils.clienttest.ClientTicks;
 import com.zergatul.cheatutils.clienttest.ClientWorld;
 import com.zergatul.cheatutils.collections.ImmutableList;
-import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.configs.modules.CrystalAuraConfig;
 import com.zergatul.cheatutils.configs.utility.AimMode;
 import com.zergatul.cheatutils.configs.utility.InteractionConfig;
@@ -37,7 +36,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -54,16 +53,12 @@ public class CrystalAuraTests {
     private static final int WARMUP_TICKS = 20;
     private static final int MEASURED_TICKS = 100;
 
-    @BeforeAll
-    public static void init() {
-        ClientTestEnvironment.minecraft();
-    }
+    @AutoClose
+    private final ClientSession session = new ClientSession();
 
     @AfterEach
     public void cleanup() {
         CrystalAura.INSTANCE.getSettings().set(CrystalAuraConfig.defaults());
-        // module drops calculators which keep level and player, same as when leaving the world
-        Events.ClientPlayerLoggingOut.trigger();
         ClientTicks.afterPlayerPositionActions().clear();
     }
 
@@ -236,7 +231,7 @@ public class CrystalAuraTests {
      */
     @Test
     public void placesSupportOnlyInsideBuildHeight() {
-        ClientWorld world = ClientWorld.create(1);
+        ClientWorld world = session.join(1);
         int top = world.level().getMaxY();
         world.setBlock(0, top, 0, Blocks.CRYING_OBSIDIAN);
         world.player().snapTo(0.5, top + 1, 0.5);
@@ -354,8 +349,8 @@ public class CrystalAuraTests {
      * Stone ground, player stands at 0.5,{@value ClientWorld#DEFAULT_Y},0.5 without armor and has only end crystals.
      * Tests put obsidian and targets around.
      */
-    private static ClientWorld createArena() {
-        ClientWorld world = ClientWorld.create(1);
+    private ClientWorld createArena() {
+        ClientWorld world = session.join(1);
         world.fill(-12, GROUND_Y, -12, 12, GROUND_Y, 12, Blocks.STONE);
         world.player().getInventory().setItem(0, new ItemStack(Items.END_CRYSTAL, 64));
         return world;
@@ -366,7 +361,7 @@ public class CrystalAuraTests {
      * 12 blocks from the west one. Crystal on the west obsidian is 6 blocks from the west target and 10 blocks from
      * the east one.
      */
-    private static ClientWorld createArmorScenario() {
+    private ClientWorld createArmorScenario() {
         ClientWorld world = createArena();
         world.setBlock(4, GROUND_Y, 0, Blocks.OBSIDIAN);
         world.setBlock(-2, GROUND_Y, 0, Blocks.OBSIDIAN);
@@ -381,8 +376,8 @@ public class CrystalAuraTests {
      * A lot of big slimes were just killed around the player: medium slimes they split into, and a lot of small slimes
      * from medium ones which were killed too. Two big slimes are still alive.
      */
-    private static ClientWorld createSlimeScenario() {
-        ClientWorld world = ClientWorld.create(1);
+    private ClientWorld createSlimeScenario() {
+        ClientWorld world = session.join(1);
         world.fill(-16, FLOOR_Y, -16, 16, FLOOR_Y, 16, Blocks.CRYING_OBSIDIAN);
 
         LocalPlayer player = world.player();

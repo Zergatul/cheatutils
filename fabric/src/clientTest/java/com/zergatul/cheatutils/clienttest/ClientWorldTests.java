@@ -21,7 +21,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -31,14 +31,12 @@ import static org.junit.jupiter.api.Assertions.*;
 
 public class ClientWorldTests {
 
-    @BeforeAll
-    public static void init() {
-        ClientTestEnvironment.minecraft();
-    }
+    @AutoClose
+    private final ClientSession session = new ClientSession();
 
     @Test
     public void worldBecomesCurrentClientWorld() {
-        ClientWorld world = ClientWorld.create(2);
+        ClientWorld world = session.join(2);
         Minecraft mc = Minecraft.getInstance();
         assertSame(world.level(), mc.level);
         assertSame(world.player(), mc.player);
@@ -50,7 +48,7 @@ public class ClientWorldTests {
 
     @Test
     public void localPlayerIsInSurvival() {
-        ClientWorld world = ClientWorld.create(1);
+        ClientWorld world = session.join(1);
         assertEquals(GameType.SURVIVAL, world.player().gameMode());
         assertEquals(GameType.SURVIVAL, world.gameMode().getPlayerMode());
         assertFalse(world.player().isCreative());
@@ -60,7 +58,7 @@ public class ClientWorldTests {
 
     @Test
     public void blocksAreStoredInVanillaChunks() {
-        ClientWorld world = ClientWorld.create(1);
+        ClientWorld world = session.join(1);
         world.setBlock(3, 64, -5, Blocks.OBSIDIAN);
         world.fill(-16, 63, -16, 31, 63, 31, Blocks.BEDROCK);
 
@@ -77,7 +75,7 @@ public class ClientWorldTests {
 
     @Test
     public void entitiesAreVisibleToLevelQueries() {
-        ClientWorld world = ClientWorld.create(1);
+        ClientWorld world = session.join(1);
         world.fill(-2, 63, -2, 2, 63, 2, Blocks.OBSIDIAN);
         RemotePlayer target = world.addPlayer("Target", 2.5, 64, 0.5);
         EndCrystal crystal = world.addEndCrystal(0, 63, 2);
@@ -93,7 +91,7 @@ public class ClientWorldTests {
 
     @Test
     public void attackIsSentThroughConnection() {
-        ClientWorld world = ClientWorld.create(1);
+        ClientWorld world = session.join(1);
         world.fill(-2, 63, -2, 2, 63, 2, Blocks.OBSIDIAN);
         EndCrystal crystal = world.addEndCrystal(0, 63, 2);
         world.clearSentPackets();
@@ -112,7 +110,7 @@ public class ClientWorldTests {
 
     @Test
     public void vanillaDataHasTagsAndComponents() {
-        ClientWorld world = ClientWorld.create(0);
+        ClientWorld world = session.join(0);
         // datapack registry tags
         assertTrue(world.level().damageSources().explosion(null).is(DamageTypeTags.IS_EXPLOSION));
         // built-in registry tags
@@ -129,7 +127,7 @@ public class ClientWorldTests {
 
     @Test
     public void modMixinsApplyToClientObjects() {
-        ClientWorld world = ClientWorld.create(0);
+        ClientWorld world = session.join(0);
         assertFalse(((MultiPlayerGameModeAccessor) world.gameMode()).getIsDestroying_CU());
         // MixinLocalPlayer override, reach config is not enabled by default
         assertEquals(4.5, world.player().blockInteractionRange());

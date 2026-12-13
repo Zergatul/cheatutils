@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import com.zergatul.cheatutils.clienttest.mixins.ClientChunkCacheStorageInvoker;
 import com.zergatul.cheatutils.clienttest.mixins.ClientPacketListenerAccessor;
 import com.zergatul.cheatutils.clienttest.mixins.PlayerInfoInvoker;
+import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.mixins.common.accessors.ClientChunkCacheAccessor;
 import net.minecraft.client.ClientRecipeBook;
 import net.minecraft.client.Minecraft;
@@ -25,6 +26,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.ServerLinks;
 import net.minecraft.stats.StatsCounter;
 import net.minecraft.world.Difficulty;
@@ -42,17 +44,16 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.dimension.DimensionType;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * Overworld as the client sees it after joining a vanilla server, with vanilla chunk storage and entity storage.
- * {@link #create} makes it the current world of the client: {@code mc.level}, {@code mc.player} and
- * {@code mc.gameMode} point to it until the next world is created.
+ * A level created by {@link ClientSession#join} or {@link ClientSession#changeDimension},
+ * with vanilla chunk storage and entity storage.
  * <p>
  * Chunks in a square around chunk 0,0 are loaded and empty. Blocks are set without neighbor and shape updates,
  * like a structure, so the world looks exactly as built. Entities are added the same way spawn packets add them.
@@ -63,25 +64,54 @@ public final class ClientWorld {
     public static final String PLAYER_NAME = "Player";
     public static final int DEFAULT_Y = 64;
 
-    private static final int SEA_LEVEL = 63;
     private static final @Block.UpdateFlags int BUILD_FLAGS = Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
 
     private final TestConnection connection;
     private final ClientPacketListener listener;
     private final ClientLevel level;
     private final MultiPlayerGameMode gameMode;
-    private final LocalPlayer player;
+    private LocalPlayer player;
     private final int chunkRadius;
-    private int nextEntityId = 1;
+    private int nextEntityId = 2; // local player has id 1
 
-    private ClientWorld(int chunkRadius) {
-        Minecraft mc = ClientTestEnvironment.minecraft();
+    ClientWorld(int chunkRadius, ResourceKey<Level> dimension, @Nullable ClientWorld previous) {
+        Minecraft mc = Minecraft.getInstance();
         RegistryAccess.Frozen registries = VanillaData.registryAccess();
         this.chunkRadius = chunkRadius;
 
-        GameProfile profile = createProfile(PLAYER_NAME);
-        connection = new TestConnection();
-        CommonListenerCookie cookie = new CommonListenerCookie(
+        if (previous == null) {
+            GameProfile profile = createProfile(PLAYER_NAME);
+            connection = new TestConnection();
+            listener = new ClientPacketListener(mc, connection.connection(), createCookie(profile, registries));
+            addPlayerInfo(profile, GameType.SURVIVAL);
+            mc.gameMode = gameMode = new MultiPlayerGameMode(mc, listener);
+        } else {
+            connection = previous.connection;
+            listener = previous.listener;
+            gameMode = previous.gameMode;
+        }
+
+        // Vanilla dimensions and their dimension types share the same identifier.
+        Holder<DimensionType> dimensionType = registries.lookupOrThrow(Registries.DIMENSION_TYPE)
+                .getOrThrow(ResourceKey.create(Registries.DIMENSION_TYPE, dimension.identifier()));
+        int seaLevel = dimension == Level.NETHER ? 32 : dimension == Level.END ? 0 : 63;
+        ClientLevel.ClientLevelData levelData = new ClientLevel.ClientLevelData(Difficulty.NORMAL, false, false);
+        level = new ClientLevel(listener, levelData, dimension, dimensionType, chunkRadius, chunkRadius, null, seaLevel);
+        ((ClientPacketListenerAccessor) listener).setLevelData_Test(levelData);
+        ((ClientPacketListenerAccessor) listener).setLevel_Test(level);
+        // Both handleLogin and handleRespawn install the level before creating the new player.
+        mc.setLevel(level);
+        player = createPlayer(previous == null ? null : previous.player);
+
+        for (int x = -chunkRadius; x <= chunkRadius; x++) {
+            for (int z = -chunkRadius; z <= chunkRadius; z++) {
+                loadChunk(x, z);
+            }
+        }
+    }
+
+    private static CommonListenerCookie createCookie(GameProfile profile, RegistryAccess.Frozen registries) {
+        return new CommonListenerCookie(
                 null,
                 profile,
                 new WorldSessionTelemetryManager(TelemetryEventSender.DISABLED, false, null, null, UUID.randomUUID()),
@@ -97,45 +127,41 @@ public final class ClientWorld {
                 Map.of(),
                 false,
                 null);
-        listener = new ClientPacketListener(mc, connection.connection(), cookie);
-        addPlayerInfo(profile, GameType.SURVIVAL);
+    }
 
-        // the rest follows ClientPacketListener.handleLogin
-        mc.gameMode = gameMode = new MultiPlayerGameMode(mc, listener);
-        ClientLevel.ClientLevelData levelData = new ClientLevel.ClientLevelData(Difficulty.NORMAL, false, false);
-        Holder<DimensionType> dimensionType = registries.lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD);
-        level = new ClientLevel(listener, levelData, Level.OVERWORLD, dimensionType, chunkRadius, chunkRadius, null, SEA_LEVEL);
-        ((ClientPacketListenerAccessor) listener).setLevelData_Test(levelData);
-        ((ClientPacketListenerAccessor) listener).setLevel_Test(level);
-        mc.level = level;
-
+    private LocalPlayer createPlayer(@Nullable LocalPlayer previous) {
+        Minecraft mc = Minecraft.getInstance();
         // gameMode.createPlayer computes chat abilities from options
-        mc.player = player = new LocalPlayer(
-                mc, level, listener, new StatsCounter(), new ClientRecipeBook(), Input.EMPTY, false,
-                ChatAbilities.NO_RESTRICTIONS, new ItemActivation());
+        LocalPlayer player = new LocalPlayer(
+                mc, level, listener,
+                previous == null ? new StatsCounter() : previous.getStats(),
+                previous == null ? new ClientRecipeBook() : previous.getRecipeBook(),
+                Input.EMPTY, false, ChatAbilities.NO_RESTRICTIONS,
+                previous == null ? new ItemActivation() : previous.itemActivation());
+        mc.player = player;
         player.setYRot(-180);
         // Player.aiStep keeps it equal to yRot, modules read client rotation from head
         player.setYHeadRot(player.getYRot());
         player.resetPos();
-        addEntity(player);
+        if (previous == null) {
+            Events.ClientPlayerLoggingIn.trigger(connection.connection());
+        }
+        player.setId(previous == null ? 1 : previous.getId());
+        level.addEntity(player);
         gameMode.adjustPlayer(player);
         gameMode.setLocalMode(GameType.SURVIVAL, null);
-
-        for (int x = -chunkRadius; x <= chunkRadius; x++) {
-            for (int z = -chunkRadius; z <= chunkRadius; z++) {
-                loadChunk(x, z);
-            }
-        }
-
         player.snapTo(0.5, DEFAULT_Y, 0.5);
+        return player;
     }
 
-    /** Loads chunks from {@code -chunkRadius} to {@code chunkRadius} on both axes. */
-    public static ClientWorld create(int chunkRadius) {
-        if (chunkRadius < 0) {
-            throw new IllegalArgumentException("chunkRadius");
-        }
-        return new ClientWorld(chunkRadius);
+    LocalPlayer respawn() {
+        player = createPlayer(player);
+        return player;
+    }
+
+    void closeConnection() {
+        connection.close();
+        listener.close();
     }
 
     public ClientLevel level() {
@@ -253,6 +279,8 @@ public final class ClientWorld {
         chunk.initializeLightSources();
         storage.replace_Test(storage.getIndex_Test(x, z), chunk);
         level.onChunkLoaded(chunk.getPos());
+        // The Fabric entrypoint that forwards ClientChunkEvents is skipped by the minimal client.
+        Events.RawChunkLoaded.trigger(chunk);
     }
 
     private static GameProfile createProfile(String name) {
