@@ -52,7 +52,7 @@ Do not run universal build (or each 3 mod loaders builds) when you have to verif
 
 ### Testing Minecraft behavior on Fabric
 
-Choose the smallest test that exercises the behavior. Run these Gradle tasks from `fabric` with Java 25.
+Choose the smallest test that exercises the behavior. Run these Gradle tasks from `fabric` with Java 25. Don't pass `--console=plain`: Loom then regenerates `launch.cfg` without ANSI colors, and IDE run configurations log without colors.
 
 - `test` runs ordinary JUnit tests for logic that can run without Fabric Loader.
 - `clientTest` runs JUnit with Fabric Loader and mixins. Use the stripped client and `ClientSession` for controlled ticks, joins, disconnects and dimension changes.
