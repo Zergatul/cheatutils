@@ -57,7 +57,7 @@ public abstract class MixinModelFeatureRenderer {
         }
 
         if (parameters.outlineConfig() != null) {
-            VertexConsumer consumer = EntityEsp.INSTANCE.getOutlineVertexConsumer(parameters.outlineConfig(), texture);
+            VertexConsumer consumer = EntityEsp.INSTANCE.getOutlineVertexConsumer(parameters.outlineConfig(), texture, renderType.pipeline().isCull());
             modelSubmission.model().renderToBuffer(
                     this.poseStack,
                     modelSubmission.sprite() != null ? modelSubmission.sprite().wrap(consumer) : consumer,
@@ -67,7 +67,7 @@ public abstract class MixinModelFeatureRenderer {
         }
 
         if (parameters.overlayConfig() != null) {
-            VertexConsumer consumer = EntityEsp.INSTANCE.getOverlayVertexConsumer(parameters.overlayConfig(), texture);
+            VertexConsumer consumer = EntityEsp.INSTANCE.getOverlayVertexConsumer(parameters.overlayConfig(), texture, renderType.pipeline().isCull());
             modelSubmission.model().renderToBuffer(
                     this.poseStack,
                     modelSubmission.sprite() != null ? modelSubmission.sprite().wrap(consumer) : consumer,

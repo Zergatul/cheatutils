@@ -61,7 +61,7 @@ public abstract class MixinItemFeatureRenderer {
         }
 
         if (parameters.outlineConfig() != null) {
-            VertexConsumer consumer = EntityEsp.INSTANCE.getOutlineVertexConsumer(parameters.outlineConfig(), texture);
+            VertexConsumer consumer = EntityEsp.INSTANCE.getOutlineVertexConsumer(parameters.outlineConfig(), texture, renderType.pipeline().isCull());
             ItemRenderer.renderItem(
                     submission.displayContext(),
                     this.poseStack,
@@ -80,7 +80,7 @@ public abstract class MixinItemFeatureRenderer {
         }
 
         if (parameters.overlayConfig() != null) {
-            VertexConsumer consumer = EntityEsp.INSTANCE.getOverlayVertexConsumer(parameters.overlayConfig(), texture);
+            VertexConsumer consumer = EntityEsp.INSTANCE.getOverlayVertexConsumer(parameters.overlayConfig(), texture, renderType.pipeline().isCull());
             ItemRenderer.renderItem(
                     submission.displayContext(),
                     this.poseStack,

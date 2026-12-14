@@ -13,6 +13,7 @@
       "com.zergatul.cheatutils.gametest.AutoToolGameTest",
       "com.zergatul.cheatutils.gametest.BlockAutomationGameTest",
       "com.zergatul.cheatutils.gametest.EntityActionGameTest",
+      "com.zergatul.cheatutils.gametest.EntityEspOverlayGameTest",
       "com.zergatul.cheatutils.gametest.EntityEspTracerGameTest",
       "com.zergatul.cheatutils.gametest.FreeCamGameTest",
       "com.zergatul.cheatutils.gametest.HitboxSizeGameTest",

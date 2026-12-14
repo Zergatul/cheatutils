@@ -66,8 +66,8 @@ public class EntityOutlineRenderer {
         bufferProgram.buffer.add(v3);
     }
 
-    public void renderBuffer(Matrix4f mvp, int textureId) {
-        bufferProgram.draw(mvp, textureId);
+    public void renderBuffer(Matrix4f mvp, int textureId, boolean cull) {
+        bufferProgram.draw(mvp, textureId, cull);
         bufferProgram.buffer.clear();
     }
 

@@ -144,29 +144,29 @@ public class EntityEsp implements Module {
         return true;
     }
 
-    public VertexConsumer getOutlineVertexConsumer(EntityEspEntry config, Identifier texture) {
+    public VertexConsumer getOutlineVertexConsumer(EntityEspEntry config, Identifier texture, boolean cull) {
         List<EntityTypeVertexConsumerEntry> entries = outlineVertexConsumers.computeIfAbsent(config, c -> new ArrayList<>());
         for (EntityTypeVertexConsumerEntry entry : entries) {
-            if (entry.texture.equals(texture)) {
+            if (entry.texture.equals(texture) && entry.cull == cull) {
                 return entry.consumer;
             }
         }
 
         BufferVertexConsumer consumer = new BufferVertexConsumer();
-        entries.add(new EntityTypeVertexConsumerEntry(texture, consumer));
+        entries.add(new EntityTypeVertexConsumerEntry(texture, cull, consumer));
         return consumer;
     }
 
-    public VertexConsumer getOverlayVertexConsumer(EntityEspEntry config, Identifier texture) {
+    public VertexConsumer getOverlayVertexConsumer(EntityEspEntry config, Identifier texture, boolean cull) {
         List<EntityTypeVertexConsumerEntry> entries = overlayVertexConsumers.computeIfAbsent(config, c -> new ArrayList<>());
         for (EntityTypeVertexConsumerEntry entry : entries) {
-            if (entry.texture.equals(texture)) {
+            if (entry.texture.equals(texture) && entry.cull == cull) {
                 return entry.consumer;
             }
         }
 
         BufferVertexConsumer consumer = new BufferVertexConsumer();
-        entries.add(new EntityTypeVertexConsumerEntry(texture, consumer));
+        entries.add(new EntityTypeVertexConsumerEntry(texture, cull, consumer));
         return consumer;
     }
 
@@ -356,7 +356,7 @@ public class EntityEsp implements Module {
                 }
 
                 AbstractTexture texture = mc.getTextureManager().getTexture(entry.texture);
-                renderer.renderBuffer(event.getMvp(), getGlTexture(texture.getTexture()).glId());
+                renderer.renderBuffer(event.getMvp(), getGlTexture(texture.getTexture()).glId(), entry.cull);
             }
 
             renderer.end(
@@ -411,7 +411,7 @@ public class EntityEsp implements Module {
                 }
 
                 AbstractTexture texture = mc.getTextureManager().getTexture(entry.texture);
-                renderer.renderBuffer(event.getMvp(), getGlTexture(texture.getTexture()).glId());
+                renderer.renderBuffer(event.getMvp(), getGlTexture(texture.getTexture()).glId(), entry.cull);
             }
 
             renderer.end(
@@ -498,5 +498,5 @@ public class EntityEsp implements Module {
         public static final EntityRenderParameters EMPTY = new EntityRenderParameters(null, null);
     }
 
-    public record EntityTypeVertexConsumerEntry(Identifier texture, BufferVertexConsumer consumer) {}
+    public record EntityTypeVertexConsumerEntry(Identifier texture, boolean cull, BufferVertexConsumer consumer) {}
 }
