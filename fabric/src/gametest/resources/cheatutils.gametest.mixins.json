@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8.7",
+  "package": "com.zergatul.cheatutils.gametest.mixins",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ServerboundInteractPacketAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

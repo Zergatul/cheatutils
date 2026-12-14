@@ -91,6 +91,8 @@ sourceSets {
 
 sourceSets.main.compileClasspath += sourceSets.compatStubs.output
 
+apply from: 'gametest.gradle'
+
 configurations {
     // Loom adds Minecraft to test classpaths only
     clientTestCompileClasspath.extendsFrom testCompileClasspath

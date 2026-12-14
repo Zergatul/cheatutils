@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "cheatutils-gametest",
+  "version": "0.0.0",
+  "name": "CheatUtils client game tests",
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.zergatul.cheatutils.gametest.api.impl.GameTestSync$Initializer"
+    ],
+    "fabric-client-gametest": [
+      "com.zergatul.cheatutils.gametest.AutoToolGameTest",
+      "com.zergatul.cheatutils.gametest.FreeCamGameTest"
+    ]
+  },
+  "mixins": [
+    "cheatutils.gametest.mixins.json"
+  ],
+  "depends": {
+    "cheatutils": "*"
+  }
+}
