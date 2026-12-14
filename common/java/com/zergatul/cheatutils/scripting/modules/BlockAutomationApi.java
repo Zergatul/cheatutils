@@ -2,7 +2,7 @@ package com.zergatul.cheatutils.scripting.modules;
 
 import com.zergatul.cheatutils.blocks.BlockPlacingMethod;
 import com.zergatul.cheatutils.blocks.itemuse.ItemSource;
-import com.zergatul.cheatutils.common.Registries;
+import com.zergatul.cheatutils.common.RegistryExtensions;
 import com.zergatul.cheatutils.configs.modules.BlockAutomationConfig;
 import com.zergatul.cheatutils.modules.scripting.BlockAutomation;
 import com.zergatul.cheatutils.scripting.ApiType;
@@ -12,6 +12,7 @@ import com.zergatul.cheatutils.scripting.types.BlockPlacingMethodWrapper;
 import com.zergatul.cheatutils.scripting.types.BlockStateWrapper;
 import com.zergatul.cheatutils.scripting.types.ItemStackWrapper;
 import com.zergatul.scripting.MethodDescription;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Item;
@@ -40,7 +41,7 @@ public class BlockAutomationApi extends SettingHandleApi<BlockAutomationConfig> 
             """)
     @ApiVisibility(ApiType.BLOCK_AUTOMATION)
     public void useItem(String itemId, BlockPlacingMethodWrapper method) {
-        Item item = Registries.ITEMS.safeParse(itemId);
+        Item item = RegistryExtensions.safeParse(BuiltInRegistries.ITEM, itemId);
         if (item != null) {
             BlockAutomation.INSTANCE.useItem(stack -> stack.is(item), method.getMethod());
         }
@@ -100,7 +101,7 @@ public class BlockAutomationApi extends SettingHandleApi<BlockAutomationConfig> 
             """)
     @ApiVisibility(ApiType.BLOCK_AUTOMATION)
     public void breakBlock(String itemId) {
-        Item item = Registries.ITEMS.safeParse(itemId);
+        Item item = RegistryExtensions.safeParse(BuiltInRegistries.ITEM, itemId);
         if (item != null) {
             BlockAutomation.INSTANCE.breakBlock(stack -> stack.is(item));
         }
@@ -111,7 +112,7 @@ public class BlockAutomationApi extends SettingHandleApi<BlockAutomationConfig> 
             """)
     @ApiVisibility(ApiType.BLOCK_AUTOMATION)
     public void breakBlock(String itemId, String enchantmentId) {
-        Item item = Registries.ITEMS.safeParse(itemId);
+        Item item = RegistryExtensions.safeParse(BuiltInRegistries.ITEM, itemId);
         if (item != null) {
             Identifier enchantment = Identifier.tryParse(enchantmentId);
             if (enchantment != null) {

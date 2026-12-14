@@ -22,15 +22,15 @@ public abstract class MixinRenderRegionCache {
     private final Long2ObjectMap<SchematicaSectionCopy> schematicaSectionCopyCache_CU = new Long2ObjectOpenHashMap<>();
 
     @Inject(at = @At("RETURN"), method = "createRegion")
-    private void onExtendRegionCopy(Level level, long index, CallbackInfoReturnable<RenderSectionRegion> info) {
+    private void onExtendRegionCopy(Level level, long sectionNode, CallbackInfoReturnable<RenderSectionRegion> info) {
         Schematica schematica = Schematica.INSTANCE;
         if (!schematica.isBlockRenderingEnabled()) {
             return;
         }
 
-        int xs = SectionPos.x(index);
-        int ys = SectionPos.y(index);
-        int zs = SectionPos.z(index);
+        int xs = SectionPos.x(sectionNode);
+        int ys = SectionPos.y(sectionNode);
+        int zs = SectionPos.z(sectionNode);
 
         int xs1 = xs - RenderSectionRegion.RADIUS;
         int xs2 = xs + RenderSectionRegion.RADIUS;

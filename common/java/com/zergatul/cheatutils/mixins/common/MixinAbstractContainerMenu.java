@@ -15,9 +15,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinAbstractContainerMenu {
 
     @Inject(at = @At("HEAD"), method = "clicked")
-    private void onClicked(int slot, int button, ClickType type, Player player, CallbackInfo info) {
+    private void onClicked(int slotIndex, int buttonNum, ClickType clickType, Player player, CallbackInfo info) {
         if (player instanceof LocalPlayer) {
-            Events.ContainerMenuClick.trigger(new ContainerClickEvent(slot, button, type));
+            Events.ContainerMenuClick.trigger(new ContainerClickEvent(slotIndex, buttonNum, clickType));
         }
     }
 }

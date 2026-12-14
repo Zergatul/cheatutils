@@ -1,8 +1,9 @@
 package com.zergatul.cheatutils.modules.esp.block;
 
 import com.zergatul.cheatutils.collections.ImmutableList;
-import com.zergatul.cheatutils.common.Registries;
+import com.zergatul.cheatutils.common.RegistryExtensions;
 import com.zergatul.cheatutils.configs.modules.BlockEspEntry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -38,7 +39,7 @@ public class BlockGroupKey {
 
         List<Block> blocks = new ArrayList<>(parts.length);
         for (String part : parts) {
-            Block block = Registries.BLOCKS.safeParse(part);
+            Block block = RegistryExtensions.safeParse(BuiltInRegistries.BLOCK, part);
             if (block == null) {
                 throw new IllegalArgumentException("Invalid block ID: " + part);
             }
@@ -51,7 +52,7 @@ public class BlockGroupKey {
     public List<Block> getBlocks() {
         List<Block> result = new ArrayList<>(blocks.length);
         for (String id : blocks) {
-            Block block = Registries.BLOCKS.safeParse(id);
+            Block block = RegistryExtensions.safeParse(BuiltInRegistries.BLOCK, id);
             if (block == null) {
                 throw new IllegalStateException("Invalid block ID: " + id);
             }
@@ -76,7 +77,7 @@ public class BlockGroupKey {
 
         Block[] blocks = new Block[this.blocks.length];
         for (int i = 0; i < this.blocks.length; i++) {
-            Block block = Registries.BLOCKS.safeParse(this.blocks[i]);
+            Block block = RegistryExtensions.safeParse(BuiltInRegistries.BLOCK, this.blocks[i]);
             if (block == null) {
                 return false;
             }
@@ -115,7 +116,7 @@ public class BlockGroupKey {
     private static String[] toBlockIds(List<Block> blocks) {
         String[] array = new String[blocks.size()];
         for (int i = 0; i < blocks.size(); i++) {
-            array[i] = Registries.BLOCKS.getKey(blocks.get(i)).toString();
+            array[i] = BuiltInRegistries.BLOCK.getKey(blocks.get(i)).toString();
         }
         return array;
     }
@@ -123,7 +124,7 @@ public class BlockGroupKey {
     private static String[] toBlockIds(ImmutableList<Block> blocks) {
         String[] array = new String[blocks.size()];
         for (int i = 0; i < blocks.size(); i++) {
-            array[i] = Registries.BLOCKS.getKey(blocks.get(i)).toString();
+            array[i] = BuiltInRegistries.BLOCK.getKey(blocks.get(i)).toString();
         }
         return array;
     }

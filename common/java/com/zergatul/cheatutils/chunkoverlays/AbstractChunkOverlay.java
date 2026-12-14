@@ -73,8 +73,8 @@ public abstract class AbstractChunkOverlay {
             return;
         }
 
-        var chunkPos = new ChunkPos(pos);
-        var segmentPos = new SegmentPos(chunkPos, segmentSize);
+        ChunkPos chunkPos = new ChunkPos(pos);
+        SegmentPos segmentPos = new SegmentPos(chunkPos, segmentSize);
         Map<SegmentPos, Segment> segments = getSegmentsMap(dimension);
         Segment segment = segments.get(segmentPos);
         processBlockChange(dimension, chunkPos, segment, pos, state);
@@ -105,9 +105,7 @@ public abstract class AbstractChunkOverlay {
 
     public abstract boolean isEnabled();
 
-    public void onPostDrawSegments(Dimension dimension, Matrix4f matrix, float xp, float zp, float xc, float zc, float multiplier) {
-
-    }
+    public void onPostDrawSegments(Dimension dimension, Matrix4f matrix, float xp, float zp, float xc, float zc, float multiplier) {}
 
     protected void onEnabledChangedInternal() {}
 
@@ -131,8 +129,7 @@ public abstract class AbstractChunkOverlay {
                 throw new IllegalStateException("Stream is null.");
             }
             return NativeImage.read(stream);
-        }
-        catch (IOException e) {
+        } catch (IOException e) {
             LogManager.getLogger(AbstractChunkOverlay.class).error("Cannot load image {}", filename, e);
             return null;
         }

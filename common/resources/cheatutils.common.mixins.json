@@ -3,10 +3,7 @@
   "minVersion": "0.8.2",
   "package": "com.zergatul.cheatutils.mixins",
   "compatibilityLevel": "JAVA_21",
-  "plugin": "com.zergatul.mixin.MixinPlugin",
-  "injectors": {
-    "defaultRequire": 0
-  },
+  "plugin": "com.zergatul.cheatutils.common.MixinPlugin",
   "mixinPriority": 500,
   "client": [
     "common.accessors.AbstractRecipeBookScreenAccessor",
@@ -80,7 +77,7 @@
     "common.MixinMinecraft",
     "common.MixinModelFeatureRenderer",
     "common.MixinMouseHandler",
-    "common.MixinMouseHandlerFreeCam",
+    "common.MixinMouseHandlerTurnPlayer",
     "common.MixinMouseHandlerZoom",
     "common.MixinMultiPlayerGameMode",
     "common.MixinOptions",
@@ -90,7 +87,6 @@
     "common.MixinScreen",
     "common.MixinServerboundMovePlayerPacket",
     "common.MixinSoundBufferLibrary",
-    "common.MixinSlimeBlock",
     "common.MixinSoundManager",
     "common.MixinSubmitNodeStorageItemSubmit",
     "common.MixinSubmitNodeStorageModelSubmit",

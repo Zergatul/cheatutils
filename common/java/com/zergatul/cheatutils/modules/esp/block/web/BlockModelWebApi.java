@@ -1,7 +1,7 @@
 package com.zergatul.cheatutils.modules.esp.block.web;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.zergatul.cheatutils.common.Registries;
+import com.zergatul.cheatutils.common.RegistryExtensions;
 import com.zergatul.cheatutils.utils.JavaRandom;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -24,6 +24,7 @@ import net.minecraft.client.renderer.state.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
@@ -51,7 +52,7 @@ public class BlockModelWebApi extends WebApiBase {
 
     @Override
     public String get(String id) throws ApiException {
-        Block block = Registries.BLOCKS.safeParse(id);
+        Block block = RegistryExtensions.safeParse(BuiltInRegistries.BLOCK, id);
         if (block == null) {
             throw new ApiException("Cannot find block by id.", HttpResponseCodes.NOT_FOUND);
         }

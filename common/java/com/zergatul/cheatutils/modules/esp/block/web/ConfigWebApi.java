@@ -1,7 +1,6 @@
 package com.zergatul.cheatutils.modules.esp.block.web;
 
 import com.zergatul.cheatutils.collections.ImmutableList;
-import com.zergatul.cheatutils.common.Registries;
 import com.zergatul.cheatutils.concurrent.ClientThread;
 import com.zergatul.cheatutils.configs.SettingUpdateResult;
 import com.zergatul.cheatutils.configs.modules.BlockEspEntry;
@@ -13,6 +12,7 @@ import com.zergatul.cheatutils.scripting.workspace.slots.MultiScriptSlot;
 import com.zergatul.cheatutils.web.ApiException;
 import com.zergatul.cheatutils.web.HttpResponseCodes;
 import com.zergatul.cheatutils.web.WebApiBase;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
 
@@ -35,12 +35,12 @@ public class ConfigWebApi extends WebApiBase {
     public String post(String body) throws Exception {
         String id = gson.fromJson(body, String.class);
         Identifier loc = Identifier.parse(id);
-        if (loc.equals(Registries.BLOCKS.getDefaultKey())) {
+        if (loc.equals(BuiltInRegistries.BLOCK.getDefaultKey())) {
             throw new ApiException("Cannot find block by id.", HttpResponseCodes.BAD_REQUEST);
         }
 
-        Block block = Registries.BLOCKS.getValue(loc);
-        if (block == null || Registries.BLOCKS.getKey(block).equals(Registries.BLOCKS.getDefaultKey())) {
+        Block block = BuiltInRegistries.BLOCK.getValue(loc);
+        if (BuiltInRegistries.BLOCK.getKey(block).equals(BuiltInRegistries.BLOCK.getDefaultKey())) {
             throw new ApiException("Cannot find block by id.", HttpResponseCodes.BAD_REQUEST);
         }
 

@@ -13,7 +13,6 @@ public record MovementHackConfig(
         boolean antiPush,
         boolean scaleJumpHeight,
         double jumpHeightFactor,
-        boolean disableSlimePhysics,
         boolean disableWaterPush
 ) implements ImmutableConfig, ModuleStateProvider {
 
@@ -32,14 +31,13 @@ public record MovementHackConfig(
                 .antiPush(false)
                 .scaleJumpHeight(false)
                 .jumpHeightFactor(1)
-                .disableSlimePhysics(false)
                 .disableWaterPush(false)
                 .build();
     }
 
     @Override
     public boolean isEnabled() {
-        return disableSlowdownOnUseItem || scaleInputVector || disableCrouchingSlowdown || antiKnockback || antiPush || scaleJumpHeight || disableSlimePhysics || disableWaterPush;
+        return disableSlowdownOnUseItem || scaleInputVector || disableCrouchingSlowdown || antiKnockback || antiPush || scaleJumpHeight || disableWaterPush;
     }
 
     // <generated-code>
@@ -76,10 +74,6 @@ public record MovementHackConfig(
         return Builder.from(this).jumpHeightFactor(jumpHeightFactor).build();
     }
 
-    public MovementHackConfig withDisableSlimePhysics(boolean disableSlimePhysics) {
-        return Builder.from(this).disableSlimePhysics(disableSlimePhysics).build();
-    }
-
     public MovementHackConfig withDisableWaterPush(boolean disableWaterPush) {
         return Builder.from(this).disableWaterPush(disableWaterPush).build();
     }
@@ -94,7 +88,6 @@ public record MovementHackConfig(
         private boolean antiPush;
         private boolean scaleJumpHeight;
         private double jumpHeightFactor;
-        private boolean disableSlimePhysics;
         private boolean disableWaterPush;
 
         private Builder() {}
@@ -109,7 +102,6 @@ public record MovementHackConfig(
                     .antiPush(config.antiPush)
                     .scaleJumpHeight(config.scaleJumpHeight)
                     .jumpHeightFactor(config.jumpHeightFactor)
-                    .disableSlimePhysics(config.disableSlimePhysics)
                     .disableWaterPush(config.disableWaterPush);
         }
 
@@ -153,18 +145,13 @@ public record MovementHackConfig(
             return this;
         }
 
-        public Builder disableSlimePhysics(boolean disableSlimePhysics) {
-            this.disableSlimePhysics = disableSlimePhysics;
-            return this;
-        }
-
         public Builder disableWaterPush(boolean disableWaterPush) {
             this.disableWaterPush = disableWaterPush;
             return this;
         }
 
         public MovementHackConfig build() {
-            return new MovementHackConfig(disableSlowdownOnUseItem, scaleInputVector, inputVectorFactor, disableCrouchingSlowdown, antiKnockback, antiPush, scaleJumpHeight, jumpHeightFactor, disableSlimePhysics, disableWaterPush);
+            return new MovementHackConfig(disableSlowdownOnUseItem, scaleInputVector, inputVectorFactor, disableCrouchingSlowdown, antiKnockback, antiPush, scaleJumpHeight, jumpHeightFactor, disableWaterPush);
         }
     }
 

@@ -42,7 +42,6 @@ public class Events {
     public static final SimpleEventHandler ClientTickStart = new SimpleEventHandler();
     public static final SimpleEventHandler InGameTickStart = new SimpleEventHandler();
     // GameRenderer.pick(1)
-    public static final SimpleEventHandler RenderStateExtractStart = new SimpleEventHandler();
     public static final ParameterizedEventHandler<DeltaTracker> RenderTickStart = new ParameterizedEventHandler<>();
     // GameRenderer.pick(partial)
     public static final ParameterizedEventHandler<GetFieldOfViewEvent> GetFieldOfView = new ParameterizedEventHandler<>();

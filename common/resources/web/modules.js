@@ -127,7 +127,7 @@ module({
 });
 module({
     group: 'automation',
-    name: 'Shield breaker',
+    name: 'Shield Breaker',
     component: 'AutoStunner',
     path: 'auto-stunner',
     tags: ['stun', 'shield', 'break', 'auto']
@@ -562,7 +562,7 @@ module({
     name: 'MCP Server',
     component: 'McpServer',
     path: 'mcp-server',
-    tags: ['script', 'llm', 'ai', 'vibe', 'coding']
+    tags: ['script', 'mcp', 'llm', 'ai', 'vibe', 'coding']
 });
 module({
     group: 'scripting',

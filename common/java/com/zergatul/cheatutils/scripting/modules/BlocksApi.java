@@ -1,7 +1,7 @@
 package com.zergatul.cheatutils.scripting.modules;
 
 import com.zergatul.cheatutils.collections.ImmutableList;
-import com.zergatul.cheatutils.common.Registries;
+import com.zergatul.cheatutils.common.RegistryExtensions;
 import com.zergatul.cheatutils.configs.modules.BlockEspEntry;
 import com.zergatul.cheatutils.modules.esp.block.BlockEsp;
 import com.zergatul.cheatutils.modules.esp.block.BlockFinder;
@@ -11,6 +11,7 @@ import com.zergatul.cheatutils.scripting.types.BlockPosWrapper;
 import com.zergatul.cheatutils.utils.ColorUtils;
 import com.zergatul.scripting.MethodDescription;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
 
@@ -43,7 +44,7 @@ public class BlocksApi {
     public String[] getEntries() {
         return BlockEsp.INSTANCE.getSettings().get().entries().stream()
                 .map(c -> c.blocks().stream().findFirst().orElseThrow())
-                .map(b -> Registries.BLOCKS.getKey(b).toString())
+                .map(b -> BuiltInRegistries.BLOCK.getKey(b).toString())
                 .toArray(String[]::new);
     }
 
@@ -111,7 +112,7 @@ public class BlocksApi {
             Returns blocks count which are tracked by Block ESP. If block is part of a group, returns count of entire group
             """)
     public int getCount(String blockId) {
-        Block block = Registries.BLOCKS.safeParse(blockId);
+        Block block = RegistryExtensions.safeParse(BuiltInRegistries.BLOCK, blockId);
         if (block == null) {
             return Integer.MIN_VALUE;
         }
@@ -210,7 +211,7 @@ public class BlocksApi {
     }
 
     private @Nullable BlockEspEntry getEntry(ImmutableList<BlockEspEntry> entries, String blockId) {
-        Block block = Registries.BLOCKS.safeParse(blockId);
+        Block block = RegistryExtensions.safeParse(BuiltInRegistries.BLOCK, blockId);
         if (block == null) {
             return null;
         }

@@ -40,11 +40,6 @@ public abstract class MixinGameRenderer {
         return FreeCam.INSTANCE.onRenderItemInHandIsFirstPerson(cameraType);
     }
 
-    @Inject(method = "extract", at = @At("HEAD"))
-    private void onBeforeExtract(DeltaTracker deltaTracker, boolean advanceGameTime, CallbackInfo ci) {
-        Events.RenderStateExtractStart.trigger();
-    }
-
     @Inject(
             at = @At(value = "RETURN", ordinal = 1),
             method = "getFov",

@@ -46,10 +46,14 @@ public class AutoCriticals implements Module {
                     (!mc.player.onClimbable()
                             && !mc.player.isInWater() && !mc.player.isMobilityRestricted() && !mc.player.isPassenger()
                             && mc.player.getLivingEntity().isAlive() && !mc.player.isSprinting()))
-            ) return;
+            ) {
+                return;
+            }
 
             // Soft Conditions we can cheat to validate, do nothing if its already valid case
-            if (mc.player.fallDistance > 0 && !mc.player.onGround()) return;
+            if (mc.player.fallDistance > 0 && !mc.player.onGround()) {
+                return;
+            }
 
             Vec3 PrevPos = mc.player.position();
 

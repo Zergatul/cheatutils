@@ -1,10 +1,12 @@
 package com.zergatul.cheatutils.scripting;
 
 import com.zergatul.scripting.compiler.MethodUsagePolicy;
+import org.jspecify.annotations.NullMarked;
 
 import java.lang.reflect.Method;
 import java.util.Optional;
 
+@NullMarked
 public class CurseForgeMethodUsagePolicy implements MethodUsagePolicy {
 
     @Override
