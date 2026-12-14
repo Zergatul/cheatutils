@@ -74,12 +74,28 @@ Use disposable tests for exploration, debugging and one-off checks. Put a public
 
 **Running game tests**
 
+**Never run two `runClientGameTest` invocations in parallel in the same checkout, even for different tests.** Loom clears the shared `build/run/clientGameTest` directory before each launch. A second run can delete the first client's world or fail on locked logs. Before retrying after a timeout or an early return, confirm that the previous Gradle build has finished and its Minecraft client has exited.
+
+For example, piping live Gradle output through PowerShell's `Select-String ... | Select-Object -First 10` can return after ten matches while the build continues. If you need to limit output, capture the full log and filter it after the build finishes.
+
 By default, run the tests relevant to your change individually with `-PgameTest=ClassName`. This works for both permanent and disposable tests. Omit `-PgameTest` to run all registered tests when the user requests the full suite or the scope of the change warrants it.
 
 ```powershell
 .\gradlew.bat runClientGameTest -PgameTest=FreeCamGameTest
 .\gradlew.bat runClientGameTest -PgameTest=MyProbe
 ```
+
+**Loading optional mods**
+
+Pass `--fabric.addMods` through Gradle's `--args` to load extra mods for this game test launch only. Use absolute paths to compatible Fabric JARs, including any required dependencies. Separate multiple paths with `;` on Windows or `:` on Linux and macOS.
+
+```powershell
+.\gradlew.bat runClientGameTest -PgameTest=FreeCamGameTest "--args=--fabric.addMods C:/mods/sodium.jar"
+```
+
+Check the loaded mod list in `logs/latest.log` to confirm the expected mods and versions before drawing conclusions about compatibility.
+
+**Writing game tests**
 
 See `AutoToolGameTest` for world creation, input and rejoining, and `FreeCamGameTest` for diagnostics. Use `context.runOnClient` or `computeOnClient` for client state and `world.getServer().computeOnServer` for server state. Wait for observable conditions with `waitFor`. For actions that need server confirmation, wait for serverbound packets and assert the server's state separately from client prediction. Restore temporary settings when the test ends.
 
