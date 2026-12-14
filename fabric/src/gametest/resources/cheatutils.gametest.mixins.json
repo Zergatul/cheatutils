@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8.7",
+  "package": "com.zergatul.cheatutils.gametest.mixins",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "MixinToastManager",
+    "MixinWorldCreationUiState"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

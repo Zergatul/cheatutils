@@ -11,6 +11,9 @@
       "com.zergatul.cheatutils.gametest.FreeCamGameTest"
     ]
   },
+  "mixins": [
+    "cheatutils.gametest.mixins.json"
+  ],
   "depends": {
     "cheatutils": "*"
   }
