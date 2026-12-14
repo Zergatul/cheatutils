@@ -76,7 +76,9 @@ public class RenderWorldLastEvent {
 
         Vec3 camPos = camera.position();
 
-        final double distance = 1024;
+        // any point on the view axis projects to the screen center, it must stay before the far plane or tracers get clipped
+        // far plane is below 1024 with low render and cloud distances
+        double distance = java.lang.Math.min(1024, vFar.length() / 2);
         double cx = camPos.x + directionWorld.x * distance;
         double cy = camPos.y + directionWorld.y * distance;
         double cz = camPos.z + directionWorld.z * distance;
