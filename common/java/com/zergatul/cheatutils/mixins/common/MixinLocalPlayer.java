@@ -1,5 +1,7 @@
 package com.zergatul.cheatutils.mixins.common;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.authlib.GameProfile;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.configs.modules.MovementHackConfig;
@@ -158,5 +160,19 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
         } else {
             return super.maxUpStep();
         }
+    }
+
+    // Since 26.3 vanilla interpolates local player view rotation with partial ticks. Before that view rotation is
+    // current rotation, so rotation changed in tick (continuous visible aim) jumps every tick. Vanilla keeps old and
+    // current rotation equal between ticks (mouse turns change both by the same delta), so this changes nothing unless
+    // rotation was set during the tick. Passenger branch of getViewYRot already interpolates.
+    @ModifyExpressionValue(method = "getViewXRot", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getXRot()F"))
+    private float onGetViewXRot(float original, @Local(argsOnly = true) float partialTicks) {
+        return this.getXRot(partialTicks);
+    }
+
+    @ModifyExpressionValue(method = "getViewYRot", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getYRot()F"))
+    private float onGetViewYRot(float original, @Local(argsOnly = true) float partialTicks) {
+        return this.getYRot(partialTicks);
     }
 }
