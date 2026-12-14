@@ -1,22 +1,21 @@
 package com.zergatul.cheatutils.mixins.common.schematics;
 
 import com.zergatul.cheatutils.modules.automation.schematica.Schematica;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import com.zergatul.mixin.InvokeArgument;
+import com.zergatul.mixin.ModifyInvocationResult;
 import net.minecraft.client.renderer.SectionOcclusionGraph;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(SectionOcclusionGraph.class)
 public abstract class MixinSectionOcclusionGraph {
 
-    @Redirect(
+    @ModifyInvocationResult(
             method = "runUpdates",
-            at = @At(value = "INVOKE", target = "Lit/unimi/dsi/fastutil/longs/LongOpenHashSet;contains(J)Z"))
-    private boolean onCheckIfNodeBelongToEmptySectionsSet(LongOpenHashSet set, long index) {
-        if (!set.contains(index)) {
-            return false;
-        }
-        return !Schematica.INSTANCE.hasBlocksAtSection(index);
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lit/unimi/dsi/fastutil/longs/LongOpenHashSet;contains(J)Z"))
+    private static boolean onModifyNodeBelongingToEmptySectionsSet(boolean original, @InvokeArgument long key) {
+        return original && !Schematica.INSTANCE.hasBlocksAtSection(key);
     }
 }

@@ -6,7 +6,7 @@ import net.minecraft.client.gui.Gui;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-@Mixin(value = Gui.class, priority = 2000)
+@Mixin(Gui.class)
 public abstract class MixinGuiFreeCam {
 
     @ModifyInvocationResult(

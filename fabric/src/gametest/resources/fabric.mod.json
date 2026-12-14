@@ -14,6 +14,7 @@
       "com.zergatul.cheatutils.gametest.BlockAutomationGameTest",
       "com.zergatul.cheatutils.gametest.EntityActionGameTest",
       "com.zergatul.cheatutils.gametest.FreeCamGameTest",
+      "com.zergatul.cheatutils.gametest.HitboxSizeGameTest",
       "com.zergatul.cheatutils.gametest.KillAuraGameTest"
     ]
   },
