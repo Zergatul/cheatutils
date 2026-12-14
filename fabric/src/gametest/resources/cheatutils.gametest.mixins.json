@@ -4,6 +4,8 @@
   "package": "com.zergatul.cheatutils.gametest.mixins",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "MixinToastManager",
+    "MixinWorldCreationUiState",
     "ServerboundInteractPacketAccessor"
   ],
   "injectors": {

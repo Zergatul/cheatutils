@@ -22,19 +22,34 @@ Choose the smallest test that exercises the behavior. Run these Gradle tasks fro
 
 - `test` runs ordinary JUnit tests for logic that can run without Fabric Loader.
 - `clientTest` runs JUnit with Fabric Loader and mixins. Use the stripped client and `ClientSession` for controlled ticks, joins, disconnects and dimension changes.
-- `runClientGameTest` launches Minecraft in an isolated directory with real rendering, input and an integrated server. Use it for behavior that depends on these systems. When a change would otherwise need an in-game check, try a disposable test before asking the user to verify it.
+- `runClientGameTest` launches Minecraft in an isolated directory with real rendering, input and an integrated server. Use it for behavior that depends on these systems. When a change would otherwise need an in-game check, try a game test before asking the user to verify it.
 
 Fabric API for 1.21.11 ships client game test API 4.3.5. Write game tests against `com.zergatul.cheatutils.gametest.api`, which has the names and packages of API 6.x used on newer branches and adds the missing 6.x methods, such as `world.getConnection()`, `getServerPlayer()`, `waitForServerboundPackets()`, `getServer().waitFor(...)` and `getInput().lookAt(...)`. Implement its `FabricClientGameTest`. A game test from a newer branch ports by replacing the `net.fabricmc.fabric.api.client.gametest.v1` import prefix with `com.zergatul.cheatutils.gametest.api`. Screenshot options still come from the Fabric package.
 
-For a one-off check, put a public class implementing `FabricClientGameTest` in `fabric/src/gametest/disposable/MyProbe.java`, in package `com.zergatul.cheatutils.gametest`. The directory is ignored by Git. Only the selected disposable file is compiled. Use a unique class name and remove your own probe after testing. Keep reusable examples and regression tests in `fabric/src/gametest/java` and register them under `fabric-client-gametest` in `fabric/src/gametest/resources/fabric.mod.json`.
+**Default game test worlds**
+
+`context.worldBuilder().create()` starts a singleplayer Superflat world with seed `1`, Survival mode and Normal difficulty. Hardcore, commands, structures and the bonus chest are off. The day and weather cycles are frozen and natural mob spawning is disabled. The respawn radius is `10` blocks. The initial spawn position can vary even with the fixed seed. Place test fixtures relative to the player's actual position. Override defaults before creation with `context.worldBuilder().adjustSettings(...).create()`.
+
+The game test client suppresses recipe and advancement pop-ups. New test worlds also disable advancement announcements in chat by default. Recipe unlocks, advancement progress and CheatUtils toasts still work.
+
+**Permanent and disposable game tests**
+
+You are encouraged to add permanent game tests for new features, bug fixes and important behavior that could regress. Keep these tests and reusable examples in `fabric/src/gametest/java` and register them under `fabric-client-gametest` in `fabric/src/gametest/resources/fabric.mod.json`.
+
+Permanent tests can include checks that require inspecting screenshots, packet logs or other diagnostics. Automate the assertions you can and document what to inspect and what to expect.
+
+Use disposable tests for exploration, debugging and one-off checks. Put a public class implementing `FabricClientGameTest` in `fabric/src/gametest/disposable/MyProbe.java`, in package `com.zergatul.cheatutils.gametest`. The directory is ignored by Git. Only the selected disposable file is compiled. Use a unique class name. If the scenario would be useful for future regression testing, promote it to a permanent test. Otherwise, remove your probe after testing.
+
+**Running game tests**
+
+By default, run the tests relevant to your change individually with `-PgameTest=ClassName`. This works for both permanent and disposable tests. Omit `-PgameTest` to run all registered tests when the user requests the full suite or the scope of the change warrants it.
 
 ```powershell
-.\gradlew.bat runClientGameTest -PgameTest=MyProbe
 .\gradlew.bat runClientGameTest -PgameTest=FreeCamGameTest
-.\gradlew.bat runClientGameTest
+.\gradlew.bat runClientGameTest -PgameTest=MyProbe
 ```
 
-The last command runs all registered tests. See `AutoToolGameTest` for world creation, input and rejoining, and `FreeCamGameTest` for diagnostics. Use `context.runOnClient` or `computeOnClient` for client state and `world.getServer().computeOnServer` for server state. Wait for observable conditions with `waitFor`. For actions that need server confirmation, wait for serverbound packets and assert the server's state separately from client prediction. Restore temporary settings when the test ends.
+See `AutoToolGameTest` for world creation, input and rejoining, and `FreeCamGameTest` for diagnostics. Use `context.runOnClient` or `computeOnClient` for client state and `world.getServer().computeOnServer` for server state. Wait for observable conditions with `waitFor`. For actions that need server confirmation, wait for serverbound packets and assert the server's state separately from client prediction. Restore temporary settings when the test ends.
 
 Create `new GameTestDiagnostics(context, this)` on the game test thread. Wrap assertions and waits in `step(name, action)` **inside** the open world so failures can capture a snapshot and screenshot before disconnect. Use `log(message)`, `record(name, value)` for small JSON values, and `snapshot(name)` for player, camera, screen and crosshair state. Call `screenshot(name)` explicitly for visual checks. Wait for chunks to render first and take screenshots outside timing-sensitive measurements because capture can advance ticks.
 
