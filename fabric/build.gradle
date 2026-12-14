@@ -162,21 +162,27 @@ tasks.withType(JavaCompile).configureEach {
     it.options.compilerArgs.add("-parameters")
 }
 
-tasks.register('buildAnnotationProcessor', {
-    doFirst {
-        def annotationProcessorJar = file('../mixin-plugin/annotation-processor/build/libs/annotation-processor.jar')
-        if (!annotationProcessorJar.exists()) {
-            println 'Annotation processor JAR not found. Building annotation processor...'
-            def buildResult = exec {
-                def gradlew = Os.isFamily(Os.FAMILY_WINDOWS) ? 'gradlew.bat' : 'gradlew'
-                commandLine "../mixin-plugin/annotation-processor/$gradlew", '-p', '../mixin-plugin/annotation-processor', 'build'
-            }
-            if (buildResult.exitValue != 0) {
-                throw new GradleException('Failed to build the annotation processor project.')
-            }
-        }
+// a stale annotation processor doesn't know newer injector annotations, and silently omits their refmap entries
+tasks.register('buildAnnotationProcessor', Exec) {
+    def annotationProcessorDir = file('../mixin-plugin/annotation-processor')
+    inputs.dir("$annotationProcessorDir/src")
+    inputs.file("$annotationProcessorDir/build.gradle.kts")
+    inputs.dir('../mixin-plugin/common/java')
+    outputs.file("$annotationProcessorDir/build/libs/annotation-processor.jar")
+
+    workingDir annotationProcessorDir
+    if (Os.isFamily(Os.FAMILY_WINDOWS)) {
+        commandLine 'cmd', '/c', "$annotationProcessorDir/gradlew.bat", 'build', '-q'
+    } else {
+        commandLine "$annotationProcessorDir/gradlew", 'build', '-q'
     }
-})
+
+    // its Gradle doesn't run on newer Java
+    def java21 = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+    doFirst {
+        environment 'JAVA_HOME', java21.get().metadata.installationPath.asFile.absolutePath
+    }
+}
 
 tasks.withType(JavaCompile).configureEach {
     dependsOn('buildAnnotationProcessor')
