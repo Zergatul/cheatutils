@@ -16,33 +16,13 @@ export function createComponent(template) {
                 code: '',
                 config: null,
                 refs: null,
-                showRefs: false,
-                slots: null
+                showRefs: false
             };
         },
         methods: {
-            onConfigLoaded() {
-                this.slots = this.config.autoSelectSlots.join(',');
-            },
-            onSlotsUpdate() {
-                let slots = this.slots.trim().split(',').filter(s => s).map(s => parseInt(s));
-                if (slots.some(i => isNaN(i))) {
-                    this.onConfigLoaded();
-                    alert('Invalid format');
-                    return;
-                }
-                if (slots.some(i => i <= 0 || i >= 10)) {
-                    this.onConfigLoaded();
-                    alert('Slot number out of range. Use 1..9');
-                    return;
-                }
-                this.config.autoSelectSlots = slots;
-                this.update();
-            },
             refresh() {
                 return http.get('/api/block-automation').then(response => {
                     this.config = response;
-                    this.onConfigLoaded();
                 });
             },
             save() {
@@ -65,12 +45,12 @@ export function createComponent(template) {
             update() {
                 http.post('/api/block-automation', this.config).then(response => {
                     this.config = response;
-                    this.onConfigLoaded();
                 });
             }
         }
     };
     components.add(args, 'ScriptEditor');
     components.add(args, 'SwitchCheckbox');
+    components.add(args, 'InteractionEditor');
     return args;
 }

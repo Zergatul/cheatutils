@@ -1,15 +1,22 @@
 package com.zergatul.cheatutils.configs.modules;
 
-import com.zergatul.cheatutils.configs.InteractionConfig;
 import com.zergatul.cheatutils.configs.ImmutableConfigWithUpdateOptions;
+import com.zergatul.cheatutils.configs.utility.InteractionConfig;
 import org.jspecify.annotations.Nullable;
 
+/**
+ * @param interaction used for all actions: placing and breaking lectern, interacting with villager
+ */
 public record VillagerRollerConfig(
-        boolean autoRotate,
+        InteractionConfig interaction,
         @Nullable String code
-) implements ImmutableConfigWithUpdateOptions<VillagerRollerConfig.UpdateOptions>, InteractionConfig {
+) implements ImmutableConfigWithUpdateOptions<VillagerRollerConfig.UpdateOptions> {
 
     public VillagerRollerConfig {
+        if (interaction == null) {
+            interaction = InteractionConfig.defaults();
+        }
+
         if (code != null && code.isBlank()) {
             code = null;
         }
@@ -17,25 +24,15 @@ public record VillagerRollerConfig(
 
     public static VillagerRollerConfig defaults() {
         return new Builder()
-                .autoRotate(false)
+                .interaction(InteractionConfig.defaults())
                 .code(null)
                 .build();
     }
 
-    @Override
-    public double getMaxRange() {
-        return 4;
-    }
-
-    @Override
-    public boolean shouldAutoRotate() {
-        return autoRotate;
-    }
-
     // <generated-code>
 
-    public VillagerRollerConfig withAutoRotate(boolean autoRotate) {
-        return Builder.from(this).autoRotate(autoRotate).build();
+    public VillagerRollerConfig withInteraction(InteractionConfig interaction) {
+        return Builder.from(this).interaction(interaction).build();
     }
 
     public VillagerRollerConfig withCode(@Nullable String code) {
@@ -45,29 +42,29 @@ public record VillagerRollerConfig(
     @Override
     public VillagerRollerConfig withOptions(UpdateOptions options) {
         return Builder.from(this)
-                .autoRotate(options.autoRotate())
+                .interaction(options.interaction())
                 .build();
     }
 
     public record UpdateOptions(
-            boolean autoRotate
+            InteractionConfig interaction
     ) {}
 
     public static class Builder {
 
-        private boolean autoRotate;
+        private InteractionConfig interaction;
         private @Nullable String code;
 
         private Builder() {}
 
         public static Builder from(VillagerRollerConfig config) {
             return new Builder()
-                    .autoRotate(config.autoRotate)
+                    .interaction(config.interaction)
                     .code(config.code);
         }
 
-        public Builder autoRotate(boolean autoRotate) {
-            this.autoRotate = autoRotate;
+        public Builder interaction(InteractionConfig interaction) {
+            this.interaction = interaction;
             return this;
         }
 
@@ -77,7 +74,7 @@ public record VillagerRollerConfig(
         }
 
         public VillagerRollerConfig build() {
-            return new VillagerRollerConfig(autoRotate, code);
+            return new VillagerRollerConfig(interaction, code);
         }
     }
 

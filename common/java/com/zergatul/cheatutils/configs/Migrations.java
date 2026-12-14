@@ -11,6 +11,7 @@ import net.minecraft.world.entity.projectile.hurtingprojectile.Fireball;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -29,6 +30,10 @@ public class Migrations {
         migration8(element);
         migration9(element);
         migration10(element);
+        migration11(element);
+        migration12(element);
+        migration13(element);
+        migration14(element);
     }
 
     private static void migration1(JsonElement element) {
@@ -340,6 +345,193 @@ public class Migrations {
         renameField(root, "logoutSpots", "logoutSpotsConfig");
         renameField(root, "monacoEditor", "monacoEditorConfig");
         renameField(root, "stepUp", "stepUpConfig");
+    }
+
+    // Kill Aura flat attack settings moved into "attack" InteractionConfig, delayMode became enum
+    private static void migration11(JsonElement element) {
+        if (!element.isJsonObject()) {
+            return;
+        }
+
+        JsonElement config = element.getAsJsonObject().get("killAuraConfig");
+        if (config == null || !config.isJsonObject()) {
+            return;
+        }
+
+        JsonObject killAura = config.getAsJsonObject();
+        String delayMode = getString(killAura, "delayMode");
+        if ("ConstDelay".equals(delayMode)) {
+            killAura.addProperty("delayMode", "CONST_DELAY");
+        }
+        if ("Cooldown".equals(delayMode)) {
+            killAura.addProperty("delayMode", "COOLDOWN");
+        }
+
+        if (killAura.has("attack")) {
+            return;
+        }
+
+        String[] oldFields = { "autoRotate", "overrideAttackRange", "maxRange", "maxHorizontalAngle", "maxVerticalAngle", "attackAll" };
+        if (Arrays.stream(oldFields).noneMatch(killAura::has)) {
+            // not created by previous version, let new defaults apply
+            return;
+        }
+
+        // fields missing or with unexpected values fall back to defaults of the old config
+        JsonObject attack = new JsonObject();
+        Boolean autoRotate = getBoolean(killAura, "autoRotate");
+        // old auto rotation sent rotation in the same tick as attack
+        attack.addProperty("aimMode", autoRotate == null || autoRotate ? "INSTANT" : "NONE");
+
+        Boolean overrideAttackRange = getBoolean(killAura, "overrideAttackRange");
+        Double maxRange = getDouble(killAura, "maxRange");
+        if (overrideAttackRange != null && overrideAttackRange) {
+            attack.addProperty("rangeMode", "STATIC");
+            attack.addProperty("staticRange", maxRange != null ? maxRange : 6);
+        }
+
+        // null means no limit
+        Double maxHorizontalAngle = getDouble(killAura, "maxHorizontalAngle");
+        Double maxVerticalAngle = getDouble(killAura, "maxVerticalAngle");
+        if (maxHorizontalAngle != null || maxVerticalAngle != null) {
+            attack.addProperty("limitAngleFromCrosshair", true);
+            attack.addProperty("maxXRotFromCrosshair", maxVerticalAngle != null ? maxVerticalAngle : 180);
+            attack.addProperty("maxYRotFromCrosshair", maxHorizontalAngle != null ? maxHorizontalAngle : 180);
+        }
+
+        killAura.add("attack", attack);
+        // attackAll has no replacement, attacking multiple entities per tick is not supported anymore
+        for (String field : oldFields) {
+            killAura.remove(field);
+        }
+    }
+
+    // Schematica flat placement settings moved into "place" InteractionConfig
+    private static void migration12(JsonElement element) {
+        if (!element.isJsonObject()) {
+            return;
+        }
+
+        JsonElement config = element.getAsJsonObject().get("schematicaConfig");
+        if (config == null || !config.isJsonObject()) {
+            return;
+        }
+
+        migrateBlockPlacerConfig(config.getAsJsonObject(), "place");
+    }
+
+    private static void migration13(JsonElement element) {
+        if (!element.isJsonObject()) {
+            return;
+        }
+
+        JsonElement config = element.getAsJsonObject().get("blockAutomationConfig");
+        if (config == null || !config.isJsonObject()) {
+            return;
+        }
+
+        JsonObject blockAutomation = config.getAsJsonObject();
+        migrateBlockPlacerConfig(blockAutomation, "interaction");
+        // debug mode was not implemented, it is removed without replacement
+        if (blockAutomation.has("interaction")) {
+            blockAutomation.remove("debugMode");
+        }
+    }
+
+    // Villager Roller autoRotate moved into "interaction" InteractionConfig
+    private static void migration14(JsonElement element) {
+        if (!element.isJsonObject()) {
+            return;
+        }
+
+        JsonElement config = element.getAsJsonObject().get("villagerRollerConfig");
+        if (config == null || !config.isJsonObject()) {
+            return;
+        }
+
+        JsonObject villagerRoller = config.getAsJsonObject();
+        if (villagerRoller.has("interaction") || !villagerRoller.has("autoRotate")) {
+            return;
+        }
+
+        // ranges were hardcoded close to vanilla, so only rotation is user value
+        JsonObject interaction = new JsonObject();
+        Boolean autoRotate = getBoolean(villagerRoller, "autoRotate");
+        // old auto rotation sent rotation in the same tick as action
+        interaction.addProperty("aimMode", autoRotate != null && autoRotate ? "INSTANT" : "NONE");
+
+        villagerRoller.add("interaction", interaction);
+        villagerRoller.remove("autoRotate");
+    }
+
+    /**
+     * Replaces fields of old {@code BlockPlacerConfig} with {@code InteractionConfig} object
+     * @param target name of the {@code InteractionConfig} field
+     */
+    private static void migrateBlockPlacerConfig(JsonObject config, String target) {
+        if (config.has(target)) {
+            return;
+        }
+
+        String[] oldFields = { "maxRange", "autoSelectSlots", "attachToAir", "useShift", "placementRate", "autoRotate" };
+        if (Arrays.stream(oldFields).noneMatch(config::has)) {
+            // not created by previous version, let new defaults apply
+            return;
+        }
+
+        // fields missing or with unexpected values fall back to defaults of the old config
+        JsonObject interaction = new JsonObject();
+        Boolean autoRotate = getBoolean(config, "autoRotate");
+        // old auto rotation sent rotation in the same tick as placement
+        interaction.addProperty("aimMode", autoRotate != null && autoRotate ? "INSTANT" : "NONE");
+
+        // old max range was always applied
+        Double maxRange = getDouble(config, "maxRange");
+        interaction.addProperty("rangeMode", "STATIC");
+        interaction.addProperty("staticRange", maxRange != null ? maxRange : 5);
+
+        JsonElement autoSelectSlots = config.get("autoSelectSlots");
+        if (autoSelectSlots != null && autoSelectSlots.isJsonArray()) {
+            JsonArray slots = new JsonArray();
+            for (JsonElement slot : autoSelectSlots.getAsJsonArray()) {
+                if (slot.isJsonPrimitive() && slot.getAsJsonPrimitive().isNumber()) {
+                    slots.add(slot);
+                }
+            }
+            interaction.add("inventoryTransferSlots", slots);
+        }
+
+        Boolean attachToAir = getBoolean(config, "attachToAir");
+        if (attachToAir != null) {
+            interaction.addProperty("attachToAir", attachToAir);
+        }
+
+        // both mean interval between placements in ticks
+        Double placementRate = getDouble(config, "placementRate");
+        if (placementRate != null) {
+            interaction.addProperty("actionIntervalTicks", placementRate);
+        }
+
+        config.add(target, interaction);
+        // useShift is dropped, planner skips blocks which open menu or change state on click
+        for (String field : oldFields) {
+            config.remove(field);
+        }
+    }
+
+    private static @Nullable String getString(JsonObject object, String name) {
+        JsonElement value = object.get(name);
+        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString() ? value.getAsString() : null;
+    }
+
+    private static @Nullable Boolean getBoolean(JsonObject object, String name) {
+        JsonElement value = object.get(name);
+        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean() ? value.getAsBoolean() : null;
+    }
+
+    private static @Nullable Double getDouble(JsonObject object, String name) {
+        JsonElement value = object.get(name);
+        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber() ? value.getAsDouble() : null;
     }
 
     private static @Nullable JsonObject migrateKillAuraPriorityEntry(JsonElement element) {

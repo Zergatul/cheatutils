@@ -1,0 +1,436 @@
+<table class="interaction-editor" v-if="modelValue">
+    <tr>
+        <td>
+            <span class="field-description">Aim Mode:</span>
+        </td>
+        <td>
+            <select v-model="modelValue.aimMode" @change="update()">
+                <option value="NONE">None</option>
+                <option value="INSTANT">Instant</option>
+                <option value="CONTINUOUS_SILENT">Continuous (Silent)</option>
+                <option value="CONTINUOUS_VISIBLE">Continuous (Visible)</option>
+                <option value="MANUAL">Manual</option>
+            </select>
+        </td>
+        <td>
+            <description v-if="modelValue.aimMode == 'NONE'">
+                Don't rotate
+                <template #additional>
+                    <div>
+                        Action is sent with rotation server already has.
+                        In other words, you act on the target while looking in other direction.
+                    </div>
+                    <div v-if="hasAction('use-item')">
+                        Exception for placing blocks: when block orientation depends on where you look
+                        (pistons, observers, stairs, furnaces),
+                        rotation that gives required orientation is sent together with placement.
+                    </div>
+                </template>
+            </description>
+            <description v-if="modelValue.aimMode == 'INSTANT'">
+                Rotate for one tick, together with the action
+                <template #additional>
+                    <div>
+                        Rotation towards the target is sent to the server only for one tick, together with the action.
+                        Your view doesn't change.
+                    </div>
+                    <div v-if="hasAction('use-item')">
+                        For placing blocks, rotation looks at the clicked face and also gives block required orientation.
+                        If no such rotation exists from where you stand, the block is skipped until you move.
+                    </div>
+                    <div v-if="hasAction('break-block')">
+                        For breaking blocks, rotation is sent every tick while block is being broken.
+                    </div>
+                </template>
+            </description>
+            <description v-if="modelValue.aimMode == 'CONTINUOUS_SILENT'">
+                Rotate with limited speed, on server only
+                <template #additional>
+                    <div>
+                        Rotation sent to the server turns towards the target with speed you specify,
+                        and action happens when this rotation is on target.
+                        Rotation process may span across multiple ticks.
+                    </div>
+                    <div>
+                        Your view doesn't change.
+                        When there is no target, rotation sent to the server smoothly returns to where you look.
+                    </div>
+                </template>
+            </description>
+            <description v-if="modelValue.aimMode == 'CONTINUOUS_VISIBLE'">
+                Rotate your view with limited speed
+                <template #additional>
+                    <div>
+                        Your view turns towards the target with speed you specify,
+                        and action happens when you look at the target.
+                        Your mouse movements are added on top, similar to aim assist.
+                    </div>
+                    <div>
+                        Once target is selected, view keeps following it.
+                        Move your mouse away faster than rotation speed to break it.
+                    </div>
+                </template>
+            </description>
+            <description v-if="modelValue.aimMode == 'MANUAL'">
+                Act when target is under your crosshair
+                <template #additional>
+                    <div>
+                        You aim yourself, no automatic rotations.
+                    </div>
+                    <div v-if="hasAction('use-item')">
+                        For placing blocks, your crosshair must be on the face block is placed against,
+                        and your rotation must give block required orientation.
+                    </div>
+                    <div v-if="hasAction('break-block')">
+                        For breaking blocks, your crosshair must be on the block.
+                        Breaking pauses while crosshair is off the block.
+                    </div>
+                </template>
+            </description>
+        </td>
+    </tr>
+    <tr>
+        <td>
+            <span class="field-description">Range Mode:</span>
+        </td>
+        <td>
+            <select v-model="modelValue.rangeMode" @change="update()">
+                <option value="VANILLA">Vanilla</option>
+                <option value="STATIC">Static</option>
+                <option value="THRESHOLD">Threshold</option>
+            </select>
+        </td>
+        <td>
+            <description v-if="modelValue.rangeMode == 'VANILLA'">
+                Use actual range
+                <template #additional>
+                    <div v-if="hasAction('attack')">
+                        Attack range depends on item you hold, attributes, etc.
+                    </div>
+                    <div v-if="hasAction('use-item')">
+                        Item use range is block interaction range, 4.5 in survival.
+                        It is measured to the clicked block.
+                    </div>
+                    <div v-if="hasAction('break-block')">
+                        Breaking blocks uses block interaction range too, measured to the block.
+                    </div>
+                    <div v-if="hasAction('interact-entity')">
+                        Entity interaction range is 3 in survival, measured to the entity hitbox.
+                    </div>
+                </template>
+            </description>
+            <description v-if="modelValue.rangeMode == 'STATIC'">
+                Use specified static range
+                <template #additional>
+                    <div v-if="hasAction('use-item')">
+                        For item use it is measured to the clicked block.
+                    </div>
+                    <div v-if="hasAction('break-block')">
+                        For breaking blocks it is measured to the block.
+                    </div>
+                </template>
+            </description>
+            <description v-if="modelValue.rangeMode == 'THRESHOLD'">
+                Use actual range + threshold
+                <template #additional>
+                    <div>
+                        Positive value extends range, negative shrinks it.
+                    </div>
+                    <div v-if="hasAction('attack')">
+                        Example: vanilla attack range with sword is 3. If threshold = 1,
+                        the module will attack when target is in 4 range.
+                    </div>
+                    <div v-if="hasAction('use-item')">
+                        Example: vanilla block interaction range is 4.5. If threshold = 1,
+                        the module will use items on blocks within 5.5 range.
+                    </div>
+                </template>
+            </description>
+        </td>
+    </tr>
+    <tr v-if="modelValue.rangeMode == 'STATIC'">
+        <td>
+            <span class="field-description">Static Range:</span>
+        </td>
+        <td>
+            <input type="text" class="w4" v-model="modelValue.staticRange">
+        </td>
+    </tr>
+    <tr v-if="modelValue.rangeMode == 'THRESHOLD'">
+        <td>
+            <span class="field-description">Range Threshold:</span>
+        </td>
+        <td>
+            <input type="text" class="w4" v-model="modelValue.rangeThreshold">
+        </td>
+        <td>
+            <description>
+                Added to actual range, in blocks
+                <template #additional>
+                    <div>
+                        Vanilla server accepts actions a bit beyond actual range, highest threshold it allows:
+                    </div>
+                    <div v-if="hasAction('attack')">
+                        Attacks: 3.
+                    </div>
+                    <div v-if="hasAction('use-item')">
+                        Item use: 1.
+                    </div>
+                    <div v-if="hasAction('break-block')">
+                        Breaking blocks: 1.
+                    </div>
+                    <div v-if="hasAction('interact-entity')">
+                        Entity interaction: 3.
+                    </div>
+                </template>
+            </description>
+        </td>
+    </tr>
+    <tr v-if="isContinuous">
+        <td>
+            <span class="field-description">X Rotation Speed:</span>
+        </td>
+        <td>
+            <input type="text" class="w4" v-model="modelValue.xRotSpeed">
+        </td>
+        <td>
+            <description>
+                Vertical speed, degrees per second
+                <template #additional>
+                    Maximum speed of rotation on X axis (up/down).
+                </template>
+            </description>
+        </td>
+    </tr>
+    <tr v-if="isContinuous">
+        <td>
+            <span class="field-description">Y Rotation Speed:</span>
+        </td>
+        <td>
+            <input type="text" class="w4" v-model="modelValue.yRotSpeed">
+        </td>
+        <td>
+            <description>
+                Horizontal speed, degrees per second
+                <template #additional>
+                    Maximum speed of rotation on Y axis (left/right).
+                </template>
+            </description>
+        </td>
+    </tr>
+    <tr v-if="usesTicksOnTarget">
+        <td>
+            <span class="field-description">Ticks on Target:</span>
+        </td>
+        <td>
+            <input type="text" class="w4" v-model="modelValue.requiredTicksOnTarget">
+        </td>
+        <td>
+            <description>
+                Ticks to look at target before action
+                <template #additional>
+                    <div>
+                        Action happens only after rotation sent to the server has been on the target
+                        for this many ticks in a row.
+                    </div>
+                    <div>
+                        0 means action happens in the same tick rotation reaches the target.
+                        Server always receives rotation before the action.
+                    </div>
+                    <div>
+                        1 or more keeps rotation on the target for previous ticks too, before the action.
+                        This may help with anti-cheats that check how long you looked at the target,
+                        but adds delay.
+                    </div>
+                    <div v-if="hasAction('use-item')">
+                        Blocks that face sideways depending on where you look (pistons, observers)
+                        always wait at least 2 ticks, so server gets correct head rotation.
+                    </div>
+                    <div v-if="hasAction('break-block')">
+                        For breaking blocks, only the start of breaking waits for this.
+                        Once started, ticks off target pause breaking progress.
+                    </div>
+                </template>
+            </description>
+        </td>
+    </tr>
+    <tr v-if="modelValue.aimMode != 'NONE'">
+        <td>
+            <span class="field-description">Require Line of Sight:</span>
+        </td>
+        <td>
+            <switch-checkbox v-model="modelValue.requiresLineOfSight" @change="update()"></switch-checkbox>
+        </td>
+        <td>
+            <description v-if="modelValue.requiresLineOfSight">
+                Don't act through walls and entities
+                <template #additional>
+                    <div v-if="hasAction('attack')">
+                        Attacks: target must be the first thing your look ray hits, no blocks or other entities in front of it.
+                    </div>
+                    <div v-if="hasAction('use-item')">
+                        Item use: clicked block face must be the first thing your look ray hits.
+                        Not checked when placing blocks without support, there is nothing to look at.
+                    </div>
+                    <div v-if="hasAction('break-block')">
+                        Breaking blocks: block face must be the first thing your look ray hits.
+                    </div>
+                    <div v-if="hasAction('interact-entity')">
+                        Entity interaction: target must be the first thing your look ray hits, no blocks or other entities in front of it.
+                    </div>
+                </template>
+            </description>
+            <description v-if="!modelValue.requiresLineOfSight">
+                Act through walls and entities
+            </description>
+        </td>
+    </tr>
+    <tr v-if="modelValue.aimMode != 'MANUAL'">
+        <td>
+            <span class="field-description">Limit Angle From Crosshair:</span>
+        </td>
+        <td>
+            <switch-checkbox v-model="modelValue.limitAngleFromCrosshair" @change="update()"></switch-checkbox>
+        </td>
+        <td>
+            <description v-if="modelValue.limitAngleFromCrosshair">
+                Skip targets far from crosshair
+            </description>
+            <description v-if="!modelValue.limitAngleFromCrosshair">
+                Targets can be anywhere, even behind you
+            </description>
+        </td>
+    </tr>
+    <tr v-if="modelValue.aimMode != 'MANUAL' && modelValue.limitAngleFromCrosshair">
+        <td>
+            <span class="field-description">Max X Angle:</span>
+        </td>
+        <td>
+            <input type="text" class="w4" v-model="modelValue.maxXRotFromCrosshair">
+        </td>
+        <td>
+            <description>
+                Vertical limit, in degrees
+                <template #additional>
+                    Skip targets that require looking further than this angle up or down from your crosshair.
+                </template>
+            </description>
+        </td>
+    </tr>
+    <tr v-if="modelValue.aimMode != 'MANUAL' && modelValue.limitAngleFromCrosshair">
+        <td>
+            <span class="field-description">Max Y Angle:</span>
+        </td>
+        <td>
+            <input type="text" class="w4" v-model="modelValue.maxYRotFromCrosshair">
+        </td>
+        <td>
+            <description>
+                Horizontal limit, in degrees
+                <template #additional>
+                    Skip targets that require looking further than this angle left or right from your crosshair.
+                </template>
+            </description>
+        </td>
+    </tr>
+    <tr v-if="hasAction('use-item') || hasAction('break-block')">
+        <td>
+            <span class="field-description">Action Interval:</span>
+        </td>
+        <td>
+            <input type="text" class="w4" v-model="modelValue.actionIntervalTicks">
+        </td>
+        <td>
+            <description>
+                Minimum ticks between actions
+                <template #additional>
+                    <div>
+                        Module starts new action at most once in this many ticks.
+                        Can be fractional, 1.5 means 2 actions per 3 ticks.
+                        Minimum value is 1, only one action per tick is supported.
+                    </div>
+                    <div>
+                        Rotation still updates every tick.
+                    </div>
+                    <div v-if="hasAction('break-block')">
+                        For breaking blocks, it limits how often breaking starts.
+                        After a block is broken, vanilla also waits 5 ticks before breaking the next one,
+                        unless Fast Break module disables destroy delay.
+                    </div>
+                </template>
+            </description>
+        </td>
+    </tr>
+    <tr v-if="hasAction('use-item') || hasAction('break-block')">
+        <td>
+            <span class="field-description">Inventory Transfer Slots:</span>
+        </td>
+        <td>
+            <hotbar-slot-selector v-model="modelValue.inventoryTransferSlots" @change="update()"></hotbar-slot-selector>
+        </td>
+        <td>
+            <description>
+                Hotbar slots for items from inventory
+                <template #additional>
+                    <div>
+                        Items already on hotbar are used from any slot.
+                    </div>
+                    <div v-if="hasAction('use-item')">
+                        For using items, item in offhand is used when selected slot doesn't have it,
+                        same as vanilla right click.
+                    </div>
+                    <div>
+                        When required item is only in inventory, it is moved into one of selected slots,
+                        least recently used one.
+                        When no slots selected, items from inventory are not used.
+                    </div>
+                    <div v-if="hasAction('break-block')">
+                        Tools for breaking blocks use these slots too, except Auto Tool selection,
+                        which uses Auto Tool settings.
+                    </div>
+                </template>
+            </description>
+        </td>
+    </tr>
+    <tr v-if="hasAction('use-item')">
+        <td>
+            <span class="field-description">Keep Selected Slot:</span>
+        </td>
+        <td>
+            <switch-checkbox v-model="modelValue.keepSelectedSlot" @change="update()"></switch-checkbox>
+        </td>
+        <td>
+            <description v-if="modelValue.keepSelectedSlot">
+                Selected slot returns right after item use
+                <template #additional>
+                    Also known as silent switch. Your selected hotbar slot doesn't change on screen,
+                    server sees slot change before item use and change back in the next tick.
+                    Breaking blocks ignores this setting, since changing tool resets break progress.
+                </template>
+            </description>
+            <description v-if="!modelValue.keepSelectedSlot">
+                Item stays selected after use
+            </description>
+        </td>
+    </tr>
+    <tr v-if="hasAction('use-item')">
+        <td>
+            <span class="field-description">Attach to Air:</span>
+        </td>
+        <td>
+            <switch-checkbox v-model="modelValue.attachToAir" @change="update()"></switch-checkbox>
+        </td>
+        <td>
+            <description v-if="modelValue.attachToAir">
+                Place blocks without support
+                <template #additional>
+                    Blocks can be placed even when there is no neighbor block to click on.
+                    Some anti-cheats may not allow this.
+                </template>
+            </description>
+            <description v-if="!modelValue.attachToAir">
+                Place blocks only next to existing blocks
+            </description>
+        </td>
+    </tr>
+</table>
