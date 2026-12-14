@@ -14,6 +14,7 @@
     "neoforge.MixinKeyboardHandler",
     "neoforge.MixinKeyMapping",
     "neoforge.MixinLevelRenderer",
+    "neoforge.MixinLoaderBridge",
     "neoforge.MixinMinecraft",
     "neoforge.MixinMultiPlayerGameMode"
   ]

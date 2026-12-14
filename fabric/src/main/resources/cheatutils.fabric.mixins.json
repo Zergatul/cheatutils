@@ -5,8 +5,9 @@
   "compatibilityLevel": "JAVA_21",
   "mixinPriority": 500,
   "client": [
-    "fabric.schematica.MixinSectionCompiler",
+    "fabric.MixinLoaderBridge",
 
+    "fabric.schematica.MixinSectionCompiler",
     "fabric.MixinGuiGraphics",
     "fabric.MixinKeyboardHandler",
     "fabric.MixinLevelRenderer",

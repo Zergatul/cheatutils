@@ -1,6 +1,7 @@
-package com.zergatul.cheatutils.wrappers;
+package com.zergatul.cheatutils.fabric;
 
 import com.zergatul.cheatutils.Constants;
+import com.zergatul.cheatutils.common.LoaderEnvironment;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.metadata.ModOrigin;
@@ -9,27 +10,44 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-public class ModEnvironment {
+public final class FabricLoaderEnvironment implements LoaderEnvironment {
 
-    public static final boolean IS_PRODUCTION = !FabricLoader.getInstance().isDevelopmentEnvironment();
+    public static final LoaderEnvironment INSTANCE = new FabricLoaderEnvironment();
 
-    public static String getModLoader() {
+    private FabricLoaderEnvironment() {}
+
+    @Override
+    public boolean isProduction() {
+        return !FabricLoader.getInstance().isDevelopmentEnvironment();
+    }
+
+    @Override
+    public String getLoaderName() {
         return "Fabric";
     }
 
-    public static String getModLoaderVersion() {
+    @Override
+    public String getLoaderVersion() {
         return FabricLoader.getInstance().getModContainer("fabricloader").orElseThrow().getMetadata().getVersion().getFriendlyString();
     }
 
-    public static String getModVersion() {
+    @Override
+    public String getModVersion() {
         return FabricLoader.getInstance().getModContainer(Constants.MOD_ID).orElseThrow().getMetadata().getVersion().getFriendlyString();
     }
 
-    public static int getModCount() {
+    @Override
+    public int getModCount() {
         return FabricLoader.getInstance().getAllMods().size();
     }
 
-    public static List<String> getModsJars() {
+    @Override
+    public boolean hasMod(String modId) {
+        return FabricLoader.getInstance().isModLoaded(modId);
+    }
+
+    @Override
+    public List<String> getModsJars() {
         List<String> result = new ArrayList<>();
         for (ModContainer mod : FabricLoader.getInstance().getAllMods()) {
             if (mod.getOrigin().getKind() != ModOrigin.Kind.PATH) {

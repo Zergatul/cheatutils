@@ -1,4 +1,4 @@
-package com.zergatul.cheatutils;
+package com.zergatul.cheatutils.fabric;
 
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.common.ModLifecycle;
