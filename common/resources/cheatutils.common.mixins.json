@@ -41,6 +41,7 @@
     "common.MixinAbstractBoat",
     "common.MixinAbstractContainerMenu",
     "common.MixinAbstractContainerScreen",
+    "common.MixinAnvilScreen",
     "common.MixinBlockBehaviourBlockStateBase",
     "common.MixinBlockEntityRenderer",
     "common.MixinCamera",

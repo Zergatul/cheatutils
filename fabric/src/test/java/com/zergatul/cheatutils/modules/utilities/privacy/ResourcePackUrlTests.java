@@ -1,0 +1,104 @@
+package com.zergatul.cheatutils.modules.utilities.privacy;
+
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.net.*;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+public class ResourcePackUrlTests {
+
+    @Test
+    public void rejectsLocalAddressesAndInvalidTargets() {
+        for (String host : List.of("0.0.0.0", "127.0.0.1", "10.0.0.1", "192.168.1.2", "169.254.1.1",
+                "[::]", "[::1]", "[fe80::1]", "[fc00::1]", "[fdff::1]", "[::ffff:127.0.0.1]")) {
+            URI uri = URI.create("http://" + host + "/pack");
+            assertThrows(IOException.class, () -> ResourcePackUrl.protect(uri.toURL(), message -> fail(message)), host);
+            assertThrows(IOException.class, () -> ResourcePackUrl.resolve(uri), host);
+        }
+        for (String target : List.of("file:///pack", "http:/pack", "https://user@192.0.2.1/", "http://192.0.2.1:65536")) {
+            URI uri = URI.create(target);
+            assertThrows(IOException.class, () -> ResourcePackUrl.protect(uri.toURL(), message -> fail(message)), target);
+            assertThrows(IOException.class, () -> ResourcePackUrl.resolve(uri), target);
+        }
+    }
+
+    @Test
+    public void defersHostnameChecksUntilConnect() throws IOException {
+        List<String> blocked = new ArrayList<>();
+        URL url = ResourcePackUrl.protect(URI.create("http://localhost:1/pack").toURL(), blocked::add);
+        var connection = url.openConnection(Proxy.NO_PROXY);
+        assertTrue(blocked.isEmpty());
+        assertThrows(IOException.class, connection::connect);
+        assertEquals(1, blocked.size());
+        assertTrue(blocked.getFirst().contains("loopback host"));
+    }
+
+    @Test
+    public void keepsTheUrlAndInstallsTheGuardForVanillaDownloads() throws IOException {
+        URL original = URI.create("https://192.0.2.1/path%20name?signature=a%2Fb").toURL();
+        URL protectedUrl = ResourcePackUrl.protect(original, message -> fail(message));
+        assertEquals(original.toString(), protectedUrl.toString());
+        assertInstanceOf(ResourcePackConnection.class, protectedUrl.openConnection(Proxy.NO_PROXY));
+        assertEquals(443, ResourcePackUrl.resolve(URI.create(original.toString())).getPort());
+    }
+
+    @Test
+    public void checksEachHopAndStreamsTheFinalResponse() throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        List<String> requests = new ArrayList<>();
+        byte[] pack = new byte[20000];
+        pack[pack.length - 1] = 123;
+        server.createContext("/", exchange -> {
+            try (exchange) {
+                String path = exchange.getRequestURI().toString();
+                requests.add(exchange.getRequestHeaders().getFirst("Host") + path);
+                if (path.equals("/pack?x=1")) {
+                    exchange.sendResponseHeaders(200, 0); // chunked
+                    exchange.getResponseBody().write(pack);
+                } else {
+                    String location = switch (path) {
+                        case "/start" -> "/next";
+                        case "/next" -> "http://cdn.invalid/pack?x=1";
+                        default -> "http://[fd00::1]/private";
+                    };
+                    exchange.getResponseHeaders().set("Location", location);
+                    exchange.sendResponseHeaders(302, -1);
+                }
+            }
+        });
+        server.start();
+        try {
+            List<String> checked = new ArrayList<>();
+            List<String> blocked = new ArrayList<>();
+            ResourcePackConnection.Resolver resolver = uri -> {
+                checked.add(uri.getHost());
+                return switch (uri.getHost()) {
+                    case "packs.invalid", "cdn.invalid" -> server.getAddress();
+                    default -> ResourcePackUrl.resolve(uri);
+                };
+            };
+            var allowed = new ResourcePackConnection(URI.create("http://packs.invalid/start").toURL(), Proxy.NO_PROXY, resolver, blocked::add);
+            allowed.setInstanceFollowRedirects(true);
+            try (var input = allowed.getInputStream()) {
+                assertArrayEquals(pack, input.readAllBytes());
+            }
+            assertTrue(blocked.isEmpty());
+            assertEquals(List.of("packs.invalid", "packs.invalid", "cdn.invalid"), checked);
+            assertEquals(List.of("packs.invalid/start", "packs.invalid/next", "cdn.invalid/pack?x=1"), requests);
+
+            var rejected = new ResourcePackConnection(URI.create("http://packs.invalid/blocked").toURL(), Proxy.NO_PROXY, resolver, blocked::add);
+            rejected.setInstanceFollowRedirects(true);
+            assertThrows(IOException.class, rejected::getInputStream);
+            assertEquals(1, blocked.size());
+            assertTrue(blocked.getFirst().contains("fd00::1"));
+            assertEquals(4, requests.size());
+        } finally {
+            server.stop(0);
+        }
+    }
+}
