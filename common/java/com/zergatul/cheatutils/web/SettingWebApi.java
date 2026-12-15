@@ -13,7 +13,7 @@ public class SettingWebApi<T> extends WebApiBase {
     private final Consumer<T> setter;
     private final Class<T> type;
 
-    private SettingWebApi(String route, Supplier<T> getter, Consumer<T> setter, Class<T> type) {
+    public SettingWebApi(String route, Supplier<T> getter, Consumer<T> setter, Class<T> type) {
         this.route = route;
         this.getter = getter;
         this.setter = setter;
