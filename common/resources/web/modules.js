@@ -512,6 +512,13 @@ module({
     path: 'block-entity',
     tags: ['block', 'entity', 'chest', 'render']
 });
+module({
+    group: 'visuals',
+    name: 'Hands View',
+    component: 'HandsView',
+    path: 'hands-view',
+    tags: ['hands', 'view', 'render']
+});
 
 // Scripting Modules ======================
 

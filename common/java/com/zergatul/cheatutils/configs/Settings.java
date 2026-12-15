@@ -62,6 +62,7 @@ public final class Settings {
         registry.register(FogConfig::defaults);
         registry.register(FreeCamConfig::defaults);
         registry.register(FullBrightConfig::defaults);
+        registry.register(HandsViewConfig::defaults);
         registry.register(HitboxSizeConfig::defaults);
         registry.register(InvMoveConfig::defaults);
         registry.register(KeyBindingsConfig::defaults);

@@ -18,6 +18,7 @@
       "com.zergatul.cheatutils.gametest.EntityEspOverlayGameTest",
       "com.zergatul.cheatutils.gametest.EntityEspTracerGameTest",
       "com.zergatul.cheatutils.gametest.FreeCamGameTest",
+      "com.zergatul.cheatutils.gametest.HandsViewGameTest",
       "com.zergatul.cheatutils.gametest.HitboxSizeGameTest",
       "com.zergatul.cheatutils.gametest.KillAuraGameTest",
       "com.zergatul.cheatutils.gametest.ParkourAssistGameTest",

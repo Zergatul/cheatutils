@@ -103,6 +103,7 @@ public class Modules {
         register(McpServer.INSTANCE);
         register(StepUp.INSTANCE);
         register(BlockEntityDistance.INSTANCE);
+        register(HandsView.INSTANCE);
         register(Core.INSTANCE);
         register(ChatUtilities.INSTANCE);
         register(ContainerButtons.INSTANCE);
