@@ -87,6 +87,7 @@ public final class Settings {
         registry.register(StatusEffectsConfig::defaults);
         registry.register(StatusOverlayConfig::defaults);
         registry.register(StepUpConfig::defaults);
+        registry.register(TridentHackConfig::defaults);
         registry.register(UserNameConfig::defaults);
         registry.register(VillagerRollerConfig::defaults);
         registry.register(WorldMarkersConfig::defaults);

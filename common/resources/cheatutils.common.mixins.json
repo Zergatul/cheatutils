@@ -92,6 +92,7 @@
     "common.MixinSoundManager",
     "common.MixinSubmitNodeStorageItemSubmit",
     "common.MixinSubmitNodeStorageModelSubmit",
+    "common.MixinTridentItem",
     "common.MixinUser",
     "common.MixinWeatherEffectRenderer"
   ]

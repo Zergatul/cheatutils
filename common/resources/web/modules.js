@@ -369,6 +369,13 @@ module({
     path: 'air-place',
     tags: ['air', 'place', 'airplace', 'scaffold']
 });
+module({
+    group: 'hacks',
+    name: 'Trident Hack',
+    component: 'TridentHack',
+    path: 'trident-hack',
+    tags: ['trident', 'rip', 'tide', 'riptide']
+});
 
 // Visuals Modules ============================
 

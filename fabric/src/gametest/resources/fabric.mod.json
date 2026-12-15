@@ -10,6 +10,7 @@
       "com.zergatul.cheatutils.gametest.api.impl.GameTestSync$Initializer"
     ],
     "fabric-client-gametest": [
+      "com.zergatul.cheatutils.gametest.AntiPushGameTest",
       "com.zergatul.cheatutils.gametest.AutoToolGameTest",
       "com.zergatul.cheatutils.gametest.BlockAutomationGameTest",
       "com.zergatul.cheatutils.gametest.EntityActionGameTest",
@@ -18,7 +19,8 @@
       "com.zergatul.cheatutils.gametest.FreeCamGameTest",
       "com.zergatul.cheatutils.gametest.HitboxSizeGameTest",
       "com.zergatul.cheatutils.gametest.KillAuraGameTest",
-      "com.zergatul.cheatutils.gametest.PrivacyGameTest"
+      "com.zergatul.cheatutils.gametest.PrivacyGameTest",
+      "com.zergatul.cheatutils.gametest.TridentHackGameTest"
     ]
   },
   "mixins": [
