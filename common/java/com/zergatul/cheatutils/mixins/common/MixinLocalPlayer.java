@@ -105,12 +105,13 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
     }
 
     @Override
-    public void push(double dx, double dy, double dz) {
+    public boolean isPushable() {
         MovementHackConfig config = com.zergatul.cheatutils.modules.hacks.Movement.INSTANCE.getSettings().get();
         if (config.antiPush()) {
-            return;
+            // entity collisions check this before pushing, other pushes like riptide launch don't
+            return false;
         }
-        super.push(dx, dy, dz);
+        return super.isPushable();
     }
 
     @Override
