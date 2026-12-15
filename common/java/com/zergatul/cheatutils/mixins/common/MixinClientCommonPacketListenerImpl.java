@@ -2,11 +2,15 @@ package com.zergatul.cheatutils.mixins.common;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.zergatul.cheatutils.configs.modules.PrivacyConfig;
 import com.zergatul.cheatutils.helpers.MixinClientPacketListenerHelper;
 import com.zergatul.cheatutils.modules.scripting.Debugging;
 import com.zergatul.cheatutils.modules.utilities.Privacy;
+import com.zergatul.cheatutils.modules.utilities.privacy.ResourcePackUrl;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
@@ -14,16 +18,14 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.common.ClientboundResourcePackPushPacket;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.net.InetAddress;
+import java.io.IOException;
 import java.net.URL;
-import java.net.UnknownHostException;
 
 @Mixin(ClientCommonPacketListenerImpl.class)
 public class MixinClientCommonPacketListenerImpl {
@@ -91,7 +93,7 @@ public class MixinClientCommonPacketListenerImpl {
     private void onPushResourcePackValidUrl(
             ClientboundResourcePackPushPacket packet,
             CallbackInfo info,
-            @Local(name = "url") URL url
+            @Local(ordinal = 0) LocalRef<URL> url
     ) {
         PrivacyConfig config = Privacy.INSTANCE.getSettings().get();
         Privacy privacy = Privacy.INSTANCE;
@@ -100,41 +102,16 @@ public class MixinClientCommonPacketListenerImpl {
             return;
         }
 
-        InetAddress[] addresses;
+        Connection source = this.connection;
         try {
-            addresses = InetAddress.getAllByName(url.getHost());
-        } catch (UnknownHostException e) {
-            Component message = Component.literal("")
-                    .append(Component.literal("Server sent resource pack URL with unresolvable host: ").withStyle(ChatFormatting.WHITE))
-                    .append(Component.literal(url.getHost()).withStyle(ChatFormatting.GREEN))
-                    .append("\n")
-                    .append(Component.literal(url.toString()).withStyle(ChatFormatting.BLUE));
-            this.connection.disconnect(Privacy.INSTANCE.createDisconnectMessage(message));
+            url.set(ResourcePackUrl.protect(url.get(), reason -> Minecraft.getInstance().execute(() -> {
+                if (source.isConnected()) {
+                    source.disconnect(privacy.createDisconnectMessage(Component.literal(reason)));
+                }
+            })));
+        } catch (IOException e) {
+            source.disconnect(privacy.createDisconnectMessage(Component.literal(e.getMessage())));
             info.cancel();
-            return;
-        }
-
-        for (InetAddress address : addresses) {
-            if (address.isLoopbackAddress()) {
-                Component message = Component.literal("")
-                        .append(Component.literal("Server sent resource pack URL with loopback host: ").withStyle(ChatFormatting.WHITE))
-                        .append(Component.literal(address.toString()).withStyle(ChatFormatting.GREEN))
-                        .append("\n")
-                        .append(Component.literal(url.toString()).withStyle(ChatFormatting.BLUE));
-                this.connection.disconnect(Privacy.INSTANCE.createDisconnectMessage(message));
-                info.cancel();
-                return;
-            }
-            if (address.isSiteLocalAddress() || address.isLinkLocalAddress()) {
-                Component message = Component.literal("")
-                        .append(Component.literal("Server sent resource pack URL with LAN host: ").withStyle(ChatFormatting.WHITE))
-                        .append(Component.literal(address.toString()).withStyle(ChatFormatting.GREEN))
-                        .append("\n")
-                        .append(Component.literal(url.toString()).withStyle(ChatFormatting.BLUE));
-                this.connection.disconnect(Privacy.INSTANCE.createDisconnectMessage(message));
-                info.cancel();
-                return;
-            }
         }
     }
 

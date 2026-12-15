@@ -3,13 +3,11 @@ package com.zergatul.cheatutils.mixins.common;
 import com.mojang.authlib.GameProfile;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.configs.modules.MovementHackConfig;
-import com.zergatul.cheatutils.configs.modules.PrivacyConfig;
 import com.zergatul.cheatutils.configs.modules.ReachConfig;
 import com.zergatul.cheatutils.configs.modules.StepUpConfig;
 import com.zergatul.cheatutils.modules.hacks.ElytraFly;
 import com.zergatul.cheatutils.modules.hacks.Reach;
 import com.zergatul.cheatutils.modules.hacks.StepUp;
-import com.zergatul.cheatutils.modules.scripting.Debugging;
 import com.zergatul.cheatutils.modules.utilities.Privacy;
 import com.zergatul.mixin.ExecuteAfterIfElseCondition;
 import com.zergatul.mixin.ModifyInvocationResult;
@@ -17,7 +15,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignTextSlot;
@@ -30,8 +27,6 @@ import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
-
-import java.util.Optional;
 
 @Mixin(LocalPlayer.class)
 public abstract class MixinLocalPlayer extends AbstractClientPlayer {
@@ -141,23 +136,7 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
 
     @Inject(at = @At("HEAD"), method = "openTextEdit", cancellable = true)
     private void onOpenTextEdit(SignBlockEntity sign, SignTextSlot slot, CallbackInfo info) {
-        PrivacyConfig config = Privacy.INSTANCE.getSettings().get();
-        Privacy privacy = Privacy.INSTANCE;
-
-        if (config.logTranslationExploitDetails()) {
-            privacy.forEachExploitable(
-                    sign,
-                    translatable -> Debugging.INSTANCE.addMessage("Translatable exploit attempt. Key=" + translatable.getKey()),
-                    keybind -> Debugging.INSTANCE.addMessage("Keybind exploit attempt. Key=" + keybind.getName()));
-        }
-
-        if (!privacy.shouldDisconnectOnTranslationExploit(config)) {
-            return;
-        }
-
-        Optional.<Component>empty()
-                .or(() -> privacy.checkExploitable(sign.getText(SignTextSlot.BACK)))
-                .or(() -> privacy.checkExploitable(sign.getText(SignTextSlot.FRONT)))
+        Privacy.INSTANCE.checkSign(sign.getText(SignTextSlot.BACK), sign.getText(SignTextSlot.FRONT))
                 .ifPresent(reason -> {
                     this.connection.getConnection().disconnect(reason);
                     info.cancel();
