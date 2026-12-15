@@ -76,6 +76,7 @@ public final class Settings {
         registry.register(NoWeatherConfig::defaults);
         registry.register(PerformanceConfig::defaults);
         registry.register(PigHackConfig::defaults);
+        registry.register(PrivacyConfig::defaults);
         registry.register(ProjectilePathConfig::defaults);
         registry.register(ReachConfig::defaults);
         registry.register(ScaffoldConfig::defaults);

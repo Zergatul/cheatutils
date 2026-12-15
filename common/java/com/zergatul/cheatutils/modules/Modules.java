@@ -117,6 +117,8 @@ public class Modules {
 
         register(EventsScripting.INSTANCE);
 
+        register(Privacy.INSTANCE);
+
         register(ClientTickEndExecutor.INSTANCE);
         register(InGameTickEndExecutor.INSTANCE);
 
