@@ -39,6 +39,8 @@ public class Modules {
         register(AutoEat.INSTANCE);
         register(NoFall.INSTANCE);
         register(Scaffold.INSTANCE);
+        register(ElytraBounce.INSTANCE);
+        register(ParkourAssist.INSTANCE);
 
         register(AutoCraft.INSTANCE);
         register(BlockEsp.INSTANCE);

@@ -132,6 +132,20 @@ module({
     path: 'auto-stunner',
     tags: ['stun', 'shield', 'break', 'auto']
 });
+module({
+    group: 'automation',
+    name: 'Elytra Bounce',
+    component: 'ElytraBounce',
+    path: 'elytra-bounce',
+    tags: ['elytra', 'bounce', 'fly']
+});
+module({
+    group: 'automation',
+    name: 'Parkour Assist',
+    component: 'ParkourAssist',
+    path: 'parkour-assist',
+    tags: ['parkour', 'parkour', 'jump', 'edge', 'auto']
+});
 
 // ESP modules ======================
 

@@ -47,6 +47,7 @@ public final class Settings {
         registry.register(ContainerSummaryConfig::defaults);
         registry.register(CoreConfig::defaults);
         registry.register(DeathCoordinatesConfig::defaults);
+        registry.register(ElytraBounceConfig::defaults);
         registry.register(ElytraHackConfig::defaults);
         registry.register(ElytraTunnelConfig::defaults);
         registry.register(EndCityChunksConfig::defaults);
@@ -74,6 +75,7 @@ public final class Settings {
         registry.register(NewChunksConfig::defaults);
         registry.register(NoFallConfig::defaults);
         registry.register(NoWeatherConfig::defaults);
+        registry.register(ParkourAssistConfig::defaults);
         registry.register(PerformanceConfig::defaults);
         registry.register(PigHackConfig::defaults);
         registry.register(PrivacyConfig::defaults);

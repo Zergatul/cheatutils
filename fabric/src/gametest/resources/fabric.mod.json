@@ -13,12 +13,14 @@
       "com.zergatul.cheatutils.gametest.AntiPushGameTest",
       "com.zergatul.cheatutils.gametest.AutoToolGameTest",
       "com.zergatul.cheatutils.gametest.BlockAutomationGameTest",
+      "com.zergatul.cheatutils.gametest.ElytraBounceGameTest",
       "com.zergatul.cheatutils.gametest.EntityActionGameTest",
       "com.zergatul.cheatutils.gametest.EntityEspOverlayGameTest",
       "com.zergatul.cheatutils.gametest.EntityEspTracerGameTest",
       "com.zergatul.cheatutils.gametest.FreeCamGameTest",
       "com.zergatul.cheatutils.gametest.HitboxSizeGameTest",
       "com.zergatul.cheatutils.gametest.KillAuraGameTest",
+      "com.zergatul.cheatutils.gametest.ParkourAssistGameTest",
       "com.zergatul.cheatutils.gametest.PrivacyGameTest",
       "com.zergatul.cheatutils.gametest.TridentHackGameTest"
     ]
