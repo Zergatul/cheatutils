@@ -28,3 +28,63 @@ Newer branches use MixinExtras in common mixins. When porting one:
 ## Testing Minecraft behavior on Fabric
 
 Run Gradle tasks from `fabric` with Java 21. Don't pass `--console=plain`: Loom then regenerates `launch.cfg` without ANSI colors, and IDE run configurations log without colors.
+
+`runClientGameTest` launches Minecraft in an isolated directory with real rendering, input and an integrated server. Use it for behavior that depends on these systems. When a change would otherwise need an in-game check, try a game test before asking the user to verify it.
+
+Fabric API for 1.21.1 doesn't ship the client game test API. `fabric/src/gametestApi` backports version 4.3.5, which Fabric API for 1.21.11 ships. Its `README.md` lists the differences, such as missing dedicated server support. Write game tests against `com.zergatul.cheatutils.gametest.api`, which has the names and packages of API 6.x used on newer branches and adds the missing 6.x methods, such as `world.getConnection()`, `getServerPlayer()`, `waitForServerboundPackets()`, `getServer().waitFor(...)` and `getInput().lookAt(...)`. Implement its `FabricClientGameTest`. A game test from a newer branch ports by replacing the `net.fabricmc.fabric.api.client.gametest.v1` import prefix with `com.zergatul.cheatutils.gametest.api` and adapting Minecraft APIs to 1.21.1. Screenshot options still come from the Fabric package.
+
+**Default game test worlds**
+
+`context.worldBuilder().create()` starts a singleplayer Superflat world with seed `1`, Survival mode and Normal difficulty. Hardcore, commands, structures and the bonus chest are off. The day and weather cycles are frozen and natural mob spawning is disabled. The respawn radius is `10` blocks. The initial spawn position can vary even with the fixed seed. Place test fixtures relative to the player's actual position. Override defaults before creation with `context.worldBuilder().adjustSettings(...).create()`.
+
+The game test client suppresses recipe and advancement pop-ups. New test worlds also disable advancement announcements in chat by default. Recipe unlocks, advancement progress and CheatUtils toasts still work.
+
+**Permanent and disposable game tests**
+
+You are encouraged to add permanent game tests for new features, bug fixes and important behavior that could regress. Keep these tests and reusable examples in `fabric/src/gametest/java` and register them under `fabric-client-gametest` in `fabric/src/gametest/resources/fabric.mod.json`.
+
+Permanent tests can include checks that require inspecting screenshots, packet logs or other diagnostics. Automate the assertions you can and document what to inspect and what to expect.
+
+Use disposable tests for exploration, debugging and one-off checks. Put a public class implementing `FabricClientGameTest` in `fabric/src/gametest/disposable/MyProbe.java`, in package `com.zergatul.cheatutils.gametest`. The directory is ignored by Git. Only the selected disposable file is compiled. Use a unique class name. If the scenario would be useful for future regression testing, promote it to a permanent test. Otherwise, remove your probe after testing.
+
+**Running game tests**
+
+**Never run two `runClientGameTest` invocations in parallel in the same checkout, even for different tests.** Loom clears the shared `build/run/clientGameTest` directory before each launch. A second run can delete the first client's world or fail on locked logs. Before retrying after a timeout or an early return, confirm that the previous Gradle build has finished and its Minecraft client has exited.
+
+For example, piping live Gradle output through PowerShell's `Select-String ... | Select-Object -First 10` can return after ten matches while the build continues. If you need to limit output, capture the full log and filter it after the build finishes.
+
+By default, run the tests relevant to your change individually with `-PgameTest=ClassName`. This works for both permanent and disposable tests. Omit `-PgameTest` to run all registered tests when the user requests the full suite or the scope of the change warrants it.
+
+```powershell
+.\gradlew.bat runClientGameTest -PgameTest=FreeCamGameTest
+.\gradlew.bat runClientGameTest -PgameTest=MyProbe
+```
+
+**Loading optional mods**
+
+Pass `--fabric.addMods` through Gradle's `--args` to load extra mods for this game test launch only. Use absolute paths to compatible Fabric JARs, including any required dependencies. Separate multiple paths with `;` on Windows or `:` on Linux and macOS.
+
+```powershell
+.\gradlew.bat runClientGameTest -PgameTest=FreeCamGameTest "--args=--fabric.addMods C:/mods/sodium.jar"
+```
+
+Check the loaded mod list in `logs/latest.log` to confirm the expected mods and versions before drawing conclusions about compatibility.
+
+**Writing game tests**
+
+Use `context.runOnClient` or `computeOnClient` for client state and `world.getServer().computeOnServer` for server state. Wait for observable conditions with `waitFor`. `pressKey` releases the key before the next tick, so it only works for click-based keys such as attack; for jump, movement and sneak use `holdKeyFor(key, 1)`. For actions that need server confirmation, wait for serverbound packets and assert the server's state separately from client prediction. Restore temporary settings when the test ends.
+
+Create `new GameTestDiagnostics(context, this)` on the game test thread. Wrap assertions and waits in `step(name, action)` **inside** the open world so failures can capture a snapshot and screenshot before disconnect. Use `log(message)`, `record(name, value)` for small JSON values, and `snapshot(name)` for player, camera, screen and crosshair state. Call `screenshot(name)` explicitly for visual checks. Wait for chunks to render first and take screenshots outside timing-sensitive measurements because capture can advance ticks.
+
+To trace packet order, scope recording to the action and the wait for its effect. Closing the recording stops it even when an assertion fails.
+
+```java
+try (var recording = diagnostics.startPacketRecording()) {
+    context.getInput().pressKey(options -> options.keyAttack);
+    world.getConnection().waitForServerboundPackets();
+}
+```
+
+You can also call `startPacketRecording()` and `stopPacketRecording()` explicitly. One recording can be active at a time. Each interval appends to `packets.log` with the test name, player tick (`-` when absent), direction, packet class and selected fields. Bundle contents are indented. The recorder is a `NetworkPacketsController` handler that runs on Netty threads after earlier handlers. Packets cancelled by earlier handlers or sent while handlers are stopped, such as the ones Blink releases, are absent. A log entry alone does not confirm delivery. `waitForServerboundPackets` and `waitForClientboundPackets` send a marker that appears as a `CustomPayloadPacket`.
+
+Gradle prints the results directory under `fabric/build/gametest-results/<class-or-all>/<timestamp>/` even on test failure. Read `logs/latest.log`, any `crash-reports/` and the helper's `diagnostics.jsonl` (one JSON object per line). Open the PNGs under `screenshots/` with an image viewer when checking visuals. The next launch clears `build/run/clientGameTest`, while archived results survive until a clean. Report what the test actually verified and identify any remaining subjective checks such as motion smoothness or input feel.

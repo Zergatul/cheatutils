@@ -11,7 +11,11 @@ import java.nio.file.Paths;
 public class ResourceHelper {
 
     public static InputStream get(String path) {
-        return ModEnvironment.isProduction ? getProduction(path) : getDevelopment(path);
+        if (path.startsWith("web/")) {
+            return ModEnvironment.isProduction ? getProduction(path) : getDevelopment(path);
+        } else {
+            return loadFromResource(path);
+        }
     }
 
     private static InputStream getDevelopment(String filename) {
