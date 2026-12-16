@@ -10,9 +10,11 @@
       "com.zergatul.cheatutils.gametest.api.impl.GameTestSync$Initializer"
     ],
     "fabric-client-gametest": [
+      "com.zergatul.cheatutils.gametest.AntiKnockbackGameTest",
       "com.zergatul.cheatutils.gametest.AntiPushGameTest",
       "com.zergatul.cheatutils.gametest.AutoToolGameTest",
       "com.zergatul.cheatutils.gametest.BlockAutomationGameTest",
+      "com.zergatul.cheatutils.gametest.CrystalAuraGameTest",
       "com.zergatul.cheatutils.gametest.ElytraBounceGameTest",
       "com.zergatul.cheatutils.gametest.EntityActionGameTest",
       "com.zergatul.cheatutils.gametest.EntityEspOverlayGameTest",

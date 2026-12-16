@@ -86,6 +86,7 @@ public class Modules {
         register(AutoTool.INSTANCE);
         register(AirPlace.INSTANCE);
         register(ContainerSummary.INSTANCE);
+        register(CrystalAura.INSTANCE);
         register(FullBright.INSTANCE);
         register(InvMove.INSTANCE);
         register(HitboxSize.INSTANCE);

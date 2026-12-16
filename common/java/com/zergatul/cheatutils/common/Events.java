@@ -25,6 +25,7 @@ public class Events {
     public static final SimpleEventHandler ProfileLoaded = new SimpleEventHandler();
 
     // Minecraft.runTick() : begin
+    public static final SimpleEventHandler BeforeProcessQueuedPackets = new SimpleEventHandler();
     // PacketProcessor.processQueuedPackets() : begin
 
     // not all packets are handled from client thread
@@ -38,6 +39,7 @@ public class Events {
     public static final ParameterizedEventHandler<Entity> EntityAdded = new ParameterizedEventHandler<>();
     public static final ParameterizedEventHandler<Entity> EntityRemoved = new ParameterizedEventHandler<>();
     // PacketProcessor.processQueuedPackets() : end
+    public static final SimpleEventHandler AfterProcessQueuedPackets = new SimpleEventHandler();
 
     public static final SimpleEventHandler ClientTickStart = new SimpleEventHandler();
     public static final SimpleEventHandler InGameTickStart = new SimpleEventHandler();
