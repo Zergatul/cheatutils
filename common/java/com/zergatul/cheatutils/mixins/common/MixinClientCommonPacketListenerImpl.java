@@ -7,7 +7,7 @@ import com.zergatul.cheatutils.modules.scripting.Debugging;
 import com.zergatul.cheatutils.modules.utilities.Privacy;
 import com.zergatul.mixin.CancellableLiteInject;
 import com.zergatul.mixin.LocalVariable;
-import com.zergatul.mixin.ModifyMethodReturnValue;
+import com.zergatul.mixin.ModifyInvocationResult;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.Connection;
@@ -134,10 +134,10 @@ public class MixinClientCommonPacketListenerImpl {
         return false;
     }
 
-    @ModifyMethodReturnValue(
+    @ModifyInvocationResult(
             method = "handleResourcePackPush",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ServerData;getResourcePackStatus()Lnet/minecraft/client/multiplayer/ServerData$ServerPackStatus;"))
-    private ServerData.ServerPackStatus onModifyServerPackStatus(ServerData.ServerPackStatus original) {
+    private static ServerData.ServerPackStatus onModifyServerPackStatus(ServerData.ServerPackStatus original) {
         if (original != ServerData.ServerPackStatus.ENABLED) {
             return original;
         }

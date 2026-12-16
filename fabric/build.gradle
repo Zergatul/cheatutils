@@ -28,6 +28,16 @@ repositories {
 loom {
     accessWidenerPath = file("src/main/resources/cheatutils.accesswidener")
 
+    runs {
+        configureEach {
+            // use runClient gradle task to verify mixins in dev environment
+            //systemProperties.put("mixin.debug.export", "true")
+            systemProperties.put("mixin.debug.countInjections", "true")
+            systemProperties.put("mixin.debug.verbose", "true")
+            systemProperties.put("cheatutils.strictMixins", "true")
+        }
+    }
+
     mixin {
         useLegacyMixinAp = true
     }

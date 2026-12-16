@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "com.zergatul.cheatutils.mixins",
   "compatibilityLevel": "JAVA_21",
-  "plugin": "com.zergatul.mixin.MixinPlugin",
+  "plugin": "com.zergatul.cheatutils.common.MixinPlugin",
   "mixinPriority": 500,
   "client": [
     "common.accessors.AbstractContainerScreenAccessor",
