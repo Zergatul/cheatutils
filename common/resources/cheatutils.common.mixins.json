@@ -67,6 +67,7 @@
     "common.MixinGuiFreeCam",
     "common.MixinGuiGraphics",
     "common.MixinGuiRenderer",
+    "common.MixinIntegratedServer",
     "common.MixinItemFeatureRenderer",
     "common.MixinItemInHandRenderer",
     "common.MixinItemStack",

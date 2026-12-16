@@ -25,7 +25,8 @@
       "com.zergatul.cheatutils.gametest.KillAuraGameTest",
       "com.zergatul.cheatutils.gametest.ParkourAssistGameTest",
       "com.zergatul.cheatutils.gametest.PrivacyGameTest",
-      "com.zergatul.cheatutils.gametest.TridentHackGameTest"
+      "com.zergatul.cheatutils.gametest.TridentHackGameTest",
+      "com.zergatul.cheatutils.gametest.UserNameGameTest"
     ]
   },
   "mixins": [
