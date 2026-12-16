@@ -3,11 +3,10 @@ plugins {
     id 'idea'
     id 'eclipse'
     id 'net.minecraftforge.gradle' version '[7.0.3,8)'
+    id 'cheatutils'
 }
 
-def commonProperties = new Properties()
-file('../common/gradle.properties').withInputStream { commonProperties.load(it) }
-def mod_version = commonProperties['mod_version']
+def mod_version = cheatutils.getModVersion()
 
 version = mod_version
 group = mod_group_id
