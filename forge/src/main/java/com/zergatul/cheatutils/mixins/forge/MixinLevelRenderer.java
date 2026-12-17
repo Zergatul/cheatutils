@@ -1,19 +1,15 @@
 package com.zergatul.cheatutils.mixins.forge;
 
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.resource.ResourceHandle;
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.zergatul.cheatutils.entities.FakePlayer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderBuffers;
 import net.minecraft.client.renderer.culling.Frustum;
-import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.state.LevelRenderState;
 import net.minecraft.world.entity.Entity;
-import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -21,38 +17,35 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.List;
+
 @Mixin(LevelRenderer.class)
 public abstract class MixinLevelRenderer {
 
-//    @Shadow
-//    @Final
-//    private RenderBuffers renderBuffers;
-//
-//    @Shadow
-//    @Final
-//    private Minecraft minecraft;
-//
-//    @Shadow
-//    protected abstract void renderEntity(Entity p_109518_, double p_109519_, double p_109520_, double p_109521_, float p_109522_, PoseStack p_109523_, MultiBufferSource p_109524_);
-//
-//    @Inject(
-//            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;endLastBatch()V", ordinal = 0),
-//            method = "lambda$addMainPass$2",
-//            require = 0)
-//    private void onAfterRenderEntities(
-//            GpuBufferSlice p_407574_,
-//            DeltaTracker deltaTracker,
-//            Camera camera,
-//            ProfilerFiller profiler,
-//            Matrix4f p_361439_,
-//            ResourceHandle<?> handle1,
-//            ResourceHandle<?> handle2,
-//            Frustum frustum,
-//            boolean p_362593_,
-//            ResourceHandle<?> handle3,
-//            ResourceHandle<?> handle4,
-//            CallbackInfo info
-//    ) {
-//        FakePlayer.render(this.minecraft, camera, renderBuffers, this::renderEntity);
-//    }
+    @Shadow
+    @Final
+    private Minecraft minecraft;
+
+    @Shadow
+    protected abstract EntityRenderState extractEntity(Entity entity, float partialTicks);
+
+    @Inject(at = @At("TAIL"), method = "extractVisibleEntities")
+    private void onAfterExtractVisibleEntities(Camera camera, Frustum frustum, DeltaTracker deltaTracker, LevelRenderState levelRenderState, CallbackInfo info) {
+        List<FakePlayer> fakes = FakePlayer.getList();
+        if (fakes.isEmpty()) {
+            return;
+        }
+
+        LocalPlayer player = minecraft.player;
+        if (player == null) {
+            return;
+        }
+
+        for (FakePlayer fake : fakes) {
+            if (fake.distanceToSqr(player) > 1) {
+                EntityRenderState entityRenderState = this.extractEntity(fake, 1);
+                levelRenderState.entityRenderStates.add(entityRenderState);
+            }
+        }
+    }
 }
