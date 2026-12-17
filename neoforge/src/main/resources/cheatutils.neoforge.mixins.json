@@ -12,6 +12,8 @@
     "neoforge.schematica.MixinRenderRegionCache",
     "neoforge.schematica.MixinSectionCompiler",
     "neoforge.MixinGui",
+    "neoforge.MixinKeyboardHandler",
+    "neoforge.MixinKeyMapping",
     "neoforge.MixinLightTexture",
     "neoforge.MixinMultiPlayerGameMode"
   ]

@@ -43,6 +43,13 @@ jobs:
           cd ./neoforge
           ./gradlew build
 
+      - name: Create CurseForge builds
+        shell: pwsh
+        run: |
+          Get-ChildItem    ./forge/build/libs/*.jar | ./scripts/ConvertTo-CurseForgeBuild.ps1
+          Get-ChildItem   ./fabric/build/libs/*.jar | ./scripts/ConvertTo-CurseForgeBuild.ps1
+          Get-ChildItem ./neoforge/build/libs/*.jar | ./scripts/ConvertTo-CurseForgeBuild.ps1
+
       - name: Upload Forge artifacts
         uses: actions/upload-artifact@main
         with:

@@ -11,6 +11,7 @@
     "forge.accessors.GuiGraphicsAccessor",
     "forge.schematica.MixinRenderRegionCache",
     "forge.schematica.MixinSectionCompiler",
+    "forge.MixinAbstractContainerScreen",
     "forge.MixinKeyboardHandler",
     "forge.MixinKeyMapping",
     "forge.MixinLightTexture",
