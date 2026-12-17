@@ -14,8 +14,10 @@ import com.zergatul.cheatutils.gametest.utility.GameTestDiagnostics;
 import com.zergatul.cheatutils.mixins.common.accessors.AbstractContainerScreenAccessor;
 import com.zergatul.cheatutils.modules.esp.LightLevel;
 import com.zergatul.cheatutils.modules.scripting.StatusOverlay;
+import com.zergatul.cheatutils.render.gl.TextureUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
@@ -28,9 +30,12 @@ import net.minecraft.world.phys.Vec3;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL14;
+import org.lwjgl.opengl.GL21;
 import org.lwjgl.opengl.GL33;
 
 import java.awt.*;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,6 +57,7 @@ import java.util.List;
  *     <li>{@code chest}: the container summary to the right of the chest screen.</li>
  *     <li>{@code shulker-tooltip}: the shulker box contents (5 diamonds, 2 golden apples) over the chest screen.</li>
  * </ul>
+ * The last step exports the blocks atlas with {@code TextureUtils} and checks that it restores the pixel pack state.
  */
 public class GlStateGuardGameTest implements FabricClientGameTest {
 
@@ -252,6 +258,25 @@ public class GlStateGuardGameTest implements FabricClientGameTest {
             checkCoherence(context, diagnostics, "shulker-tooltip");
             context.setScreen(() -> null);
             context.waitTicks(5);
+        });
+
+        diagnostics.step("texture export restores pixel pack state", () -> {
+            int[] state = context.computeOnClient(mc -> {
+                GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
+                int id = mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getId();
+                int length;
+                try {
+                    length = TextureUtils.toPng(id).length;
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+                return new int[] { length, GL11.glGetInteger(GL11.GL_PACK_ALIGNMENT), GL11.glGetInteger(GL21.GL_PIXEL_PACK_BUFFER_BINDING) };
+            });
+            diagnostics.record("textureExport", List.of(state[0], state[1], state[2]));
+            if (state[0] == 0 || state[1] != 4 || state[2] != 0) {
+                throw new AssertionError("png length " + state[0] + ", pack alignment " + state[1] + ", pack buffer " + state[2]);
+            }
+            checkCoherence(context, diagnostics, "texture-export");
         });
     }
 
