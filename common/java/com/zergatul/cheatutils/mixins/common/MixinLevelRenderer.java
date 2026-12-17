@@ -105,13 +105,29 @@ public abstract class MixinLevelRenderer {
         }
     }
 
-    @Inject(at = @At("HEAD"), method = "renderEntity")
-    private void onBeforeRenderEntity(Entity entity, double x, double y, double z, float partialTicks, PoseStack poseStack, MultiBufferSource bufferSource, CallbackInfo info) {
+    // 1.21.1: only the main entity pass of renderLevel, not other renderEntity callers such as the Iris shadow pass
+    @ModifyArg(
+            method = "renderLevel",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;renderEntity(Lnet/minecraft/world/entity/Entity;DDDFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;)V"),
+            index = 0)
+    private Entity onBeforeRenderEntity(Entity entity) {
         MixinLevelRendererHelper.current = entity;
+        return entity;
     }
 
-    @Inject(at = @At("TAIL"), method = "renderEntity")
-    private void onAfterRenderEntity(Entity entity, double x, double y, double z, float partialTicks, PoseStack poseStack, MultiBufferSource bufferSource, CallbackInfo info) {
+    @Inject(
+            method = "renderLevel",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;renderEntity(Lnet/minecraft/world/entity/Entity;DDDFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;)V", shift = At.Shift.AFTER))
+    private void onAfterRenderEntity(
+            DeltaTracker delta,
+            boolean renderBlockOutline,
+            Camera camera,
+            GameRenderer gameRenderer,
+            LightTexture lightTexture,
+            Matrix4f pose,
+            Matrix4f projection,
+            CallbackInfo info
+    ) {
         MixinLevelRendererHelper.current = null;
     }
 }
