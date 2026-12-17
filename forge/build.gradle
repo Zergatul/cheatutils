@@ -67,6 +67,9 @@ sourceSets.main.compileClasspath += sourceSets.compatStubs.output
 
 dependencies {
     implementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
+
+    // 1.21.1: Forge 52 doesn't bring jspecify, which the scripting language uses
+    compileOnly("org.jspecify:jspecify:1.0.0")
 }
 
 tasks.named('processResources', ProcessResources).configure {
@@ -82,10 +85,6 @@ tasks.named('processResources', ProcessResources).configure {
     filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
         expand replaceProperties
     }
-}
-
-jar {
-    exclude("com/zergatul/cheatutils/utils/mappings/*")
 }
 
 // Example for how to get properties into the manifest for reading at runtime.

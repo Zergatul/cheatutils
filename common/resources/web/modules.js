@@ -101,6 +101,13 @@ module({
     path: 'auto-hotbar',
     tags: ['auto', 'hotbar']
 });
+module({
+    group: 'automation',
+    name: 'Auto Tool',
+    component: 'AutoTool',
+    path: 'auto-tool',
+    tags: ['auto', 'tool']
+});
 
 module({
     group: 'esp',
@@ -440,6 +447,20 @@ module({
     path: 'fake-weather',
     tags: ['fake', 'weather']
 });
+module({
+    group: 'visuals',
+    name: 'Logout Spots',
+    component: 'LogoutSpots',
+    path: 'logout-spots',
+    tags: ['logout', 'spots']
+});
+module({
+    group: 'visuals',
+    name: 'Block Entity',
+    component: 'BlockEntityDistance',
+    path: 'block-entity',
+    tags: ['block', 'entity', 'chest', 'render']
+});
 
 module({
     group: 'scripting',
@@ -504,6 +525,24 @@ module({
     path: 'editor-config',
     tags: ['script', 'editor', 'config', 'monaco']
 });
+module({
+    group: 'scripting',
+    name: 'Language Docs',
+    component: 'LanguageDocs',
+    tags: ['scripting', 'language', 'docs', 'documentation'],
+    onClick() {
+        window.open('https://github.com/Zergatul/java-scripting-language/blob/80d275c71434d819e182b473d9537cc5ff327971/README.md', '_blank');
+    }
+});
+module({
+    group: 'scripting',
+    name: 'Script Examples',
+    component: 'Script Examples',
+    tags: ['script', 'examples', 'docs', 'documentation'],
+    onClick() {
+        window.open('https://github.com/Zergatul/cheatutils-examples/tree/master/v3', '_blank');
+    }
+});
 
 module({
     group: 'utility',
@@ -563,11 +602,28 @@ module({
 });
 module({
     group: 'utility',
+    name: 'Reset',
+    component: 'Reset',
+    path: 'reset',
+    tags: ['reset', 'config'],
+    dangerous: true
+});
+module({
+    group: 'utility',
     name: 'Matrix Server',
     component: 'MatrixServer',
     tags: ['matrix', 'discord'],
     onClick() {
         window.open('https://matrix.to/#/#cheatutils:matrix.org', '_blank');
+    }
+});
+module({
+    group: 'utility',
+    name: 'YouTube Tutorials',
+    component: 'YouTubeTutorials',
+    tags: ['youtube', 'video', 'tutorial', 'guide'],
+    onClick() {
+        window.open('https://www.youtube.com/playlist?list=PLG9SPA0O8HLSyHpxp-Y66ktVIAjQwWWk_', '_blank');
     }
 });
 

@@ -1,3 +1,11 @@
-<button @click="onClick(module)" :class="{ active: statuses[module.component], faded: !filtered[module.component] }">
+<button
+    @click="onClick(module)"
+    :class="{
+        external: !!module.onClick,
+        dangerous: !!module.dangerous,
+        active: statuses[module.component],
+        faded: !filtered[module.component]
+    }"
+>
     {{ module.name }}
 </button>

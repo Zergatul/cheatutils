@@ -71,6 +71,9 @@ public class Config implements Sanitizable {
     public StepUpConfig stepUp = new StepUpConfig();
     public PrivacyConfig privacyConfig = new PrivacyConfig();
     public AimAssistConfig aimAssist = new AimAssistConfig();
+    public LogoutSpotsConfig logoutSpots = new LogoutSpotsConfig();
+    public AutoToolConfig autoTool = new AutoToolConfig();
+    public BlockEntityDistanceConfig blockEntityDistance = new BlockEntityDistanceConfig();
 
     @Override
     public void sanitize() {
@@ -100,5 +103,7 @@ public class Config implements Sanitizable {
         coreConfig.sanitize();
         autoFishConfig.sanitize();
         statusOverlayConfig.sanitize();
+        autoTool.sanitize();
+        blockEntityDistance.sanitize();
     }
 }

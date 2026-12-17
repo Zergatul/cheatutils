@@ -14,6 +14,7 @@ public class Root {
     public static AutoCraftApi autoCraft = new AutoCraftApi();
     public static AutoBucketApi autoBucket = new AutoBucketApi();
     public static AutoHotbarApi autoHotbar = new AutoHotbarApi();
+    public static AutoToolApi autoTool = new AutoToolApi();
 
     // ESP
     public static BlocksApi blocks = new BlocksApi();
@@ -38,6 +39,7 @@ public class Root {
     public static HitboxSizeApi hitboxSize = new HitboxSizeApi();
     public static BedrockBreakerApi bedrockBreaker = new BedrockBreakerApi();
     public static AreaMineApi areaMine = new AreaMineApi();
+    public static StepUpApi stepUp = new StepUpApi();
     public static AimAssistApi aimAssist = new AimAssistApi();
 
     // visuals
@@ -83,4 +85,5 @@ public class Root {
     public static OsApi os = new OsApi();
     public static DebugApi debug = new DebugApi();
     public static RenderApi render = new RenderApi();
+    public static JsonConvertApi jsonConvert = new JsonConvertApi();
 }

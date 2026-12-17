@@ -62,7 +62,6 @@ public class ApiHandler implements HttpHandler {
         apis.add(new DimensionApi());
         apis.add(new CoordinatesApi());
         apis.add(new BlockAutomationCodeApi());
-        apis.add(new GenerateMappingApi());
         apis.add(new FakeWeatherSetTimeApi());
         apis.add(new FakeWeatherSetRainApi());
         apis.add(new VillagerRollerCodeApi());
@@ -75,6 +74,8 @@ public class ApiHandler implements HttpHandler {
         apis.add(new DebuggingApi());
         apis.add(new KillAuraCodeApi());
         apis.add(new FontsApi());
+        apis.add(new ResetConfigApi());
+        apis.add(new GeneralInformationApi());
 
         apis.add(new SimpleConfigApi<>("full-bright", FullBrightConfig.class) {
             @Override
@@ -921,6 +922,42 @@ public class ApiHandler implements HttpHandler {
             @Override
             protected void setConfig(PrivacyConfig config) {
                 ConfigStore.instance.getConfig().privacyConfig = config;
+            }
+        });
+
+        apis.add(new SimpleConfigApi<>("logout-spots", LogoutSpotsConfig.class) {
+            @Override
+            protected LogoutSpotsConfig getConfig() {
+                return ConfigStore.instance.getConfig().logoutSpots;
+            }
+
+            @Override
+            protected void setConfig(LogoutSpotsConfig config) {
+                ConfigStore.instance.getConfig().logoutSpots = config;
+            }
+        });
+
+        apis.add(new SimpleConfigApi<>("auto-tool", AutoToolConfig.class) {
+            @Override
+            protected AutoToolConfig getConfig() {
+                return ConfigStore.instance.getConfig().autoTool;
+            }
+
+            @Override
+            protected void setConfig(AutoToolConfig config) {
+                ConfigStore.instance.getConfig().autoTool = config;
+            }
+        });
+
+        apis.add(new SimpleConfigApi<>("block-entity-distance", BlockEntityDistanceConfig.class) {
+            @Override
+            protected BlockEntityDistanceConfig getConfig() {
+                return ConfigStore.instance.getConfig().blockEntityDistance;
+            }
+
+            @Override
+            protected void setConfig(BlockEntityDistanceConfig config) {
+                ConfigStore.instance.getConfig().blockEntityDistance = config;
             }
         });
     }

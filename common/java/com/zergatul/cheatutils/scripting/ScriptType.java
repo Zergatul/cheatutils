@@ -1,13 +1,20 @@
 package com.zergatul.cheatutils.scripting;
 
+import com.zergatul.cheatutils.configs.ConfigStore;
+import com.zergatul.cheatutils.scripting.events.BlockEspConsumer;
+import com.zergatul.cheatutils.scripting.events.BlockPosConsumer;
+import com.zergatul.cheatutils.scripting.events.EntityEspConsumer;
+import com.zergatul.cheatutils.scripting.modules.PacketEvent;
 import com.zergatul.cheatutils.scripting.types.*;
+import com.zergatul.cheatutils.scripting.types.nbt.*;
 import com.zergatul.scripting.compiler.CompilationParameters;
 import com.zergatul.scripting.compiler.CompilationParametersBuilder;
-import com.zergatul.scripting.compiler.VisibilityChecker;
+import com.zergatul.scripting.compiler.JavaInteropPolicy;
 import com.zergatul.scripting.type.SType;
 import com.zergatul.scripting.type.SVoidType;
 
 import java.lang.reflect.Method;
+import java.util.List;
 
 public enum ScriptType {
     KEYBINDING(
@@ -91,17 +98,47 @@ public enum ScriptType {
                 .addCustomType(FormattedTextComponent.class)
                 .addCustomType(StyleWrapper.class)
                 .addCustomType(PlayerInfoWrapper.class)
+                .addCustomTypes(List.of(BlockWrapper.class, BlockStateWrapper.class))
+                .addCustomTypes(List.of(
+                        TagWrapper.class,
+                        MissingTagWrapper.class,
+                        ByteTagWrapper.class,
+                        ShortTagWrapper.class,
+                        IntTagWrapper.class,
+                        LongTagWrapper.class,
+                        FloatTagWrapper.class,
+                        DoubleTagWrapper.class,
+                        ByteArrayTagWrapper.class,
+                        StringTagWrapper.class,
+                        ListTagWrapper.class,
+                        CompoundTagWrapper.class,
+                        IntArrayTagWrapper.class,
+                        LongArrayTagWrapper.class
+                ))
+                .addCustomTypes(List.of(UUIDWrapper.class))
+                .addCustomType(PacketEvent.class)
                 .setInterface(funcInterface)
                 .setAsyncReturnType(asyncReturnType)
-                .setVisibilityChecker(new VisibilityChecker() {
+                .setPolicy(new JavaInteropPolicy() {
                     @Override
-                    public boolean isVisible(Method method) {
+                    public boolean isMethodVisible(Method method) {
                         return VisibilityCheck.isOk(method, apis);
+                    }
+
+                    @Override
+                    public boolean isJavaTypeUsageAllowed() {
+                        return ConfigStore.instance.getConfig().coreConfig.advancedScripting;
+                    }
+
+                    @Override
+                    public String getJavaTypeUsageError() {
+                        return "Java<…> types are not permitted. Enable Advanced Scripting to use Java interop";
                     }
                 })
                 .setClassNamePrefix(name)
                 .setSourceFile("<" + name + ">")
-                .setLineNumbers(true)
+                .emitLineNumbers(true)
+                .emitVariableNames(true)
                 .build();
     }
 }

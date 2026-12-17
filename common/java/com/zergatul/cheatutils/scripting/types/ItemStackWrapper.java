@@ -1,11 +1,13 @@
 package com.zergatul.cheatutils.scripting.types;
 
+import com.zergatul.cheatutils.scripting.types.nbt.CompoundTagWrapper;
 import com.zergatul.scripting.Getter;
 import com.zergatul.scripting.Lazy;
 import com.zergatul.scripting.type.CustomType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -63,18 +65,25 @@ public class ItemStackWrapper {
         return inner.isEmpty();
     }
 
+    @Getter(name = "stackSize")
+    public int getStackSize() {
+        return inner.getMaxStackSize();
+    }
+
     @Getter(name = "tooltip")
     public String[] getTooltip() {
         return tooltip.value();
     }
 
     @Getter(name = "nbt")
-    public String getNbt() {
+    public CompoundTagWrapper getNbt() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
-            return "";
+            return new CompoundTagWrapper(new CompoundTag());
         }
-        return inner.save(mc.level.registryAccess()).getAsString();
+
+        // 1.21.1: no TagValueOutput, saveOptional writes the same fields and an empty compound for an empty stack
+        return new CompoundTagWrapper((CompoundTag) inner.saveOptional(mc.level.registryAccess()));
     }
 
     public boolean hasEnchantment(String id) {

@@ -1,12 +1,8 @@
 package com.zergatul.cheatutils.scripting.monaco;
 
-import com.zergatul.scripting.InternalException;
 import com.zergatul.scripting.completion.SuggestionFactory;
 import com.zergatul.scripting.lexer.TokenType;
-import com.zergatul.scripting.symbols.DeclaredStaticVariable;
-import com.zergatul.scripting.symbols.Function;
-import com.zergatul.scripting.symbols.LocalVariable;
-import com.zergatul.scripting.symbols.StaticFieldConstantStaticVariable;
+import com.zergatul.scripting.symbols.*;
 import com.zergatul.scripting.type.*;
 
 import java.util.List;
@@ -21,7 +17,11 @@ public class MonacoSuggestionFactory implements SuggestionFactory<Suggestion> {
 
     @Override
     public Suggestion getKeywordSuggestion(TokenType type) {
-        String text = type.toString().toLowerCase();
+        String text = switch (type) {
+            case META_TYPE -> "#type";
+            case META_TYPE_OF -> "#typeof";
+            default -> type.toString().toLowerCase();
+        };
         return new Suggestion(
                 text,
                 null,
@@ -81,6 +81,16 @@ public class MonacoSuggestionFactory implements SuggestionFactory<Suggestion> {
                 null,
                 null,
                 type.name(),
+                CompletionItemKind.CLASS);
+    }
+
+    @Override
+    public Suggestion getClassSuggestion(ClassSymbol clazz) {
+        return new Suggestion(
+                clazz.getName(),
+                null,
+                null,
+                clazz.getName(),
                 CompletionItemKind.CLASS);
     }
 
@@ -154,6 +164,16 @@ public class MonacoSuggestionFactory implements SuggestionFactory<Suggestion> {
                 null,
                 function.getName(),
                 CompletionItemKind.FUNCTION);
+    }
+
+    @Override
+    public Suggestion getThisSuggestion(SDeclaredType type) {
+        return new Suggestion(
+                "this",
+                null,
+                null,
+                "this",
+                CompletionItemKind.KEYWORD);
     }
 
     @Override

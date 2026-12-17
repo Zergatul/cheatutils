@@ -1,3 +1,4 @@
+import net.fabricmc.loom.api.LoomGradleExtensionAPI
 import org.apache.tools.ant.taskdefs.condition.Os
 
 plugins {
@@ -73,6 +74,11 @@ sourceSets {
             srcDir '../common/resources'
         }
     }
+    codegen {
+        java {
+            srcDir '../common/codegen'
+        }
+    }
 
     compatStubs {
         java {
@@ -88,6 +94,11 @@ sourceSets.main.compileClasspath += sourceSets.compatStubs.output
 apply from: 'gametest.gradle'
 // Fabric API for 1.21.1 has no client game test module
 apply from: 'gametest-api.gradle'
+
+dependencies {
+    codegenImplementation "org.ow2.asm:asm:9.6"
+    codegenImplementation "org.ow2.asm:asm-tree:9.6"
+}
 
 processResources {
     inputs.property "version", project.version
@@ -116,8 +127,6 @@ jar {
     from("LICENSE") {
         rename { "${it}_${project.base.archivesName.get()}"}
     }
-
-    exclude("com/zergatul/cheatutils/utils/mappings/**")
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -154,4 +163,25 @@ remapJar {
     afterEvaluate {
         archiveFileName = "$archives_base_name-$mod_version-fabric-${minecraft_version}.jar"
     }
+}
+
+tasks.register('compileCodegen', JavaCompile) {
+    source = sourceSets.codegen.java
+    classpath = sourceSets.codegen.compileClasspath
+    destinationDirectory = layout.buildDirectory.dir('classes/codegen')
+}
+
+tasks.register('generateMappings', JavaExec) {
+    group = 'codegen'
+    description = 'Creates mappings for Entity classes/interfaces'
+    dependsOn 'compileCodegen'
+
+    classpath = files(
+            layout.buildDirectory.dir('classes/codegen'),
+            sourceSets.codegen.compileClasspath)
+
+    mainClass = 'com.zergatul.cheatutils.codegen.MappingGenerator'
+
+    def loomExt = project.extensions.getByType(LoomGradleExtensionAPI)
+    args(loomExt.namedMinecraftJars.singleFile.toString(), loomExt.mappingsFile.toString())
 }

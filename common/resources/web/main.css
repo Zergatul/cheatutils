@@ -1,5 +1,6 @@
 div.main {
     flex-grow: 1;
+    position: relative;
 }
 
 div.modules {
@@ -42,6 +43,14 @@ div.module-group > button {
     white-space: nowrap;
 }
 
+div.module-group > button.external {
+    color: #74571C;
+}
+
+div.module-group > button.dangerous {
+    color: #951600;
+}
+
 div.module-group > button.active {
     color: var(--color7);
 }
@@ -70,4 +79,16 @@ div.module-group > button.faded {
     div.modules {
         grid-template-columns: minmax(8em, 12em);
     }
+}
+div.information {
+    color: #404040;
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    text-align: right;
+    font-size: 0.7em;
+    font-family: monospace;
+    font-weight: bold;
+    letter-spacing: -0.03em;
+    margin: 0.5em;
 }
