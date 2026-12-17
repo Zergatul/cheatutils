@@ -10,6 +10,7 @@
       "com.zergatul.cheatutils.gametest.api.impl.GameTestSync$Initializer"
     ],
     "fabric-client-gametest": [
+      "com.zergatul.cheatutils.gametest.GlStateGuardGameTest"
     ]
   },
   "mixins": [
