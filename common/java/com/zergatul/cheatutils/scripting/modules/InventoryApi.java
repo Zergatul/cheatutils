@@ -46,6 +46,37 @@ public class InventoryApi {
     }
 
     @MethodDescription("""
+            Slot parameters should be 1..9 range
+            """)
+    public ItemStackWrapper getHotbarItem(int slot) {
+        if (mc.player == null) {
+            return new ItemStackWrapper(ItemStack.EMPTY);
+        }
+
+        if (slot < 1 || slot > 9) {
+            return new ItemStackWrapper(ItemStack.EMPTY);
+        }
+
+        return new ItemStackWrapper(mc.player.getInventory().getItem(slot - 1));
+    }
+
+    @MethodDescription("""
+            Selects slot on your hotbar. Slot parameters should be 1..9 range.
+            """)
+    @ApiVisibility(ApiType.ACTION)
+    public void setSelectedHotbarSlot(int slot) {
+        if (mc.player == null) {
+            return;
+        }
+
+        if (slot < 1 || slot > 9) {
+            return;
+        }
+
+        mc.player.getInventory().selected = slot - 1;
+    }
+
+    @MethodDescription("""
             Equips item by id to corresponding slot
             """)
     @ApiVisibility(ApiType.ACTION)
@@ -58,6 +89,31 @@ public class InventoryApi {
             EquipmentSlot slot = mc.player.getEquipmentSlotForItem(itemStack);
             return slot == EquipmentSlot.MAINHAND ? null : slot;
         });
+    }
+
+    @MethodDescription("""
+            Searches for item on hotbar and switches to it. Returns false if it cannot find such item.
+            """)
+    @ApiVisibility(ApiType.ACTION)
+    public boolean equipMainHand(String itemId) {
+        if (mc.player == null) {
+            return false;
+        }
+
+        Item item = Registries.ITEMS.safeParse(itemId);
+        if (item == null) {
+            return false;
+        }
+
+        Inventory inventory = mc.player.getInventory();
+        for (int i = 0; i < 9; i++) {
+            if (inventory.getItem(i).is(item)) {
+                inventory.selected = i;
+                return true;
+            }
+        }
+
+        return false;
     }
 
     @MethodDescription("""

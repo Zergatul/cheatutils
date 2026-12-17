@@ -66,10 +66,12 @@ public class EntityUtils {
             Class<?> entityClass;
             try {
                 try {
+                    // we know it is not OK to pass null as parameters, but we do this explicitly to trigger exception
+                    @SuppressWarnings("ConstantConditions")
                     Entity entity = factory.create(null, null);
                     entityClass = entity.getClass();
                 } catch (Throwable throwable) {
-                    Optional<Class<?>> optional = findEntityClassByConstructor(throwable).or(() -> findEntityReturnMethod(throwable));
+                    Optional<Class<?>> optional = findEntityClassFromException(throwable);
                     if (optional.isPresent()) {
                         entityClass = optional.get();
                     } else {
@@ -125,11 +127,14 @@ public class EntityUtils {
         }
     }
 
-    private static Optional<Class<?>> findEntityClassByConstructor(Throwable throwable) {
+    private static Optional<Class<?>> findEntityClassFromException(Throwable throwable) {
         StackTraceElement[] elements = throwable.getStackTrace();
+
+        // find index of first com.zergatul.cheatutils.EntityUtils class in stack trace
+        // we will check elements only before this index
         int index = -1;
         for (int i = 0; i < elements.length; i++) {
-            if (elements[i].getClassName().startsWith("com.zergatul.cheatutils")) {
+            if (elements[i].getClassName().equals(EntityUtils.class.getName())) {
                 index = i;
                 break;
             }
@@ -137,25 +142,10 @@ public class EntityUtils {
         if (index <= 0) {
             throw new IllegalStateException("Cannot process stack trace.");
         }
-        StackTraceElement element = elements[index - 1];
-        if (!element.getMethodName().equals("<init>")) {
-            return Optional.empty();
-        }
 
-        try {
-            return Optional.of(ClassUtils.forName(element.getClassName()));
-        } catch (ClassNotFoundException ex) {
-            logger.warn("Cannot get Class object for {}.", element.getClassName());
-            logger.warn("Exception", ex);
-            return Optional.empty();
-        }
-    }
-
-    private static Optional<Class<?>> findEntityReturnMethod(Throwable throwable) {
-        for (StackTraceElement element : throwable.getStackTrace()) {
-            if (element.getClassName().startsWith("com.zergatul.cheatutils")) {
-                return Optional.empty();
-            }
+        while (index > 0) {
+            index--;
+            StackTraceElement element = elements[index];
 
             Class<?> clazz;
             try {
@@ -166,21 +156,28 @@ public class EntityUtils {
                 continue;
             }
 
-            List<Method> methods = Arrays.stream(clazz.getDeclaredMethods())
-                    .filter(m -> m.getName().equals(element.getMethodName()))
-                    .toList();
-            if (methods.isEmpty()) {
-                logger.warn("Cannot find method {} for class {}.", element.getMethodName(), element.getClassName());
-                continue;
-            }
-            if (methods.size() > 1) {
-                logger.warn("More than one {} method exists for class {}.", element.getMethodName(), element.getClassName());
-                continue;
+            Class<?> returnType;
+            // for constructor, we simply use current class
+            if (element.getMethodName().equals("<init>")) {
+                returnType = clazz;
+            } else {
+                // for methods, we have to check return value
+                List<Method> methods = Arrays.stream(clazz.getDeclaredMethods())
+                        .filter(m -> m.getName().equals(element.getMethodName()))
+                        .toList();
+                if (methods.isEmpty()) {
+                    logger.warn("Cannot find method {} for class {}.", element.getMethodName(), element.getClassName());
+                    continue;
+                }
+                if (methods.size() > 1) {
+                    logger.warn("More than one {} method exists for class {}.", element.getMethodName(), element.getClassName());
+                    continue;
+                }
+                returnType = methods.getFirst().getReturnType();
             }
 
-            Method method = methods.getFirst();
-            if (Entity.class.isAssignableFrom(method.getReturnType())) {
-                return Optional.of(method.getReturnType());
+            if (Entity.class.isAssignableFrom(returnType)) {
+                return Optional.of(returnType);
             }
         }
 

@@ -1,5 +1,7 @@
+import * as FallbackLoader from '/fallback-loader.js'
 import { withCss } from '/components/Loader.js'
-import { ref, toRefs, onMounted, onUnmounted } from '/vue.esm-browser.js';
+
+const { ref, toRefs, onMounted, onUnmounted } = await FallbackLoader.vue();
 
 const DefaultMaxItems = 50;
 

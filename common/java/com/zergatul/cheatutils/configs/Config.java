@@ -97,5 +97,6 @@ public class Config implements Sanitizable {
         areaMineConfig.sanitize();
         hitboxSizeConfig.sanitize();
         coreConfig.sanitize();
+        autoFishConfig.sanitize();
     }
 }

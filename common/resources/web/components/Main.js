@@ -1,8 +1,10 @@
-import { ref, onMounted, onUnmounted } from '/vue.esm-browser.js';
+import * as FallbackLoader from '/fallback-loader.js'
 import { modules } from '/modules.js'
 import * as http from '/http.js'
 import * as events from '/events-service.js'
 import { getComponent } from '/components/Loader.js'
+
+const { ref, onMounted, onUnmounted } = await FallbackLoader.vue();
 
 const button = getComponent('ModuleButton');
 
@@ -52,10 +54,6 @@ export function createComponent(template) {
                 window.location.hash = '#/' + module.path;
             };
 
-            const onMatrixServerClick = () => {
-                window.open('https://matrix.to/#/#cheatutils:matrix.org', '_blank');
-            };
-
             onMounted(() => {
                 onFilter('');
                 events.subscribe(onEvent);
@@ -81,8 +79,7 @@ export function createComponent(template) {
                 statuses,
                 filtered,
 
-                onModuleClick,
-                onMatrixServerClick
+                onModuleClick
             };
         }
     };

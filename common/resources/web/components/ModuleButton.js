@@ -1,4 +1,6 @@
-import { toRefs } from '/vue.esm-browser.js';
+import * as FallbackLoader from '/fallback-loader.js'
+
+const { toRefs } = await FallbackLoader.vue();
 
 export function createComponent(template) {
     return {
@@ -19,7 +21,11 @@ export function createComponent(template) {
         },
         setup(props) {
             const onClick = module => {
-                window.location.hash = '#/' + module.path;
+                if (module.onClick) {
+                    module.onClick();
+                } else {
+                    window.location.hash = '#/' + module.path;
+                }
             };
 
             return {

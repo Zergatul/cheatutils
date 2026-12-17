@@ -1,4 +1,6 @@
-import { watch, nextTick } from '/vue.esm-browser.js'
+import * as FallbackLoader from '/fallback-loader.js'
+
+const { watch, nextTick } = await FallbackLoader.vue();
 
 function debounce(fn, ms) {
     let timeoutId = null;

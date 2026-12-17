@@ -19,15 +19,19 @@ public class HitboxSize implements Module {
 
     public AABB get(Entity entity) {
         HitboxSizeConfig config = ConfigStore.instance.getConfig().hitboxSizeConfig;
-        Vec3 pos = entity.position();
-        double width = entity.getBbWidth();
-        double height = entity.getBbHeight();
-        width = apply(width, config.widthMode, config.widthPercent, config.widthAbsolute);
-        height = apply(height, config.heightMode, config.heightPercent, config.heightAbsolute);
-        width /= 2;
-        return new AABB(
-                pos.x - width, pos.y, pos.z - width,
-                pos.x + width, pos.y + height, pos.z + width);
+        if (config.enabled) {
+            Vec3 pos = entity.position();
+            double width = entity.getBbWidth();
+            double height = entity.getBbHeight();
+            width = apply(width, config.widthMode, config.widthPercent, config.widthAbsolute);
+            height = apply(height, config.heightMode, config.heightPercent, config.heightAbsolute);
+            width /= 2;
+            return new AABB(
+                    pos.x - width, pos.y, pos.z - width,
+                    pos.x + width, pos.y + height, pos.z + width);
+        } else {
+            return entity.getBoundingBox();
+        }
     }
 
     private double apply(double value, String mode, double percent, double absolute) {

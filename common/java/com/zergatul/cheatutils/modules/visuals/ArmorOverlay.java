@@ -1,7 +1,5 @@
 package com.zergatul.cheatutils.modules.visuals;
 
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.render.ItemRenderHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.entity.player.Player;
@@ -21,12 +19,17 @@ public class ArmorOverlay {
 
     public void render(GuiGraphics graphics, Player player, int left, int top) {
         List<ItemStack> armor = player.getInventory().armor;
-        ItemRenderHelper.renderItem(graphics, armor.get(3), left, top);
+        renderItem(graphics, armor.get(3), left, top);
         left += 16;
-        ItemRenderHelper.renderItem(graphics, armor.get(2), left, top);
+        renderItem(graphics, armor.get(2), left, top);
         left += 16;
-        ItemRenderHelper.renderItem(graphics, armor.get(1), left, top);
+        renderItem(graphics, armor.get(1), left, top);
         left += 16;
-        ItemRenderHelper.renderItem(graphics, armor.get(0), left, top);
+        renderItem(graphics, armor.get(0), left, top);
+    }
+
+    private void renderItem(GuiGraphics graphics, ItemStack itemStack, int left, int top) {
+        graphics.renderItem(itemStack, left, top);
+        graphics.renderItemDecorations(mc.font, itemStack, left, top);
     }
 }

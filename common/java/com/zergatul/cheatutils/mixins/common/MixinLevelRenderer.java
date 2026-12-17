@@ -11,10 +11,8 @@ import com.zergatul.cheatutils.render.gl.GlStateTracker;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.*;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -63,26 +61,7 @@ public abstract class MixinLevelRenderer {
             Matrix4f projection,
             CallbackInfo info
     ) {
-        if (FakePlayer.list.isEmpty()) {
-            return;
-        }
-        LocalPlayer player = this.minecraft.player;
-        if (player == null) {
-            return;
-        }
-
-        MultiBufferSource.BufferSource source = this.renderBuffers.bufferSource();
-        Vec3 view = camera.getPosition();
-        double x = view.x;
-        double y = view.y;
-        double z = view.z;
-        for (FakePlayer fake : FakePlayer.list) {
-            if (fake.distanceToSqr(player) > 1) {
-                // is new PoseStack good for compatibility?
-                // capture local var?
-                this.renderEntity(fake, x, y, z, delta.getGameTimeDeltaPartialTick(true), new PoseStack(), source);
-            }
-        }
+        FakePlayer.render(this.minecraft, camera, renderBuffers, this::renderEntity);
     }
 
     @Inject(at = @At("HEAD"), method = "renderLevel")

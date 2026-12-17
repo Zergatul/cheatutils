@@ -1,10 +1,12 @@
-import { ref, nextTick, onMounted, onUnmounted } from '/vue.esm-browser.js'
+import * as FallbackLoader from '/fallback-loader.js'
 import { withCss } from '/components/Loader.js'
 import { BlockRenderingCanvas } from './BlockRenderer.js'
-import * as http from '/http.js';
-import { components } from '../../components.js';
+import * as http from '/http.js'
+import { components } from '../../components.js'
 import { SearchSession } from '../../common/SearchSession.js'
 import { useIncrementalSearch } from '../../common/IncrementalSearch.js'
+
+const { ref, nextTick, onMounted, onUnmounted } = await FallbackLoader.vue();
 
 const blockInfoPromise = http.get('/api/block-info').then(blocksList => {
     const blocksMap = {};
