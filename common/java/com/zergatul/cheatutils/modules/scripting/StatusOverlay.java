@@ -119,6 +119,10 @@ public class StatusOverlay implements Module, FontBackendHolder {
         backgroundColor = DEFAULT_BACKGROUND;
         script.run();
 
+        if (texts.values().stream().allMatch(List::isEmpty) && freeTexts.isEmpty()) {
+            return;
+        }
+
         int scale = (int) mc.getWindow().getGuiScale(); // currently it is always integer
         int scrWidth = mc.getWindow().getWidth();
         int scrHeight = mc.getWindow().getHeight();

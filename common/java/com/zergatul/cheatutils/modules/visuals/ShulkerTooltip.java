@@ -1,9 +1,10 @@
 package com.zergatul.cheatutils.modules.visuals;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.*;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.common.events.ContainerRenderLabelsEvent;
+import com.zergatul.cheatutils.common.events.ScreenRenderEvent;
+import com.zergatul.cheatutils.common.events.ContainerScreenCalculateHoveredSlotEvent;
 import com.zergatul.cheatutils.common.events.PreRenderTooltipEvent;
 import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.configs.ShulkerTooltipConfig;
@@ -11,10 +12,10 @@ import com.zergatul.cheatutils.utils.ItemUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.NonNullList;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import org.joml.Matrix4f;
 import org.joml.Vector2ic;
 
 public class ShulkerTooltip {
@@ -23,14 +24,15 @@ public class ShulkerTooltip {
 
     private static final ResourceLocation CONTAINER_TEXTURE = ResourceLocation.parse("textures/gui/container/shulker_box.png");
     private static final int ImageWidth = 176;
-    private static final int ImageHeight = 166;
+    //private static final int ImageHeight = 166;
+
+    // 1.21.1: no GUI strata, the shulker inventory is drawn above the screen and vanilla tooltips by z
     private static final int TranslateZ = 250;
 
     private final Minecraft mc = Minecraft.getInstance();
     private boolean locked = false;
     private boolean allowTooltip = false;
     private ItemStack lockedStack;
-    private Matrix4f lockedPose;
     private int lockedX, lockedY;
     private PreRenderTooltipEvent currentEvent;
     private boolean renderAfter;
@@ -40,7 +42,8 @@ public class ShulkerTooltip {
         Events.PreRenderTooltip.add(this::onPreRenderTooltip);
         Events.TooltipPositioned.add(this::onTooltipPositioned);
         Events.PostRenderTooltip.add(this::onPostRenderTooltip);
-        Events.ContainerRenderLabels.add(this::onContainerRenderLabels);
+        Events.AfterScreenRendered.add(this::onAfterScreenRendered);
+        Events.ContainerCalculateHoveredSlot.add(this::onCalculateHoveredSlot);
     }
 
     private void onPreRenderTooltip(PreRenderTooltipEvent event) {
@@ -89,29 +92,34 @@ public class ShulkerTooltip {
         }
     }
 
-    private void onContainerRenderLabels(ContainerRenderLabelsEvent event) {
+    private void onAfterScreenRendered(ScreenRenderEvent event) {
         if (locked) {
             if (Screen.hasControlDown()) {
                 PoseStack poseStack = event.getGuiGraphics().pose();
 
                 poseStack.pushPose();
                 poseStack.setIdentity();
-                poseStack.mulPose(lockedPose);
+                poseStack.translate(0, 0, TranslateZ);
 
                 int x = lockedX;
                 int y = lockedY;
-
-                PoseStack.Pose pose = poseStack.last();
-                renderShulkerInventory(event.getGuiGraphics(), lockedStack, pose.pose(), x, y);
-
                 int mx = event.getMouseX();
                 int my = event.getMouseY();
-                renderTooltip(event.getGuiGraphics(), x, y, mx, my);
+                int hovered = getHoveredSlot(x, y, mx, my);
+
+                renderShulkerInventory(event.getGuiGraphics(), lockedStack, x, y, hovered);
+                renderTooltip(event.getGuiGraphics(), x, y, mx, my, hovered);
 
                 poseStack.popPose();
             } else {
                 clearLocked();
             }
+        }
+    }
+
+    private void onCalculateHoveredSlot(ContainerScreenCalculateHoveredSlotEvent event) {
+        if (locked) {
+            event.setSlot(null);
         }
     }
 
@@ -142,26 +150,40 @@ public class ShulkerTooltip {
 
         if (Screen.hasControlDown()) {
             locked = true;
-            lockedPose = poseStack.last().pose();
             lockedStack = currentEvent.getItemStack();
             lockedX = x;
             lockedY = y;
         }
 
-        renderShulkerInventory(currentEvent.getGraphics(), currentEvent.getItemStack(), poseStack.last().pose(), x, y);
+        renderShulkerInventory(currentEvent.getGraphics(), currentEvent.getItemStack(), x, y, -1);
 
         poseStack.popPose();
     }
 
-    private void renderShulkerInventory(GuiGraphics graphics, ItemStack itemStack, Matrix4f matrix, int x, int y) {
-        // 1.21.1: ContainerRenderLabels fires while the container screen has depth test disabled
+    private void renderShulkerInventory(GuiGraphics graphics, ItemStack itemStack, int x, int y, int hovered) {
+        // 1.21.1: immediate GUI rendering, drawing above the screen relies on z and the depth test
         RenderSystem.enableDepthTest();
 
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 100);
-        graphics.blit(CONTAINER_TEXTURE, x, y, 0, 0, ImageWidth, 6, 256, 256);
-        graphics.blit(CONTAINER_TEXTURE, x, y + 6, 0, 14, ImageWidth, 60, 256, 256);
-        graphics.blit(CONTAINER_TEXTURE, x, y + 66, 0, 160, ImageWidth, 6, 256, 256);
+        graphics.blit(
+                CONTAINER_TEXTURE,
+                x, y,
+                0, 0,
+                ImageWidth, 6,
+                256, 256);
+        graphics.blit(
+                CONTAINER_TEXTURE,
+                x, y + 6,
+                0, 14,
+                ImageWidth, 60,
+                256, 256);
+        graphics.blit(
+                CONTAINER_TEXTURE,
+                x, y + 66,
+                0, 160,
+                ImageWidth, 6,
+                256, 256);
         graphics.pose().popPose();
 
         NonNullList<ItemStack> content = ItemUtils.getShulkerContent(itemStack);
@@ -173,23 +195,26 @@ public class ShulkerTooltip {
                 renderSlot(graphics, slot, x + 8 + 18 * slotX, y + 10 + 18 * slotY);
             }
         }
+
+        if (hovered >= 0) {
+            // 1.21.1: no slot highlight sprites, vanilla draws the highlight over the item
+            AbstractContainerScreen.renderSlotHighlight(graphics, x + 8 + 18 * (hovered % 9), y + 10 + 18 * (hovered / 9), 0);
+        }
     }
 
-    private void renderTooltip(GuiGraphics graphics, int x, int y, int mouseX, int mouseY) {
-        NonNullList<ItemStack> content = ItemUtils.getShulkerContent(lockedStack);
-        for (int i = 0; i < content.size(); i++) {
-            ItemStack slot = content.get(i);
-            int slotX = i % 9;
-            int slotY = i / 9;
-            if (!slot.isEmpty()) {
-                if (x + 8 + 18 * slotX <= mouseX && mouseX < x + 8 + 18 * slotX + 16) {
-                    if (y + 10 + 18 * slotY <= mouseY && mouseY < y + 10 + 18 * slotY + 16) {
-                        allowTooltip = true;
-                        graphics.renderTooltip(Minecraft.getInstance().font, slot, mouseX, mouseY);
-                    }
-                }
-            }
+    private void renderTooltip(GuiGraphics graphics, int x, int y, int mouseX, int mouseY, int hovered) {
+        if (hovered < 0) {
+            return;
         }
+
+        NonNullList<ItemStack> content = ItemUtils.getShulkerContent(lockedStack);
+        ItemStack slot = content.get(hovered);
+        if (slot.isEmpty()) {
+            return;
+        }
+
+        allowTooltip = true;
+        graphics.renderTooltip(mc.font, slot, mouseX, mouseY);
     }
 
     private void renderSlot(GuiGraphics graphics, ItemStack itemStack, int x, int y) {
@@ -197,9 +222,21 @@ public class ShulkerTooltip {
         graphics.renderItemDecorations(mc.font, itemStack, x, y);
     }
 
+    private int getHoveredSlot(int x, int y, int mouseX, int mouseY) {
+        for (int i = 0; i < 27; i++) {
+            int slotX = i % 9;
+            int slotY = i / 9;
+            if (x + 8 + 18 * slotX <= mouseX && mouseX < x + 8 + 18 * slotX + 16) {
+                if (y + 10 + 18 * slotY <= mouseY && mouseY < y + 10 + 18 * slotY + 16) {
+                    return i;
+                }
+            }
+        }
+        return -1;
+    }
+
     private void clearLocked() {
         locked = false;
-        lockedPose = null;
         lockedStack = null;
     }
 }

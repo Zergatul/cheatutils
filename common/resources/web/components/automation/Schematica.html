@@ -193,6 +193,13 @@
                 </tr>
                 <tr>
                     <td colspan="3">
+                        <switch-checkbox v-model="config.autoRotate" @change="update()">
+                            Auto Rotate
+                        </switch-checkbox>
+                    </td>
+                </tr>
+                <tr>
+                    <td colspan="3">
                         <switch-checkbox v-model="config.attachToAir" @change="update()">
                             Attach to Air
                         </switch-checkbox>
@@ -203,6 +210,9 @@
             <div class="section-description">
                 <b>Max Build Distance</b> - distance between player eyes and center of block module will try to place.<br>
                 <b>Use Shift</b> - using shift may cause your character to randomly crouch for a fraction of a second.
+            </div>
+            <div class="section-description">
+                <b>Auto Rotate</b> - some anti-cheats prevent you from placing blocks if your character doesn't look in the proper direction.
             </div>
         </fieldset>
 
