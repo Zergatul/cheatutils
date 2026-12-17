@@ -1,11 +1,13 @@
 package com.zergatul.cheatutils.scripting;
 
+import com.zergatul.cheatutils.ModMain;
 import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.scripting.events.BlockEspConsumer;
 import com.zergatul.cheatutils.scripting.events.BlockPosConsumer;
 import com.zergatul.cheatutils.scripting.events.EntityEspConsumer;
 import com.zergatul.cheatutils.scripting.modules.PacketEvent;
 import com.zergatul.cheatutils.scripting.types.*;
+import com.zergatul.cheatutils.scripting.types.json.*;
 import com.zergatul.cheatutils.scripting.types.nbt.*;
 import com.zergatul.scripting.compiler.CompilationParameters;
 import com.zergatul.scripting.compiler.CompilationParametersBuilder;
@@ -86,6 +88,7 @@ public enum ScriptType {
                 .addCustomType(ItemWrapper.class)
                 .addCustomType(Position3d.class)
                 .addCustomType(BlockPosWrapper.class)
+                .addCustomTypes(List.of(HitResultWrapper.class, RayCastEntityResult.class))
                 .addCustomType(HttpRequestWrapper.class)
                 .addCustomType(HttpRequestBuilderWrapper.class)
                 .addCustomType(HttpResponseWrapper.class)
@@ -115,6 +118,16 @@ public enum ScriptType {
                         IntArrayTagWrapper.class,
                         LongArrayTagWrapper.class
                 ))
+                .addCustomTypes(List.of(
+                        JsonElementWrapper.class,
+                        JsonInvalidWrapper.class,
+                        JsonNullWrapper.class,
+                        JsonBooleanWrapper.class,
+                        JsonNumberWrapper.class,
+                        JsonStringWrapper.class,
+                        JsonArrayWrapper.class,
+                        JsonObjectWrapper.class
+                ))
                 .addCustomTypes(List.of(UUIDWrapper.class))
                 .addCustomType(PacketEvent.class)
                 .setInterface(funcInterface)
@@ -134,8 +147,13 @@ public enum ScriptType {
                     public String getJavaTypeUsageError() {
                         return "Java<…> types are not permitted. Enable Advanced Scripting to use Java interop";
                     }
+
+                    @Override
+                    public ClassLoader getClassLoader() {
+                        return ModMain.class.getClassLoader();
+                    }
                 })
-                .setClassNamePrefix(name)
+                .setMainClassName(name)
                 .setSourceFile("<" + name + ">")
                 .emitLineNumbers(true)
                 .emitVariableNames(true)

@@ -9,6 +9,7 @@ public class FreeCamConfig implements Sanitizable {
     public boolean renderHands;
     public boolean target;
     public boolean spectatorFlight;
+    public boolean rememberInputState;
 
     public FreeCamConfig() {
         acceleration = 50;

@@ -12,7 +12,7 @@ public class ResourceHelper {
 
     public static InputStream get(String path) {
         if (path.startsWith("web/")) {
-            return ModEnvironment.isProduction ? getProduction(path) : getDevelopment(path);
+            return ModEnvironment.IS_PRODUCTION ? getProduction(path) : getDevelopment(path);
         } else {
             return loadFromResource(path);
         }

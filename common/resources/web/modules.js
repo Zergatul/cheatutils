@@ -1,3 +1,4 @@
+import * as http from '/http.js'
 import { getComponent } from '/components/Loader.js'
 
 const modules = {
@@ -29,7 +30,7 @@ module({
     name: 'Auto Bucket',
     component: 'AutoBucket',
     path: 'auto-bucket',
-    tags: ['auto', 'bucket', 'mlg']
+    tags: ['auto', 'bucket', 'mlg', 'nofall', 'no', 'fall']
 });
 module({
     group: 'automation',
@@ -400,13 +401,6 @@ module({
 });
 module({
     group: 'visuals',
-    name: 'Particles',
-    component: 'Particles',
-    path: 'particles',
-    tags: ['particles']
-});
-module({
-    group: 'visuals',
     name: 'Zoom',
     component: 'Zoom',
     path: 'zoom',
@@ -531,7 +525,16 @@ module({
     component: 'LanguageDocs',
     tags: ['scripting', 'language', 'docs', 'documentation'],
     onClick() {
-        window.open('https://github.com/Zergatul/java-scripting-language/blob/80d275c71434d819e182b473d9537cc5ff327971/README.md', '_blank');
+        const fallback = 'https://github.com/Zergatul/java-scripting-language';
+        http.get('/api/commits').then(commits => {
+            if (commits['java-scripting-language']) {
+                window.open(`https://github.com/Zergatul/java-scripting-language/blob/${commits['java-scripting-language']}/README.md`, '_blank');
+            } else {
+                window.open(fallback, '_blank');
+            }
+        }).catch(() => {
+            window.open(fallback, '_blank');
+        });
     }
 });
 module({

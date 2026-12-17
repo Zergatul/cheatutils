@@ -76,6 +76,7 @@ public class ApiHandler implements HttpHandler {
         apis.add(new FontsApi());
         apis.add(new ResetConfigApi());
         apis.add(new GeneralInformationApi());
+        apis.add(new CommitsApi());
 
         apis.add(new SimpleConfigApi<>("full-bright", FullBrightConfig.class) {
             @Override
@@ -499,18 +500,6 @@ public class ApiHandler implements HttpHandler {
             @Override
             protected void setConfig(NoFallConfig config) {
                 ConfigStore.instance.getConfig().noFallConfig = config;
-            }
-        });
-
-        apis.add(new SimpleConfigApi<>("particles", ParticlesConfig.class) {
-            @Override
-            protected ParticlesConfig getConfig() {
-                return ConfigStore.instance.getConfig().particlesConfig;
-            }
-
-            @Override
-            protected void setConfig(ParticlesConfig config) {
-                ConfigStore.instance.getConfig().particlesConfig = config;
             }
         });
 

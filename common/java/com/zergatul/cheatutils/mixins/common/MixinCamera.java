@@ -20,7 +20,8 @@ public abstract class MixinCamera {
     protected abstract void setPosition(double x, double t, double z);
 
     @Inject(
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V", ordinal = 0),
+            // 1.21.1: no isPassenger() call in setup; NeoForge computes the rotation in an event and calls setRotation(FFF)
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getViewYRot(F)F", ordinal = 0),
             method = "setup(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/entity/Entity;ZZF)V",
             cancellable = true)
     private void onSetup(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float particalTicks, CallbackInfo info) {

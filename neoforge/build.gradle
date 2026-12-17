@@ -159,10 +159,6 @@ tasks.withType(ProcessResources).configureEach {
     }
 }
 
-jar {
-    exclude("com/zergatul/cheatutils/mixins/common/MixinCamera.class")
-}
-
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
 }

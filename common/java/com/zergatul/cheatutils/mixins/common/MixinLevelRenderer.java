@@ -93,7 +93,7 @@ public abstract class MixinLevelRenderer {
         // 1.21.1: GlStateGuard instead of GlStateTracker, to keep GlStateManager caches in sync
         GlStateGuard guard = GlStateGuard.save();
         MainFrameBuffer.enter();
-        Events.AfterRenderWorld.trigger(new RenderWorldLastEvent(pose, projection, delta));
+        Events.AfterRenderWorld.trigger(new RenderWorldLastEvent(camera, pose, projection, delta));
         MainFrameBuffer.exit();
         guard.restore();
     }

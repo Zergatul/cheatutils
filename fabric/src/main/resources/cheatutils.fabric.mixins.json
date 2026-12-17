@@ -1,0 +1,17 @@
+{
+  "required": false,
+  "minVersion": "0.8.2",
+  "package": "com.zergatul.cheatutils.mixins",
+  "compatibilityLevel": "JAVA_21",
+  "mixinPriority": 500,
+  "client": [
+    "fabric.MixinAbstractContainerScreen",
+    "fabric.MixinGameRenderer",
+    "fabric.MixinGuiGraphics",
+    "fabric.MixinKeyboardHandler",
+    "fabric.MixinMultiPlayerGameMode",
+    "fabric.MixinScreen",
+    "fabric.schematica.MixinRenderRegionCache",
+    "fabric.schematica.MixinSectionCompiler"
+  ]
+}

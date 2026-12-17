@@ -20,9 +20,11 @@ minecraft {
     runs {
         client {
             workingDir = layout.projectDirectory.dir('run')
-            args "-mixin.config=cheatutils.mixin.json"
+            args "-mixin.config=cheatutils.common.mixins.json"
             args "-mixin.config=cheatutils.sodium.mixins.json"
             args "-mixin.config=cheatutils.iris.mixins.json"
+            args "-mixin.config=cheatutils.fnf.mixins.json"
+            args "-mixin.config=cheatutils.forge.mixins.json"
 
             // Recommended logging level for the console
             // You can set various levels here.
@@ -46,11 +48,13 @@ sourceSets {
     main {
         java {
             srcDir '../common/java'
+            srcDir '../common/forge-and-fabric/java'
             srcDir '../java-scripting-language/src/main/java'
             srcDir '../mixin-plugin/common/java'
         }
         resources {
             srcDir '../common/resources'
+            srcDir '../common/forge-and-fabric/resources'
         }
     }
 
@@ -99,7 +103,7 @@ tasks.named('jar', Jar).configure {
                 "Implementation-Title"    : project.name,
                 "Implementation-Version"  : project.jar.archiveVersion,
                 "Implementation-Vendor"   : mod_authors,
-                "MixinConfigs"            : "cheatutils.mixin.json,cheatutils.sodium.mixins.json,cheatutils.iris.mixins.json"
+                "MixinConfigs"            : "cheatutils.common.mixins.json,cheatutils.sodium.mixins.json,cheatutils.iris.mixins.json,cheatutils.fnf.mixins.json,cheatutils.forge.mixins.json"
         ])
     }
 }

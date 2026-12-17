@@ -66,7 +66,7 @@ public class StyleWrapper {
     }
 
     @MethodDescription("""
-            If click event type is RUN_COMMAND, sends this command to server.
+            If click event type is RUN_COMMAND or SUGGEST_COMMAND, sends this command to server.
             Other click event types are ignored.
             Returns true on success.
             """)
@@ -76,19 +76,20 @@ public class StyleWrapper {
             return false;
         }
 
-        if (event.getAction() == ClickEvent.Action.RUN_COMMAND) {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.player == null) {
-                return false;
-            }
-            String command = StringUtil.filterText(event.getValue());
-            if (command.startsWith("/")) {
-                return mc.player.connection.sendUnsignedCommand(command.substring(1));
-            } else {
-                return false;
-            }
-        } else {
+        return switch (event.getAction()) {
+            case RUN_COMMAND -> executeCommand(event.getValue());
+            case SUGGEST_COMMAND -> executeCommand(event.getValue());
+            default -> false;
+        };
+    }
+
+    private boolean executeCommand(String command) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
             return false;
         }
+        // 1.21.1: no sendUnattendedCommand and Commands.trimOptionalPrefix, filter like Screen.handleComponentClicked does
+        command = StringUtil.filterText(command);
+        return mc.player.connection.sendUnsignedCommand(command.startsWith("/") ? command.substring(1) : command);
     }
 }

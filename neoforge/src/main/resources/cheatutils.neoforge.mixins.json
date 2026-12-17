@@ -1,0 +1,18 @@
+{
+  "required": false,
+  "minVersion": "0.8.2",
+  "package": "com.zergatul.cheatutils.mixins",
+  "compatibilityLevel": "JAVA_21",
+  "injectors": {
+    "defaultRequire": 0
+  },
+  "mixinPriority": 500,
+  "client": [
+    "neoforge.accessors.GuiGraphicsAccessor",
+    "neoforge.schematica.MixinRenderRegionCache",
+    "neoforge.schematica.MixinSectionCompiler",
+    "neoforge.MixinGui",
+    "neoforge.MixinLightTexture",
+    "neoforge.MixinMultiPlayerGameMode"
+  ]
+}

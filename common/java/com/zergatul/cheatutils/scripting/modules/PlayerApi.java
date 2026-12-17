@@ -2,9 +2,12 @@ package com.zergatul.cheatutils.scripting.modules;
 
 import com.zergatul.cheatutils.controllers.DisconnectController;
 import com.zergatul.cheatutils.controllers.SpeedCounterController;
+import com.zergatul.cheatutils.mixins.common.accessors.GameRendererAccessor;
 import com.zergatul.cheatutils.mixins.common.accessors.MultiPlayerGameModeAccessor;
 import com.zergatul.cheatutils.scripting.ApiVisibility;
 import com.zergatul.cheatutils.scripting.ApiType;
+import com.zergatul.cheatutils.scripting.Root;
+import com.zergatul.cheatutils.scripting.types.HitResultWrapper;
 import com.zergatul.cheatutils.scripting.types.Position3d;
 import com.zergatul.cheatutils.scripting.types.BlockPosWrapper;
 import com.zergatul.cheatutils.utils.NearbyBlockEnumerator;
@@ -19,6 +22,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffect;
@@ -54,7 +58,7 @@ public class PlayerApi {
             """)
     @ApiVisibility(ApiType.ACTION)
     public void chat(String text) {
-        LocalPlayer player = Minecraft.getInstance().player;
+        LocalPlayer player = mc.player;
         if (player != null) {
             player.connection.sendChat(text);
         }
@@ -66,10 +70,22 @@ public class PlayerApi {
     @ApiVisibility(ApiType.ACTION)
     public void command(String text) {
         if (text != null && text.startsWith("/")) {
-            LocalPlayer player = Minecraft.getInstance().player;
+            LocalPlayer player = mc.player;
             if (player != null) {
                 player.connection.sendCommand(text.substring(1));
             }
+        }
+    }
+
+    @MethodDescription("""
+            Returns entity id of player
+            """)
+    public int getId() {
+        LocalPlayer player = mc.player;
+        if (player != null) {
+            return player.getId();
+        } else {
+            return Integer.MIN_VALUE;
         }
     }
 
@@ -79,6 +95,32 @@ public class PlayerApi {
             return new Position3d(0, 0, 0);
         }
         return new Position3d(entity.getX(), entity.getY(), entity.getZ());
+    }
+
+    public Position3d getEyePosition() {
+        Entity entity = mc.getCameraEntity();
+        if (entity == null) {
+            return new Position3d(0, 0, 0);
+        }
+
+        float partialTicks = mc.getTimer().getGameTimeDeltaPartialTick(true);
+        return new Position3d(entity.getEyePosition(partialTicks));
+    }
+
+    @MethodDescription("""
+            Returns unit vector, not position
+            """)
+    public Position3d getLookDirection() {
+        Entity entity = mc.getCameraEntity();
+        if (entity == null) {
+            return new Position3d(0, 0, 0);
+        }
+
+        float partialTicks = mc.getTimer().getGameTimeDeltaPartialTick(true);
+        // 1.21.1: no Entity.getXRot(float)/getYRot(float), and LocalPlayer.getViewXRot/getViewYRot don't interpolate
+        float xRot = Mth.lerp(partialTicks, entity.xRotO, entity.getXRot());
+        float yRot = Mth.lerp(partialTicks, entity.yRotO, entity.getYRot());
+        return new Position3d(Vec3.directionFromRotation(xRot, yRot));
     }
 
     @MethodDescription("""
@@ -504,6 +546,15 @@ public class PlayerApi {
             } else {
                 return new BlockPosWrapper(Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE);
             }
+        }
+
+        public HitResultWrapper rayCast(double maxRange) {
+            if (mc.player == null) {
+                return new HitResultWrapper();
+            }
+
+            float partialTicks = mc.getTimer().getGameTimeDeltaPartialTick(true);
+            return new HitResultWrapper(((GameRendererAccessor) mc.gameRenderer).pick_CU(mc.player, maxRange, maxRange, partialTicks));
         }
     }
 

@@ -12,6 +12,7 @@ import com.zergatul.cheatutils.utils.FreeCamPath;
 import com.zergatul.cheatutils.common.events.RenderWorldLastEvent;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
+import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -31,10 +32,13 @@ import org.joml.Vector3f;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 public class FreeCam implements Module {
 
     public static final FreeCam instance = new FreeCam();
+
+    private final static int REMEMBER_STATE_DELAY_MS = 400;
 
     private final Minecraft mc = Minecraft.getInstance();
     private final Quaternionf rotation = new Quaternionf(0.0F, 0.0F, 0.0F, 1.0F);
@@ -60,6 +64,7 @@ public class FreeCam implements Module {
     private boolean gameRendererPicking;
     private boolean moveAlongPath;
     private long pathStartTime;
+    private long doNotMoveFreeCamBefore;
 
     private FreeCam() {
         Events.PlayerTurnByMouse.add(this::onPlayerTurnByMouse);
@@ -157,7 +162,7 @@ public class FreeCam implements Module {
         }
 
         Entity entity = mc.getCameraEntity();
-        if (entity == null) {
+        if (mc.player == null || entity == null) {
             return;
         }
 
@@ -167,10 +172,14 @@ public class FreeCam implements Module {
         followCamera = false;
         oldCameraType = mc.options.getCameraType();
         playerInput = new KeyboardInput(mc.options); //mc.player.input; // changed for baritone compat
-        mc.player.input = freecamInput = new Input();
+        mc.player.input = freecamInput = createFreeCamInput(mc.player.input);
         mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
         if (oldCameraType.isFirstPerson() != mc.options.getCameraType().isFirstPerson()) {
             mc.gameRenderer.checkEntityPostEffect(mc.options.getCameraType().isFirstPerson() ? mc.getCameraEntity() : null);
+        }
+
+        if (getConfig().rememberInputState) {
+            doNotMoveFreeCamBefore = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(REMEMBER_STATE_DELAY_MS);
         }
 
         float frameTime = mc.getTimer().getGameTimeDeltaPartialTick(true);
@@ -227,6 +236,15 @@ public class FreeCam implements Module {
             return true;
         } else {
             return cameraType.isFirstPerson();
+        }
+    }
+
+    public boolean isCameraDetached(boolean value) {
+        FreeCamConfig config = getConfig();
+        if (active && config.renderHands && !cameraLock && !eyeLock && !followCamera) {
+            return false;
+        } else {
+            return value;
         }
     }
 
@@ -303,9 +321,11 @@ public class FreeCam implements Module {
                 dy *= factor;
                 dz *= factor;
             }
-            x += dx;
-            y += dy;
-            z += dz;
+            if (!config.rememberInputState || doNotMoveFreeCamBefore < currTime) {
+                x += dx;
+                y += dy;
+                z += dz;
+            }
         }
 
         applyEyeLock(delta.getGameTimeDeltaPartialTick(true));
@@ -316,7 +336,10 @@ public class FreeCam implements Module {
             while (mc.options.keyTogglePerspective.consumeClick()) {
                 // consume clicks
             }
-            playerInput.tick(false, 0);
+            if (mc.player != null && mc.player.input != playerInput) {
+                // don't tick here, since vanilla code will run tick during LocalPlayer.aiStep
+                playerInput.tick(false, 0);
+            }
         }
     }
 
@@ -425,6 +448,14 @@ public class FreeCam implements Module {
         gameRendererPicking = false;
     }
 
+    private Input createFreeCamInput(Input playerInput) {
+        if (getConfig().rememberInputState) {
+            return new FreeCamInput(playerInput);
+        } else {
+            return new Input();
+        }
+    }
+
     private void applyEyeLock(float partialTicks) {
         if (!eyeLock) {
             return;
@@ -485,5 +516,36 @@ public class FreeCam implements Module {
 
     private FreeCamConfig getConfig() {
         return ConfigStore.instance.getConfig().freeCamConfig;
+    }
+
+    // 1.21.1: Input is mutable and LocalPlayer scales the impulses after tick(), so recalculate them like KeyboardInput
+    private static class FreeCamInput extends Input {
+
+        public FreeCamInput(Input input) {
+            this.up = input.up;
+            this.down = input.down;
+            this.left = input.left;
+            this.right = input.right;
+            this.jumping = input.jumping;
+            this.shiftKeyDown = input.shiftKeyDown;
+        }
+
+        @Override
+        public void tick(boolean isSneaking, float sneakingSpeedMultiplier) {
+            this.forwardImpulse = calcImpulse(this.up, this.down);
+            this.leftImpulse = calcImpulse(this.left, this.right);
+            if (isSneaking) {
+                this.leftImpulse *= sneakingSpeedMultiplier;
+                this.forwardImpulse *= sneakingSpeedMultiplier;
+            }
+        }
+
+        private static float calcImpulse(boolean b1, boolean b2) {
+            if (b1 == b2) {
+                return 0.0F;
+            } else {
+                return b1 ? 1.0F : -1.0F;
+            }
+        }
     }
 }
