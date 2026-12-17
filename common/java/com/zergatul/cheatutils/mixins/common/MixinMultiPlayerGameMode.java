@@ -128,7 +128,7 @@ public abstract class MixinMultiPlayerGameMode implements MultiPlayerGameModeExt
 
     @Inject(at = @At("HEAD"), method = "attack", cancellable = true)
     private void onAttack(Player player, Entity entity, CallbackInfo ci) {
-        if (Events.BeforeAttack.trigger(new BeforeAttackEvent())) {
+        if (Events.BeforeAttack.trigger(new BeforeAttackEvent(entity))) {
             ci.cancel();
         }
     }
