@@ -7,7 +7,8 @@ import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.entities.FakePlayer;
 import com.zergatul.cheatutils.helpers.MixinLevelRendererHelper;
 import com.zergatul.cheatutils.modules.esp.FreeCam;
-import com.zergatul.cheatutils.render.gl.GlStateTracker;
+import com.zergatul.cheatutils.render.MainFrameBuffer;
+import com.zergatul.cheatutils.render.gl.GlStateGuard;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -89,9 +90,12 @@ public abstract class MixinLevelRenderer {
             Matrix4f projection,
             CallbackInfo info
     ) {
-        GlStateTracker.save();
+        // 1.21.1: GlStateGuard instead of GlStateTracker, to keep GlStateManager caches in sync
+        GlStateGuard guard = GlStateGuard.save();
+        MainFrameBuffer.enter();
         Events.AfterRenderWorld.trigger(new RenderWorldLastEvent(pose, projection, delta));
-        GlStateTracker.restore();
+        MainFrameBuffer.exit();
+        guard.restore();
     }
 
     @Inject(at = @At("HEAD"), method = "renderSnowAndRain", cancellable = true)

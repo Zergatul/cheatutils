@@ -1,5 +1,6 @@
 package com.zergatul.cheatutils.mixins.common;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.common.events.PreRenderGuiOverlayEvent;
 import com.zergatul.cheatutils.common.events.RenderGuiEvent;
@@ -7,6 +8,7 @@ import com.zergatul.cheatutils.common.events.RenderWorldLastEvent;
 import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.modules.visuals.ArmorOverlay;
 import com.zergatul.cheatutils.modules.visuals.BetterStatusEffects;
+import com.zergatul.cheatutils.render.gl.GlStateGuard;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
@@ -50,14 +52,19 @@ public abstract class MixinGui {
     @Inject(at = @At("HEAD"), method = "render")
     private void onBeforeRender(GuiGraphics graphics, DeltaTracker delta, CallbackInfo info) {
         if (RenderWorldLastEvent.last != null) {
+            GlStateGuard guard = GlStateGuard.save(); // 1.21.1
             Events.PreRenderGui.trigger(new RenderGuiEvent(graphics, RenderWorldLastEvent.last));
+            guard.restore(); // 1.21.1
+            RenderSystem.setShaderColor(1, 1, 1, 1);
         }
     }
 
     @Inject(at = @At("TAIL"), method = "render")
     private void onAfterRender(GuiGraphics graphics, DeltaTracker delta, CallbackInfo info) {
         if (RenderWorldLastEvent.last != null) {
+            GlStateGuard guard = GlStateGuard.save(); // 1.21.1
             Events.PostRenderGui.trigger(new RenderGuiEvent(graphics, RenderWorldLastEvent.last));
+            guard.restore(); // 1.21.1
         }
     }
 

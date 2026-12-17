@@ -70,6 +70,7 @@ public class Config implements Sanitizable {
     public MonacoEditorConfig monacoEditor = new MonacoEditorConfig();
     public StepUpConfig stepUp = new StepUpConfig();
     public PrivacyConfig privacyConfig = new PrivacyConfig();
+    public AimAssistConfig aimAssist = new AimAssistConfig();
 
     @Override
     public void sanitize() {
@@ -98,5 +99,6 @@ public class Config implements Sanitizable {
         hitboxSizeConfig.sanitize();
         coreConfig.sanitize();
         autoFishConfig.sanitize();
+        statusOverlayConfig.sanitize();
     }
 }

@@ -7,6 +7,7 @@ import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.configs.SchematicaConfig;
 import com.zergatul.cheatutils.controllers.BlockEventsProcessor;
 import com.zergatul.cheatutils.modules.utilities.RenderUtilities;
+import com.zergatul.cheatutils.render.Color3dRenderer;
 import com.zergatul.cheatutils.render.GroupLineRenderer;
 import com.zergatul.cheatutils.render.LineRenderer;
 import com.zergatul.cheatutils.schematics.*;
@@ -30,6 +31,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.phys.Vec3;
+import org.lwjgl.opengl.GL11;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -554,6 +556,20 @@ public class Schematica {
 
     private void renderCreateBoundaries(RenderWorldLastEvent event, Vec3 view, SchematicaConfig.Create create) {
         final double gap = 0.0625;
+
+        Color3dRenderer quadRenderer = RenderUtilities.instance.getColor3dRenderer();
+        quadRenderer.begin();
+        quadRenderer.cuboid(
+                (float) (create.getX1() - gap - view.x),
+                (float) (create.getY1() - gap - view.y),
+                (float) (create.getZ1() - gap - view.z),
+                (float) (create.getX2() + gap - view.x),
+                (float) (create.getY2() + gap - view.y),
+                (float) (create.getZ2() + gap - view.z),
+                0.00f, 0.58f, 1.00f, 0.2f);
+        GL11.glDepthMask(false);
+        quadRenderer.end(event.getMvp());
+        GL11.glDepthMask(true);
 
         LineRenderer lineRenderer = RenderUtilities.instance.getLineRenderer();
         lineRenderer.begin(event, true);

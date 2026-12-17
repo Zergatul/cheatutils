@@ -104,6 +104,15 @@
             </div>
         </fieldset>
 
+        <fieldset>
+            <legend>
+                <switch-checkbox v-model="config.doNotAttackOnItemUse" @change="update()">Don't Attack on Item Use</switch-checkbox>
+            </legend>
+            <div class="section-description">
+                Normally you can't attack when you are using an item (like food, bow, shield, etc). Some anti-cheats can detect this and flag you.
+            </div>
+        </fieldset>
+
         <fieldset class="flex-column" v-if="priorityList">
             <legend>Priorities</legend>
 
@@ -206,7 +215,10 @@
                     Write script to decide if Kill Aura should target specific entity.<br>
                     Use <b>id</b> variable to see id of the current entity.<br>
                     Return <b>true</b> if it is ok to target current entity, return <b>false</b> if it is not.<br>
-                    Example: <pre>return game.entities.getName(id) != "your_friend";</pre>
+                    Example:
+                    <CodeBlock :code='`
+                        return game.entities.getName(id) != "your_friend";
+                    `'/>
                 </div>
                 <div class="actions">
                     <button class="w8" @click="saveCode()">Save</button>
