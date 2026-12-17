@@ -8,6 +8,7 @@ import com.zergatul.cheatutils.controllers.NetworkPacketsController;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
 
@@ -34,6 +35,12 @@ public class AutoCriticals {
             // Hard Conditions not met, cannot do anything about it
             // Refer to `Player.class` -> boolean canCriticalAttack(Entity entity)
             // Refer to `Player.class` -> void attack(Entity entity)
+            if (!(event.getEntity() instanceof LivingEntity target)) {
+                return;
+            }
+            if (!target.isAlive()) {
+                return;
+            }
             if (!((mc.player.getAttackStrengthScale(0.5F) > 0.9F) &&
                     (!mc.player.onClimbable()
                             && !mc.player.isInWater() && !mc.player.hasEffect(MobEffects.BLINDNESS) && !mc.player.isPassenger()
