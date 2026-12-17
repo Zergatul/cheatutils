@@ -88,20 +88,11 @@ public class TeleportHack {
         Vec3 origin = mc.player.position();
         Vec3 destination = hit.getLocation();
         double lengthSqr = destination.distanceToSqr(origin);
-        Vec3 direction = destination.subtract(origin).normalize();
+        Vec3 step = destination.subtract(origin).normalize().scale(0.1);
 
-        Vec3 current = destination;
-        while (current.distanceToSqr(destination) < lengthSqr) {
-            if (wouldServerRejectMovement(current)) {
-                // move position 0.1 blocks closer to origin
-                current = current.subtract(direction.multiply(new Vec3(0.1, 0.1, 0.1)));
-            } else {
-                int packets = calculator.calculate(origin.distanceTo(current));
-                if (exceedsVanillaPacketBudget(packets, enforceVanillaPacketBudget)) {
-                    current = current.subtract(direction.multiply(new Vec3(0.1, 0.1, 0.1)));
-                    continue;
-                }
-
+        for (Vec3 current = destination; current.distanceToSqr(destination) < lengthSqr; current = current.subtract(step)) {
+            int packets = calculator.calculate(origin.distanceTo(current));
+            if (!exceedsVanillaPacketBudget(packets, enforceVanillaPacketBudget) && !wouldServerRejectMovement(current)) {
                 sendTeleport(current, packets);
                 return true;
             }
@@ -125,42 +116,36 @@ public class TeleportHack {
         }
 
         EntityDimensions dimensions = mc.player.getDimensions(mc.player.getPose());
-        Vec3 direction = to.subtract(from).normalize();
+        Vec3 origin = mc.player.position();
+        Vec3 step = to.subtract(from).normalize().scale(0.1);
 
-        Vec3 target = from;
-        while (true) {
-            if (from.distanceToSqr(target) > maxDistanceSqr) {
-                return false;
+        for (Vec3 target = from; from.distanceToSqr(target) <= maxDistanceSqr; target = target.add(step)) {
+            int packets = calculator.calculate(origin.distanceTo(target));
+            if (exceedsVanillaPacketBudget(packets, enforceVanillaPacketBudget)) {
+                continue;
             }
 
             Iterable<VoxelShape> collisions = mc.level.getBlockCollisions(mc.player, dimensions.makeBoundingBox(target));
-            if (!collisions.iterator().hasNext()) {
-                // no collisions
-                boolean found = false;
-                if (findSurface) {
-                    Iterable<VoxelShape> belowCollisions = mc.level.getBlockCollisions(
-                            mc.player,
-                            dimensions.makeBoundingBox(target.add(0, -0.1, 0)));
-                    if (belowCollisions.iterator().hasNext()) {
-                        found = true;
-                    }
-                } else {
-                    found = true;
-                }
+            if (collisions.iterator().hasNext()) {
+                continue;
+            }
 
-                if (found) {
-                    if (!wouldServerRejectMovement(target)) {
-                        int packets = calculator.calculate(mc.player.position().distanceTo(target));
-                        if (!exceedsVanillaPacketBudget(packets, enforceVanillaPacketBudget)) {
-                            sendTeleport(target, packets);
-                            return true;
-                        }
-                    }
+            if (findSurface) {
+                Iterable<VoxelShape> belowCollisions = mc.level.getBlockCollisions(
+                        mc.player,
+                        dimensions.makeBoundingBox(target.add(0, -0.1, 0)));
+                if (!belowCollisions.iterator().hasNext()) {
+                    continue;
                 }
             }
 
-            target = target.add(direction.multiply(0.1, 0.1, 0.1));
+            if (!wouldServerRejectMovement(target)) {
+                sendTeleport(target, packets);
+                return true;
+            }
         }
+
+        return false;
     }
 
     private boolean exceedsVanillaPacketBudget(int packets, boolean enforceVanillaPacketBudget) {
