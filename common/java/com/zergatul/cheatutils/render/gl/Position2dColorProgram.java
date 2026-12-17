@@ -19,7 +19,7 @@ public class Position2dColorProgram extends Program {
     public void draw(Matrix4f mvp) {
         buffer.upload();
 
-        GL30.glUseProgram(id);
+        use();
         GL30.glUniformMatrix4fv(mvpUniform, false, mvp.get(new float[16]));
 
         buffer.VAO.bind();

@@ -26,7 +26,7 @@ public class EspGroupLinesProgram extends Program {
     public void draw(Matrix4f mvp, float r, float g, float b, float a) {
         buffer.upload();
 
-        GL30.glUseProgram(id);
+        use();
 
         GL30.glUniformMatrix4fv(mvpUniform, false, mvp.get(floats));
         GL30.glUniform4f(colorUniform, r, g, b, a);

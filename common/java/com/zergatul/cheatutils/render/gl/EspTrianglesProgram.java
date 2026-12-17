@@ -11,7 +11,7 @@ public class EspTrianglesProgram extends Program {
     public void draw() {
         buffer.upload();
 
-        GL30.glUseProgram(id);
+        use();
 
         buffer.VAO.bind();
         GL30.glDrawArrays(GL30.GL_TRIANGLES, 0, buffer.vertices());

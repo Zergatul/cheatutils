@@ -30,7 +30,7 @@ public class EspGroupTrianglesAAProgram extends Program {
     public void draw(float r, float g, float b, float a, float width, float feather) {
         buffer.upload();
 
-        GL30.glUseProgram(id);
+        use();
         GL30.glUniform4f(colorUniform, r, g, b, a);
         GL30.glUniform1f(lineWidthUniform, width);
         GL30.glUniform1f(featherUniform, feather);

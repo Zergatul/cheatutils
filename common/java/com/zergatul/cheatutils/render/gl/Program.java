@@ -1,6 +1,10 @@
 package com.zergatul.cheatutils.render.gl;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.zergatul.cheatutils.mixins.common.accessors.GlCommandEncoderAccessor;
 import org.lwjgl.opengl.GL30;
+
+import static com.zergatul.cheatutils.render.GlHelper.getGlDevice;
 
 public abstract class Program {
 
@@ -35,6 +39,13 @@ public abstract class Program {
     }
 
     protected abstract void bindAttributes();
+
+    protected void use() {
+        GL30.glUseProgram(id);
+
+        // vanilla calls glUseProgram only when the next pipeline's program differs from the last one it bound
+        ((GlCommandEncoderAccessor) getGlDevice(RenderSystem.getDevice()).createCommandEncoder()).setLastProgram_CU(null);
+    }
 
     public void delete() {
         if (id != 0) {

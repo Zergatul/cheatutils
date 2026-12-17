@@ -19,7 +19,7 @@ public class RawLinesProgram extends Program {
     public void draw(Matrix4f projection) {
         buffer.upload();
 
-        GL30.glUseProgram(id);
+        use();
         GL30.glUniformMatrix4fv(projectionUniform, false, projection.get(new float[16]));
 
         buffer.VAO.bind();

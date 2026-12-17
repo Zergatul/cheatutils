@@ -18,7 +18,7 @@ public class EspGroupTrianglesProgram extends Program {
     public void draw(float r, float g, float b, float a) {
         buffer.upload();
 
-        GL30.glUseProgram(id);
+        use();
         GL30.glUniform4f(colorUniform, r, g, b, a);
 
         buffer.VAO.bind();

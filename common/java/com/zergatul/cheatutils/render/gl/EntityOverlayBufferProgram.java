@@ -27,7 +27,7 @@ public class EntityOverlayBufferProgram extends Program {
     public void draw(Matrix4f mvp, int textureId, boolean cull) {
         buffer.upload();
 
-        GL30.glUseProgram(id);
+        use();
 
         // mask is written as is, blend state may be left over from previous rendering
         GlStateManager._disableBlend();

@@ -38,7 +38,7 @@ public class OutlineDrawProgram extends Program {
     public void draw(FrameBuffer fb, float r, float g, float b, float a) {
         buffer.upload();
 
-        GL30.glUseProgram(id);
+        use();
 
         GlStateManager._activeTexture(GL30.GL_TEXTURE0 + unit);
         fb.bindTexture();

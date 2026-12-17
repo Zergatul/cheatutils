@@ -30,7 +30,7 @@ public class Position2dTextureColorProgram extends Program {
     public void draw(Matrix4f mvp, int texture) {
         buffer.upload();
 
-        GL30.glUseProgram(id);
+        use();
 
         GlStateManager._activeTexture(GL30.GL_TEXTURE0 + unit);
         GlStateManager._bindTexture(texture);

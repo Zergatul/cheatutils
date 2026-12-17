@@ -18,7 +18,7 @@ public class EspTrianglesAAProgram extends Program {
     public void draw(float feather) {
         buffer.upload();
 
-        GL30.glUseProgram(id);
+        use();
         GL30.glUniform1f(featherUniform, feather);
 
         buffer.VAO.bind();
