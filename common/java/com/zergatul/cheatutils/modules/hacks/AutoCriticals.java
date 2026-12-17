@@ -11,6 +11,7 @@ import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
 public class AutoCriticals implements Module {
@@ -43,10 +44,16 @@ public class AutoCriticals implements Module {
             // Hard Conditions not met, cannot do anything about it
             // Refer to `Player.class` -> boolean canCriticalAttack(Entity entity)
             // Refer to `Player.class` -> void attack(Entity entity)
+            if (!(event.getEntity() instanceof LivingEntity target)) {
+                return;
+            }
+            if (!target.isAlive()) {
+                return;
+            }
             if (!((mc.player.getAttackStrengthScale(0.5F) > 0.9F) &&
                     (!mc.player.onClimbable()
                             && !mc.player.isInWater() && !mc.player.isMobilityRestricted() && !mc.player.isPassenger()
-                            && mc.player.getLivingEntity().isAlive() && !mc.player.isSprinting()))
+                            && mc.player.isAlive() && !mc.player.isSprinting()))
             ) {
                 return;
             }
