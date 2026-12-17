@@ -4,15 +4,12 @@ import com.zergatul.cheatutils.controllers.DisconnectController;
 import com.zergatul.cheatutils.controllers.SpeedCounterController;
 import com.zergatul.cheatutils.mixins.common.accessors.GameRendererAccessor;
 import com.zergatul.cheatutils.mixins.common.accessors.MultiPlayerGameModeAccessor;
-import com.zergatul.cheatutils.scripting.ApiVisibility;
 import com.zergatul.cheatutils.scripting.ApiType;
-import com.zergatul.cheatutils.scripting.Root;
+import com.zergatul.cheatutils.scripting.ApiVisibility;
+import com.zergatul.cheatutils.scripting.types.BlockPosWrapper;
 import com.zergatul.cheatutils.scripting.types.HitResultWrapper;
 import com.zergatul.cheatutils.scripting.types.Position3d;
-import com.zergatul.cheatutils.scripting.types.BlockPosWrapper;
-import com.zergatul.cheatutils.utils.NearbyBlockEnumerator;
-import com.zergatul.cheatutils.utils.Rotation;
-import com.zergatul.cheatutils.utils.RotationUtils;
+import com.zergatul.cheatutils.utils.*;
 import com.zergatul.scripting.MethodDescription;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -236,7 +233,7 @@ public class PlayerApi {
         if (mc.player == null) {
             return;
         }
-        mc.player.setXRot((float)value);
+        mc.player.setXRot((float) value);
     }
 
     @ApiVisibility(ApiType.ACTION)
@@ -244,7 +241,7 @@ public class PlayerApi {
         if (mc.player == null) {
             return;
         }
-        mc.player.setYRot((float)value);
+        mc.player.setYRot((float) value);
     }
 
     public int getHealth() {
@@ -370,6 +367,39 @@ public class PlayerApi {
         }
     }
 
+    @MethodDescription("""
+            Checks if the player is looking at an attackable target
+            If the target is within attack range, it hits the target
+            """)
+    @ApiVisibility(ApiType.ACTION)
+    public boolean vanillaAttack() {
+        if (mc.level == null) {
+            return false;
+        }
+        if (mc.player == null) {
+            return false;
+        }
+        if (mc.gameMode == null) {
+            return false;
+        }
+        if (mc.hitResult == null) {
+            return false;
+        }
+        if (mc.hitResult.getType() != HitResult.Type.ENTITY) {
+            return false;
+        }
+
+        Entity entity = ((EntityHitResult) mc.hitResult).getEntity();
+        mc.gameMode.attack(mc.player, entity);
+        mc.player.swing(InteractionHand.MAIN_HAND);
+        return true;
+    }
+
+    @MethodDescription("""
+            Performs raw attack for specified entity.
+            No look direction checks or distance checks are performed.
+            Basically it sends attack packet if entity with specified id exists.
+            """)
     @ApiVisibility(ApiType.ACTION)
     public boolean attack(int entityId) {
         if (mc.level == null) {
@@ -439,6 +469,24 @@ public class PlayerApi {
     }
 
     public static class TargetApi {
+
+        @MethodDescription("""
+                Searches for the closest point on target entity hitbox, that is visible from the player eyes perspective.
+                Takes into account surrounding blocks geometry and attack range.
+                Returns (0, 0, 0) when no such point exists.
+                """)
+        public Position3d findValidTargetPoint(int targetId) {
+            if (mc.player == null || mc.level == null) {
+                return new Position3d(0, 0, 0);
+            }
+
+            Entity entity = mc.level.getEntity(targetId);
+            Vec3 point = RayCast.closestValidPoint(entity, mc.player.entityInteractionRange());
+            if (point == null) {
+                point = new Vec3(0, 0, 0);
+            }
+            return new Position3d(point.x, point.y, point.z);
+        }
 
         public boolean hasBlock() {
             if (mc.hitResult == null) {
@@ -641,7 +689,7 @@ public class PlayerApi {
                         .map(e -> (ChestBoat) e);
                 double minDistance = Double.MAX_VALUE;
                 ChestBoat target = null;
-                for (ChestBoat boat: boats.toList()) {
+                for (ChestBoat boat : boats.toList()) {
                     double d2 = mc.player.distanceToSqr(boat);
                     if (d2 < minDistance) {
                         minDistance = d2;

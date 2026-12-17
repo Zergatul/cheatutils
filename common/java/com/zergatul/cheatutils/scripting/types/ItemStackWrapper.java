@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 import java.util.List;
@@ -73,6 +74,20 @@ public class ItemStackWrapper {
     @Getter(name = "tooltip")
     public String[] getTooltip() {
         return tooltip.value();
+    }
+
+    @Getter(name = "attributeModifiers")
+    public AttributeModifier[] getAttributeModifiers() {
+        ItemAttributeModifiers modifiers = inner.getComponents().get(DataComponents.ATTRIBUTE_MODIFIERS);
+        if (modifiers == null) {
+            return new AttributeModifier[0];
+        }
+
+        AttributeModifier[] result = new AttributeModifier[modifiers.modifiers().size()];
+        for (int i = 0; i < result.length; i++) {
+            result[i] = new AttributeModifier(modifiers.modifiers().get(i));
+        }
+        return result;
     }
 
     @Getter(name = "nbt")

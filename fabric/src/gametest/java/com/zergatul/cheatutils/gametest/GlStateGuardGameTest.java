@@ -28,6 +28,7 @@ import net.minecraft.world.phys.Vec3;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL14;
+import org.lwjgl.opengl.GL33;
 
 import java.awt.*;
 import java.lang.reflect.Field;
@@ -38,6 +39,7 @@ import java.util.List;
  * 1.21.1 only. CheatUtils renderers change GL state with raw GL calls, while vanilla 1.21.1 caches it in GlStateManager.
  * GlStateGuard restores the state after the render events, so the caches keep matching GL.
  * The test enables the renderers that run in these events and compares the caches with GL after each scene.
+ * It also checks that no sampler object stays bound, since vanilla 1.21.1 relies on texture parameters.
  * It also scrambles GL state inside the guarded events, with raw GL calls and GlStateManager calls.
  * <p>
  * Inspect the screenshots:
@@ -280,9 +282,11 @@ public class GlStateGuardGameTest implements FabricClientGameTest {
             int active = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
             check(result, "activeTexture", GlStateManager._getActiveTexture(), active);
             Object[] textures = (Object[]) field(GlStateManager.class, "TEXTURES");
-            for (int unit = 0; unit < 3; unit++) {
+            for (int unit : new int[] { 0, 1, 2, 7 }) {
                 GL13.glActiveTexture(GL13.GL_TEXTURE0 + unit);
                 check(result, "texture" + unit, field(textures[unit], "binding"), GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D));
+                // vanilla doesn't use sampler objects, CheatUtils programs bind one to unit 7
+                check(result, "sampler" + unit, 0, GL11.glGetInteger(GL33.GL_SAMPLER_BINDING));
             }
             GL13.glActiveTexture(active);
         } catch (ReflectiveOperationException e) {

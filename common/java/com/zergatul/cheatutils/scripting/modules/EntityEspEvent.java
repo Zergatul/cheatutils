@@ -1,19 +1,26 @@
 package com.zergatul.cheatutils.scripting.modules;
 
 import com.zergatul.cheatutils.font.StylizedText;
-import com.zergatul.cheatutils.font.StylizedTextChunk;
 import com.zergatul.cheatutils.modules.esp.EntityEsp;
 import com.zergatul.cheatutils.utils.ColorUtils;
 import com.zergatul.scripting.MethodDescription;
-import net.minecraft.network.chat.Style;
+import com.zergatul.scripting.type.CustomType;
 
 @SuppressWarnings("unused")
+@CustomType(name = "EntityEspEvent")
 public class EntityEspEvent {
 
     private final EntityEsp.EntityScriptResult result;
 
     public EntityEspEvent(EntityEsp.EntityScriptResult result) {
         this.result = result;
+    }
+
+    @MethodDescription("""
+            Overrides tracer color for current entity
+            """)
+    public void setTracerColor(String color) {
+        result.tracerColorOverride = ColorUtils.parseColor(color);
     }
 
     @MethodDescription("""

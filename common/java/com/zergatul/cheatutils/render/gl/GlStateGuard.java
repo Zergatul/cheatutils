@@ -2,6 +2,7 @@ package com.zergatul.cheatutils.render.gl;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.vertex.BufferUploader;
+import org.lwjgl.opengl.GL33;
 
 import static org.lwjgl.opengl.GL30.*;
 
@@ -10,9 +11,11 @@ import static org.lwjgl.opengl.GL30.*;
 // CheatUtils renders and restores it afterward, updating GlStateManager caches as well as GL itself.
 public class GlStateGuard {
 
-    private static final int TEXTURE_UNITS = 3;
+    // vanilla units 0-2, and the unit CheatUtils programs bind their textures and samplers to (Program.unit)
+    private static final int[] TEXTURE_UNITS = { 0, 1, 2, 7 };
 
-    private final int[] textures = new int[TEXTURE_UNITS];
+    private final int[] textures = new int[TEXTURE_UNITS.length];
+    private final int[] samplers = new int[TEXTURE_UNITS.length];
     private int program;
     private int vertexArray;
     private int arrayBuffer;
@@ -49,9 +52,10 @@ public class GlStateGuard {
         guard.cull = glIsEnabled(GL_CULL_FACE);
 
         guard.activeTexture = glGetInteger(GL_ACTIVE_TEXTURE);
-        for (int i = 0; i < TEXTURE_UNITS; i++) {
-            glActiveTexture(GL_TEXTURE0 + i);
+        for (int i = 0; i < TEXTURE_UNITS.length; i++) {
+            glActiveTexture(GL_TEXTURE0 + TEXTURE_UNITS[i]);
             guard.textures[i] = glGetInteger(GL_TEXTURE_BINDING_2D);
+            guard.samplers[i] = glGetInteger(GL33.GL_SAMPLER_BINDING);
         }
         glActiveTexture(guard.activeTexture);
 
@@ -96,11 +100,13 @@ public class GlStateGuard {
             glDisable(GL_CULL_FACE);
         }
 
-        for (int i = 0; i < TEXTURE_UNITS; i++) {
-            GlStateManager._activeTexture(GL_TEXTURE0 + i);
-            glActiveTexture(GL_TEXTURE0 + i);
+        for (int i = 0; i < TEXTURE_UNITS.length; i++) {
+            GlStateManager._activeTexture(GL_TEXTURE0 + TEXTURE_UNITS[i]);
+            glActiveTexture(GL_TEXTURE0 + TEXTURE_UNITS[i]);
             GlStateManager._bindTexture(textures[i]);
             glBindTexture(GL_TEXTURE_2D, textures[i]);
+            // vanilla doesn't use sampler objects, a sampler left bound would override texture parameters
+            GL33.glBindSampler(TEXTURE_UNITS[i], samplers[i]);
         }
         GlStateManager._activeTexture(activeTexture);
         glActiveTexture(activeTexture);

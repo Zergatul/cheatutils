@@ -3,10 +3,11 @@ package com.zergatul.cheatutils.mixins.common;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.configs.PerformanceConfig;
-import com.zergatul.cheatutils.modules.scripting.BlockAutomation;
 import com.zergatul.cheatutils.modules.automation.VillagerRoller;
 import com.zergatul.cheatutils.modules.esp.EntityEsp;
+import com.zergatul.cheatutils.modules.hacks.AirPlace;
 import com.zergatul.cheatutils.modules.hacks.InvMove;
+import com.zergatul.cheatutils.modules.scripting.BlockAutomation;
 import com.zergatul.mixin.WrapInvocationInsideIfCondition;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ReceivingLevelScreen;
@@ -41,6 +42,19 @@ public abstract class MixinMinecraft {
 
     @Shadow
     public abstract boolean isGameLoadFinished();
+
+
+    //Start Attack method, event triggers ==================================
+    @Inject(at = @At("HEAD"), method = "startAttack")
+    private void onBeforeStartAttack(CallbackInfoReturnable<Boolean> cir) {
+        Events.BeforeStartAttack.trigger();
+    }
+
+    @Inject(at = @At("RETURN"), method = "startAttack")
+    private void onAfterStartAttack(CallbackInfoReturnable<Boolean> cir) {
+        Events.AfterStartAttack.trigger();
+    }
+    //========================================================================
 
     @Inject(at = @At("HEAD"), method = "shouldEntityAppearGlowing(Lnet/minecraft/world/entity/Entity;)Z", cancellable = true)
     public void onShouldEntityAppearGlowing(Entity entity, CallbackInfoReturnable<Boolean> info) {
@@ -171,5 +185,10 @@ public abstract class MixinMinecraft {
     @Inject(at = @At(value = "TAIL"), method = "resizeDisplay()V")
     private void onResize(CallbackInfo info) {
         Events.WindowResize.trigger();
+    }
+
+    @Inject(method = "startUseItem", at = @At("HEAD"))
+    private void onBeforeStartUseItem(CallbackInfo info) {
+        AirPlace.instance.onBeforeStartUseItem();
     }
 }

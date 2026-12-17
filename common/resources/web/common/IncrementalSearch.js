@@ -10,8 +10,15 @@ function debounce(fn, ms) {
     };
 }
 
-export function useIncrementalSearch({ queryRef, itemsRef, session, onNewItemsAdded, scrollRootRef, batchSize }) {
-    const pushItems = async batch => {
+export function useIncrementalSearch({
+    queryRef,
+    itemsRef,
+    session,
+    onNewItemsAdded,
+    scrollRootRef,
+    batchSize
+}) {
+    const pushItems = async (batch) => {
         if (batch.length > 0) {
             itemsRef.value.push(...batch);
             onNewItemsAdded && onNewItemsAdded();
@@ -21,7 +28,8 @@ export function useIncrementalSearch({ queryRef, itemsRef, session, onNewItemsAd
     };
 
     const restartSearch = () => {
-        // Otherwise batches keep loading until the list reaches the old scroll position
+        // if we don't reset scroll position here
+        // it will continue load batches in loop until it gets to the position of previous scroll
         if (scrollRootRef.value) {
             scrollRootRef.value.scrollTop = 0;
         }
@@ -35,7 +43,12 @@ export function useIncrementalSearch({ queryRef, itemsRef, session, onNewItemsAd
 
     const setupObserver = () => {
         removeObserver();
-        if (scrollRootRef.value == null || !session.hasMore) {
+
+        if (scrollRootRef.value == null) {
+            return;
+        }
+
+        if (!session.hasMore) {
             return;
         }
 
@@ -58,11 +71,12 @@ export function useIncrementalSearch({ queryRef, itemsRef, session, onNewItemsAd
             observer.disconnect();
             observer = null;
         }
-    };
+    }
 
     const debouncedRestartSearch = debounce(restartSearch, 200);
     watch(queryRef, () => debouncedRestartSearch(), { immediate: false });
-    watch(scrollRootRef, value => {
+
+    watch(scrollRootRef, (value) => {
         if (value) {
             setupObserver();
         } else {

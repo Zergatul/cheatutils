@@ -18,6 +18,8 @@ const module = (params) => {
     modules[params.group][params.component] = params;
 };
 
+// Automation Modules =================
+
 module({
     group: 'automation',
     name: 'Auto Disconnect',
@@ -90,6 +92,13 @@ module({
 });
 module({
     group: 'automation',
+    name: 'Breach Swap',
+    component: 'BreachSwap',
+    path: 'breach-swap',
+    tags: ['auto', 'attack', 'breach', 'mace', 'swap']
+});
+module({
+    group: 'automation',
     name: 'Schematica',
     component: 'Schematica',
     path: 'schematica',
@@ -109,6 +118,15 @@ module({
     path: 'auto-tool',
     tags: ['auto', 'tool']
 });
+module({
+    group: 'automation',
+    name: 'Shield breaker',
+    component: 'AutoStunner',
+    path: 'auto-stunner',
+    tags: ['stun', 'shield', 'break', 'auto']
+});
+
+// ESP modules ======================
 
 module({
     group: 'esp',
@@ -173,6 +191,8 @@ module({
     path: 'entity-titles',
     tags: ['entity', 'title', 'health']
 });
+
+// Hacks Modules ==========================
 
 module({
     group: 'hacks',
@@ -335,6 +355,15 @@ module({
     path: 'aim-assist',
     tags: ['aim', 'bow', 'assist']
 });
+module({
+    group: 'hacks',
+    name: 'Air Place',
+    component: 'AirPlace',
+    path: 'air-place',
+    tags: ['air', 'place', 'airplace', 'scaffold']
+});
+
+// Visuals Modules ============================
 
 module({
     group: 'visuals',
@@ -456,6 +485,8 @@ module({
     tags: ['block', 'entity', 'chest', 'render']
 });
 
+// Scripting Modules ======================
+
 module({
     group: 'scripting',
     name: 'Key Bindings',
@@ -521,9 +552,30 @@ module({
 });
 module({
     group: 'scripting',
+    name: 'LLM Guide.md',
+    component: 'LLM-Guide',
+    tags: ['llm', 'guide', 'docs', 'documentation'],
+    localLink: true,
+    onClick() {
+        window.open('/llm/cheatutils-llm-guide.md', '_blank');
+    }
+});
+module({
+    group: 'scripting',
+    name: 'LLM API.txt',
+    component: 'LLM-API',
+    tags: ['llm', 'api', 'docs', 'documentation'],
+    localLink: true,
+    onClick() {
+        window.open('/llm/cheatutils-api.txt', '_blank');
+    }
+});
+module({
+    group: 'scripting',
     name: 'Language Docs',
     component: 'LanguageDocs',
     tags: ['scripting', 'language', 'docs', 'documentation'],
+    externalLink: true,
     onClick() {
         const fallback = 'https://github.com/Zergatul/java-scripting-language';
         http.get('/api/commits').then(commits => {
@@ -542,17 +594,20 @@ module({
     name: 'Script Examples',
     component: 'Script Examples',
     tags: ['script', 'examples', 'docs', 'documentation'],
+    externalLink: true,
     onClick() {
         window.open('https://github.com/Zergatul/cheatutils-examples/tree/master/v3', '_blank');
     }
 });
+
+// Utility Modules =================
 
 module({
     group: 'utility',
     name: 'Core Config',
     component: 'Core',
     path: 'core',
-    tags: ['core', 'port']
+    tags: ['core', 'port', 'advanced', 'scripting']
 });
 module({
     group: 'utility',
@@ -616,6 +671,7 @@ module({
     name: 'Matrix Server',
     component: 'MatrixServer',
     tags: ['matrix', 'discord'],
+    externalLink: true,
     onClick() {
         window.open('https://matrix.to/#/#cheatutils:matrix.org', '_blank');
     }
@@ -624,7 +680,8 @@ module({
     group: 'utility',
     name: 'YouTube Tutorials',
     component: 'YouTubeTutorials',
-    tags: ['youtube', 'video', 'tutorial', 'guide'],
+    tags: ['youtube', 'video', 'tutorial', 'guide', 'docs', 'documentation'],
+    externalLink: true,
     onClick() {
         window.open('https://www.youtube.com/playlist?list=PLG9SPA0O8HLSyHpxp-Y66ktVIAjQwWWk_', '_blank');
     }

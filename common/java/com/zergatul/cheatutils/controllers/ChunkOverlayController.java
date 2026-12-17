@@ -5,7 +5,6 @@ import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.modules.utilities.RenderUtilities;
 import com.zergatul.cheatutils.render.Texture2dRenderer;
 import com.zergatul.cheatutils.render.MainFrameBuffer;
-import com.zergatul.cheatutils.render.gl.GlStateTracker;
 import com.zergatul.cheatutils.utils.Dimension;
 import com.zergatul.cheatutils.common.events.BlockUpdateEvent;
 import com.zergatul.cheatutils.common.events.MouseScrollEvent;
@@ -75,8 +74,7 @@ public class ChunkOverlayController {
             return;
         }
 
-        GlStateTracker.save();
-        MainFrameBuffer.enter();
+        MainFrameBuffer.bind();
 
         float frameTime = event.getTickDelta();
         float xp = (float) Mth.lerp(frameTime, mc.player.xo, mc.player.getX());
@@ -119,9 +117,6 @@ public class ChunkOverlayController {
         for (AbstractChunkOverlay overlay: overlays) {
             overlay.onPostDrawSegments(dimension, matrix, xp, zp, xc, zc, multiplier);
         }
-
-        MainFrameBuffer.exit();
-        GlStateTracker.restore();
     }
 
     private void onPreRenderGameOverlay(PreRenderGuiOverlayEvent event) {

@@ -15,6 +15,10 @@ public class Root {
     public static AutoBucketApi autoBucket = new AutoBucketApi();
     public static AutoHotbarApi autoHotbar = new AutoHotbarApi();
     public static AutoToolApi autoTool = new AutoToolApi();
+    public static AutoAttackApi autoAttack = new AutoAttackApi();
+    public static AutoTotemApi autoTotem = new AutoTotemApi();
+    public static AutoStunnerApi autoStunner = new AutoStunnerApi();
+    public static BreachSwapApi breachSwap = new BreachSwapApi();
 
     // ESP
     public static BlocksApi blocks = new BlocksApi();
@@ -42,6 +46,7 @@ public class Root {
     public static AreaMineApi areaMine = new AreaMineApi();
     public static StepUpApi stepUp = new StepUpApi();
     public static AimAssistApi aimAssist = new AimAssistApi();
+    public static AirPlaceApi airPlace = new AirPlaceApi();
 
     // visuals
     public static ArmorOverlayApi armorOverlay = new ArmorOverlayApi();

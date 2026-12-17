@@ -47,6 +47,21 @@ public class InventoryApi {
     }
 
     @MethodDescription("""
+            Returns ItemStack based on index. Index should be in range [0..36)
+            """)
+    public ItemStackWrapper getItem(int index) {
+        if (mc.player == null) {
+            return new ItemStackWrapper(ItemStack.EMPTY);
+        }
+
+        if (index < 0 || index >= 36) {
+            return new ItemStackWrapper(ItemStack.EMPTY);
+        }
+
+        return new ItemStackWrapper(mc.player.getInventory().getItem(index));
+    }
+
+    @MethodDescription("""
             Slot parameters should be 1..9 range
             """)
     public ItemStackWrapper getHotbarItem(int slot) {
@@ -93,6 +108,25 @@ public class InventoryApi {
     }
 
     @MethodDescription("""
+            Equips item by its index to corresponding slot
+            """)
+    @ApiVisibility(ApiType.ACTION)
+    public boolean equip(int index) {
+        if (mc.player == null) {
+            return false;
+        }
+
+        ItemStack itemStack = mc.player.getInventory().getItem(index);
+        EquipmentSlot slot = mc.player.getEquipmentSlotForItem(itemStack);
+        if (slot == EquipmentSlot.MAINHAND) {
+            return false;
+        }
+
+        InventoryUtils.moveItemStack(new InventorySlot(index), new InventorySlot(slot));
+        return true;
+    }
+
+    @MethodDescription("""
             Searches for item on hotbar and switches to it. Returns false if it cannot find such item.
             """)
     @ApiVisibility(ApiType.ACTION)
@@ -118,7 +152,7 @@ public class InventoryApi {
     }
 
     @MethodDescription("""
-            Loops over all items in your inventory, calls custom function to decide if current item is good, and moves it to hotbar.
+            Loops over all items in your inventory+hotbar, calls custom function to decide if current item is good, and moves it to hotbar slot.
             Return false if no such item found.
             """)
     @ApiVisibility(ApiType.ACTION)
@@ -134,7 +168,7 @@ public class InventoryApi {
         Inventory inventory = mc.player.getInventory();
         int index = -1;
         ItemStack itemStack = null;
-        for (int i = 9; i < 36; i++) {
+        for (int i = 0; i < 36; i++) {
             if (predicate.test(new ItemStackWrapper(inventory.getItem(i)))) {
                 index = i;
                 break;
@@ -145,7 +179,40 @@ public class InventoryApi {
             return false;
         }
 
+        if (index == slot - 1) {
+            // item already here
+            return true;
+        }
+
         InventoryUtils.moveItemStack(new InventorySlot(index), new InventorySlot(slot - 1));
+        return true;
+    }
+
+    @MethodDescription("""
+            Loops over all items in your inventory+hotbar, calls custom function to decide if current item is good, and moves it to offhand slot.
+            Return false if no such item found.
+            """)
+    @ApiVisibility(ApiType.ACTION)
+    public boolean findAndMoveToOffHand(ItemStackPredicate predicate) {
+        if (mc.player == null) {
+            return false;
+        }
+
+        Inventory inventory = mc.player.getInventory();
+        int index = -1;
+        ItemStack itemStack = null;
+        for (int i = 0; i < 36; i++) {
+            if (predicate.test(new ItemStackWrapper(inventory.getItem(i)))) {
+                index = i;
+                break;
+            }
+        }
+
+        if (index < 0) {
+            return false;
+        }
+
+        InventoryUtils.moveItemStack(new InventorySlot(index), new InventorySlot(EquipmentSlot.OFFHAND));
         return true;
     }
 

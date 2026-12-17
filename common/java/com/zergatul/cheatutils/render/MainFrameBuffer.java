@@ -7,16 +7,12 @@ import org.lwjgl.opengl.GL30;
 
 public class MainFrameBuffer {
 
-    private static int lastFrameBufferObject;
-
-    public static void enter() {
-        RenderTarget target = Minecraft.getInstance().getMainRenderTarget();
-        lastFrameBufferObject = target.frameBufferId;
-        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, lastFrameBufferObject);
+    public static void bind() {
+        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, getFBO());
     }
 
-    public static void exit() {
-        // TODO: the same frame buffer restored???
-        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, lastFrameBufferObject);
+    private static int getFBO() {
+        RenderTarget target = Minecraft.getInstance().getMainRenderTarget();
+        return target.frameBufferId;
     }
 }

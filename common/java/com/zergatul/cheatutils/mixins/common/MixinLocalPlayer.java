@@ -2,7 +2,11 @@ package com.zergatul.cheatutils.mixins.common;
 
 import com.mojang.authlib.GameProfile;
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.configs.*;
+import com.zergatul.cheatutils.configs.ConfigStore;
+import com.zergatul.cheatutils.configs.MovementHackConfig;
+import com.zergatul.cheatutils.configs.PrivacyConfig;
+import com.zergatul.cheatutils.configs.ReachConfig;
+import com.zergatul.cheatutils.configs.StepUpConfig;
 import com.zergatul.cheatutils.modules.hacks.ElytraFly;
 import com.zergatul.cheatutils.modules.scripting.Debugging;
 import com.zergatul.cheatutils.modules.utilities.Privacy;
@@ -20,10 +24,8 @@ import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 import java.util.Optional;
@@ -34,9 +36,6 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
     @Shadow
     @Final
     public ClientPacketListener connection;
-
-    @Unique
-    private boolean isInsideAiStep;
 
     public MixinLocalPlayer(ClientLevel level, GameProfile profile) {
         super(level, profile);
@@ -56,23 +55,21 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
 
     @Inject(at = @At("HEAD"), method = "aiStep()V")
     private void onBeforeAiStep(CallbackInfo info) {
-        isInsideAiStep = true;
         Events.BeforePlayerAiStep.trigger();
     }
 
     @Inject(at = @At("TAIL"), method = "aiStep()V")
     private void onAfterAiStep(CallbackInfo info) {
         Events.AfterPlayerAiStep.trigger();
-        isInsideAiStep = false;
     }
 
-    @Inject(at = @At("HEAD"), method = "isUsingItem()Z", cancellable = true)
-    private void onIsUsingItem(CallbackInfoReturnable<Boolean> info) {
-        if (isInsideAiStep) {
-            if (ConfigStore.instance.getConfig().movementHackConfig.disableSlowdownOnUseItem) {
-                info.setReturnValue(false);
-            }
+    // 1.21.1: no itemUseSpeedMultiplier, aiStep multiplies the input impulses by 0.2 while using an item
+    @ModifyConstant(method = "aiStep()V", constant = @Constant(floatValue = 0.2f))
+    private float onModifyItemUseSpeedMultiplier(float value) {
+        if (ConfigStore.instance.getConfig().movementHackConfig.disableSlowdownOnUseItem) {
+            return 1f;
         }
+        return value;
     }
 
     @ModifyArg(

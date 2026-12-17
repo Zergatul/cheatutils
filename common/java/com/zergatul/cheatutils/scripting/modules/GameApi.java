@@ -1,9 +1,12 @@
 package com.zergatul.cheatutils.scripting.modules;
 
 import com.zergatul.cheatutils.common.Registries;
+import com.zergatul.cheatutils.concurrent.TickEndExecutor;
 import com.zergatul.cheatutils.extensions.LivingEntityExtension;
 import com.zergatul.cheatutils.mixins.common.accessors.ColorParticleOptionAccessor;
 import com.zergatul.cheatutils.mixins.common.accessors.GameRendererAccessor;
+import com.zergatul.cheatutils.scripting.ApiType;
+import com.zergatul.cheatutils.scripting.ApiVisibility;
 import com.zergatul.cheatutils.scripting.types.BlockStateWrapper;
 import com.zergatul.cheatutils.scripting.types.*;
 import com.zergatul.cheatutils.scripting.types.nbt.CompoundTagWrapper;
@@ -14,8 +17,14 @@ import com.zergatul.cheatutils.wrappers.ClassRemapper;
 import com.zergatul.scripting.MethodDescription;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.gui.screens.DisconnectedScreen;
+import net.minecraft.client.gui.screens.LevelLoadingScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -24,6 +33,7 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NumericTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
@@ -32,9 +42,9 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -47,10 +57,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -83,6 +91,61 @@ public class GameApi {
             """)
     public String getUserName() {
         return mc.getUser().getName();
+    }
+
+    @MethodDescription("""
+            Connects to specified server. Return Future with boolean result you can await.
+            When true - everything was ok.
+            You can invoke it while in the menu, or while connected to another server.
+            """)
+    @ApiVisibility(ApiType.ACTION)
+    public CompletableFuture<Boolean> connect(String server) {
+        if (!ServerAddress.isValidAddress(server)) {
+            return CompletableFuture.completedFuture(false);
+        }
+        if (mc.screen instanceof ConnectScreen) {
+            return CompletableFuture.completedFuture(false);
+        }
+
+        Connection connection;
+        if (mc.getConnection() != null) {
+            connection = mc.getConnection().getConnection();
+        } else {
+            connection = null;
+        }
+
+        if (connection != null) {
+            connection.disconnect(Component.literal("Connection requested from script"));
+            connection.setReadOnly();
+            connection.handleDisconnection();
+        }
+
+        ServerAddress address = ServerAddress.parseString(server);
+        ConnectScreen.startConnecting(
+                mc.screen instanceof TitleScreen ? mc.screen : new TitleScreen(),
+                mc,
+                address,
+                new ServerData("Minecraft Server", address.getHost(), ServerData.Type.OTHER),
+                false,
+                null);
+
+        CompletableFuture<Boolean> result = new CompletableFuture<>();
+
+        class ScreenCheck implements Runnable {
+            @Override
+            public void run() {
+                boolean shouldWait = mc.screen instanceof ConnectScreen || mc.screen instanceof LevelLoadingScreen;
+                if (shouldWait) {
+                    TickEndExecutor.instance.waitTicks(1, this);
+                } else {
+                    result.complete(!(mc.screen instanceof DisconnectedScreen));
+                }
+            }
+        }
+
+        TickEndExecutor.instance.execute(new ScreenCheck());
+
+        return result;
     }
 
     @MethodDescription("""
@@ -193,7 +256,7 @@ public class GameApi {
             }
 
             int count = 0;
-            for (Entity entity: level.entitiesForRendering()) {
+            for (Entity entity : level.entitiesForRendering()) {
                 if (info.clazz.isAssignableFrom(entity.getClass())) {
                     count++;
                 }
@@ -218,7 +281,7 @@ public class GameApi {
             }
 
             int count = 0;
-            for (Entity entity: level.entitiesForRendering()) {
+            for (Entity entity : level.entitiesForRendering()) {
                 if (entity.getType() == type) {
                     count++;
                 }
@@ -287,6 +350,23 @@ public class GameApi {
             }
 
             return target == null ? Integer.MIN_VALUE : target.getId();
+        }
+
+        @MethodDescription("""
+                Returns integer entity id by its UUID
+                """)
+        public int findByUuid(UUIDWrapper uuid) {
+            if (mc.level == null || mc.player == null) {
+                return Integer.MIN_VALUE;
+            }
+
+            for (Entity entity : mc.level.entitiesForRendering()) {
+                if (entity.getUUID().equals(uuid.getRaw())) {
+                    return entity.getId();
+                }
+            }
+
+            return Integer.MIN_VALUE;
         }
 
         public Position3d getPosition(int entityId) {

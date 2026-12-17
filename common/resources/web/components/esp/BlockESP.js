@@ -30,6 +30,7 @@ export function createComponent(template) {
             const blocksConfigList = ref(null);
             const blocksConfigMap = ref(null);
             const selectedConfig = ref(null);
+            const blockListFiltered = ref(null);
             const showRefs = ref(false);
             const refs = ref(null);
             const code = ref(null);
@@ -41,11 +42,17 @@ export function createComponent(template) {
                 if (query == '') {
                     return true;
                 }
-                if (block.name != null && block.name.toLocaleLowerCase().indexOf(query) >= 0) {
-                    return true;
+                if (block.name != null) {
+                    let name = block.name.toLocaleLowerCase();
+                    if (name.indexOf(query) >= 0) {
+                        return true;
+                    }
                 }
-                if (block.id != null && block.id.toLocaleLowerCase().indexOf(query) >= 0) {
-                    return true;
+                if (block.id != null) {
+                    let id = block.id.toLocaleLowerCase();
+                    if (id.indexOf(query) >= 0) {
+                        return true;
+                    }
                 }
                 return false;
             });
@@ -90,6 +97,27 @@ export function createComponent(template) {
 
             const backToEdit = () => {
                 state.value = 'edit';
+            };
+
+            const filterBlockList = () => {
+                let searchLower = search.value.toLocaleLowerCase();
+                blockListFiltered.value = blocksList.value.filter(block => {
+                    if (block.name != null) {
+                        let name = block.name.toLocaleLowerCase();
+                        if (name.indexOf(searchLower) >= 0) {
+                            return true;
+                        }
+                    }
+                    if (block.id != null) {
+                        let id = block.id.toLocaleLowerCase();
+                        if (id.indexOf(searchLower) >= 0) {
+                            return true;
+                        }
+                    }
+                    return false;
+                });
+
+                nextTick(() => setupObserver());
             };
 
             const openAdd = () => {
@@ -269,7 +297,7 @@ export function createComponent(template) {
                         root: currentScrollable,
                         threshold: .5
                     });
-    
+
                     for (let item of getChildrenToObserve()) {
                         observer.observe(item);
                     }
@@ -296,8 +324,8 @@ export function createComponent(template) {
 
             let mutationObserver = null;
             onMounted(() => {
-                mutationObserver = new MutationObserver(mutations => {
-                    mutations.forEach(mutation => {
+                mutationObserver = new MutationObserver((mutations) => {
+                    mutations.forEach((mutation) => {
                         if (mutation.type === 'childList') {
                             for (let node of mutation.removedNodes) {
                                 if (node instanceof HTMLElement) {
@@ -328,16 +356,20 @@ export function createComponent(template) {
                 blocksConfigList,
                 blocksConfigMap,
                 selectedConfig,
+                blockListFiltered,
                 disableBlockRendering,
-                blockListDiv1,
-                blockListDiv2,
-                visibleItems,
                 showRefs,
                 refs,
                 code,
+                search,
+                session,
+                blockListDiv1,
+                blockListDiv2,
+                visibleItems,
 
                 backToList,
                 backToEdit,
+                filterBlockList,
                 openAdd,
                 openEdit,
                 editGroup,
@@ -363,4 +395,4 @@ export function createComponent(template) {
     components.add(args, 'ScriptEditor');
 
     return withCss(import.meta.url, args);
-};
+}

@@ -52,6 +52,8 @@ public class Config implements Sanitizable {
     public BlockAutomationConfig blockAutomationConfig = new BlockAutomationConfig();
     public BobHurtConfig bobHurtConfig = new BobHurtConfig();
     public AutoAttackConfig autoAttackConfig = new AutoAttackConfig();
+    public BreachSwapConfig breachSwapConfig = new BreachSwapConfig();
+    public AutoStunnerConfig autoStunnerConfig = new AutoStunnerConfig();
     public NoWeatherConfig noWeatherConfig = new NoWeatherConfig();
     public FakeWeatherConfig fakeWeatherConfig = new FakeWeatherConfig();
     public ChatUtilitiesConfig chatUtilitiesConfig = new ChatUtilitiesConfig();
@@ -73,6 +75,7 @@ public class Config implements Sanitizable {
     public LogoutSpotsConfig logoutSpots = new LogoutSpotsConfig();
     public AutoToolConfig autoTool = new AutoToolConfig();
     public BlockEntityDistanceConfig blockEntityDistance = new BlockEntityDistanceConfig();
+    public AirPlaceConfig airPlaceConfig = new AirPlaceConfig();
 
     @Override
     public void sanitize() {
@@ -104,5 +107,6 @@ public class Config implements Sanitizable {
         statusOverlayConfig.sanitize();
         autoTool.sanitize();
         blockEntityDistance.sanitize();
+        airPlaceConfig.sanitize();
     }
 }

@@ -20,6 +20,12 @@ public class Modules {
     private static final Logger LOGGER = LogManager.getLogger(Modules.class);
 
     public static void register() {
+
+        //Order dependent modules -> legacy method, use Event.event.add(function, priority) for new modules, use the priority value instead
+        //==========================
+
+        //===========================
+
         register(FakeRotation.instance);
         register(BlockEventsProcessor.instance);
         register(NetworkPacketsController.instance);
@@ -62,6 +68,7 @@ public class Modules {
         register(ArmorOverlay.instance);
         register(Fog.instance);
         register(AutoAttack.instance);
+
         register(Exec.instance);
         register(VillagerRoller.instance);
         register(AutoHotbar.instance);
@@ -76,15 +83,20 @@ public class Modules {
         register(LockInputs.instance);
         register(LogoutSpots.instance);
         register(AutoTool.instance);
-
-        // should be after everything so "Don't Attack on Item Use" can work better
-        register(KillAura.instance);
+        register(AirPlace.instance);
+        register(ContainerSummary.instance);
 
         register(TickEndExecutor.instance);
 
         // new order independent modules
+        //==========================================
         register(AfterPlayerAiStepExecutor.instance);
         register(AfterSendPlayerPosExecutor.instance);
+        register(KillAura.instance);
+
+        register(AutoStunner.instance);
+        register(BreachSwap.instance);
+        //===========================================
 
         FontBackendHolders.add(StatusOverlay.instance);
         FontBackendHolders.add(EntityTitle.instance);

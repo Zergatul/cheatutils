@@ -90,11 +90,11 @@ public abstract class MixinLevelRenderer {
             Matrix4f projection,
             CallbackInfo info
     ) {
-        // 1.21.1: GlStateGuard instead of GlStateTracker, to keep GlStateManager caches in sync
+        // 1.21.1: GlStateGuard restores GL state and GlStateManager caches. Handlers start with the main
+        // frame buffer bound, since mods such as Iris can leave their own frame buffer bound at this point
         GlStateGuard guard = GlStateGuard.save();
-        MainFrameBuffer.enter();
+        MainFrameBuffer.bind();
         Events.AfterRenderWorld.trigger(new RenderWorldLastEvent(camera, pose, projection, delta));
-        MainFrameBuffer.exit();
         guard.restore();
     }
 

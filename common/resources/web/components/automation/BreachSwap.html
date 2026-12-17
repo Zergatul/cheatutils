@@ -1,0 +1,10 @@
+<div class="module-main" v-if="config">
+    <div class="description">
+        Looks for a breach mace in your hotbar, if you have a breach mace, it will perform an attribute swap with your currently held item and the breach mace
+    </div>
+    <div class="module-sections">
+        <div>
+            <switch-checkbox v-model="config.enabled" @change="update()">Enabled</switch-checkbox>
+        </div>
+    </div>
+</div>

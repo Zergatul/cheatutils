@@ -12,7 +12,6 @@ import com.zergatul.cheatutils.utils.FreeCamPath;
 import com.zergatul.cheatutils.common.events.RenderWorldLastEvent;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
-import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -360,7 +359,6 @@ public class FreeCam implements Module {
         GroupLineRenderer renderer = RenderUtilities.instance.getGroupLineRenderer();
         renderer.begin(event);
 
-        Vec3 view = event.getCamera().getPosition();
         for (int i = 1; i < path.size(); i++) {
             FreeCamPath.Entry e1 = path.get(i - 1);
             FreeCamPath.Entry e2 = path.get(i);

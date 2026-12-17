@@ -688,6 +688,28 @@ public class ApiHandler implements HttpHandler {
                 ConfigStore.instance.getConfig().autoAttackConfig = config;
             }
         });
+        apis.add(new SimpleConfigApi<>("breach-swap", BreachSwapConfig.class) {
+            @Override
+            protected BreachSwapConfig getConfig() {
+                return ConfigStore.instance.getConfig().breachSwapConfig;
+            }
+
+            @Override
+            protected void setConfig(BreachSwapConfig config) {
+                ConfigStore.instance.getConfig().breachSwapConfig = config;
+            }
+        });
+        apis.add(new SimpleConfigApi<>("auto-stunner", AutoStunnerConfig.class) {
+            @Override
+            protected AutoStunnerConfig getConfig() {
+                return ConfigStore.instance.getConfig().autoStunnerConfig;
+            }
+
+            @Override
+            protected void setConfig(AutoStunnerConfig config) {
+                ConfigStore.instance.getConfig().autoStunnerConfig = config;
+            }
+        });
 
         apis.add(new SimpleConfigApi<>("no-weather", NoWeatherConfig.class) {
             @Override
@@ -949,6 +971,18 @@ public class ApiHandler implements HttpHandler {
                 ConfigStore.instance.getConfig().blockEntityDistance = config;
             }
         });
+
+        apis.add(new SimpleConfigApi<>("air-place", AirPlaceConfig.class) {
+            @Override
+            protected AirPlaceConfig getConfig() {
+                return ConfigStore.instance.getConfig().airPlaceConfig;
+            }
+
+            @Override
+            protected void setConfig(AirPlaceConfig config) {
+                ConfigStore.instance.getConfig().airPlaceConfig = config;
+            }
+        });
     }
 
     @Override
@@ -988,11 +1022,9 @@ public class ApiHandler implements HttpHandler {
                     processDelete(parts, api.get(), exchange);
                     break;
             }
-        }
-        catch (ApiException e) {
+        } catch (ApiException e) {
             WebHelper.sendException(exchange, e.getCode(), e);
-        }
-        catch (Throwable e) {
+        } catch (Throwable e) {
             WebHelper.sendException(exchange, HttpResponseCodes.INTERNAL_SERVER_ERROR, e);
         }
     }
