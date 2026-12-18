@@ -19,14 +19,15 @@ public class TexturesHandler implements HttpHandler {
     public void handle(HttpExchange exchange) throws IOException {
         String id = exchange.getRequestURI().getPath().substring("/textures/".length());
         ResourceLocation location = ResourceLocation.parse(id);
-        TextureManager textureManager = Minecraft.getInstance().getTextureManager();
-        AbstractTexture texture = textureManager.getTexture(location);
 
         CompletableFuture<byte[]> pngFuture = new CompletableFuture<>();
         ClientTickEndExecutor.INSTANCE.execute(() -> {
             try {
+                // getTexture loads the texture if it wasn't used yet, this works only in the render thread
+                TextureManager textureManager = Minecraft.getInstance().getTextureManager();
+                AbstractTexture texture = textureManager.getTexture(location);
                 pngFuture.complete(TextureUtils.toPng(texture));
-            } catch (IOException e) {
+            } catch (Throwable e) {
                 pngFuture.completeExceptionally(e);
             }
         });

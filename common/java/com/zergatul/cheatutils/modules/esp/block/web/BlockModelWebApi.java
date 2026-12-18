@@ -20,12 +20,15 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FastColor;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import org.joml.Vector3f;
 
 import java.util.*;
+import java.util.concurrent.ExecutionException;
 
 public class BlockModelWebApi extends WebApiBase {
 
@@ -38,18 +41,24 @@ public class BlockModelWebApi extends WebApiBase {
     }
 
     @Override
-    public String get(String id) throws ApiException {
+    public String get(String id) throws ExecutionException, InterruptedException {
         Block block = RegistryExtensions.safeParse(BuiltInRegistries.BLOCK, id);
         if (block == null) {
             throw new ApiException("Cannot find block by id.", HttpResponseCodes.NOT_FOUND);
         }
 
+        // item models are shared with the renderer, and extracting quads from them changes their state
+        List<Quad> quads = mc.submit(() -> getQuads(block)).get();
+        return gson.toJson(quads);
+    }
+
+    private List<Quad> getQuads(Block block) {
         List<Quad> quads = getFromBlockModel(block);
         if (quads.isEmpty()) {
             quads = getFromItemRenderer(block);
         }
 
-        return gson.toJson(quads);
+        return quads;
     }
 
     private List<Quad> getFromBlockModel(Block block) {
@@ -98,17 +107,6 @@ public class BlockModelWebApi extends WebApiBase {
             }
 
             MemoryVertexConsumer consumer = bufferSources.buffers.get(renderType);
-            consumer.vertices.forEach(v -> {
-                // [-0.125 .. +0.125]
-                v.x = v.x * 4;
-
-                // [0.0625 .. 0.3125]
-                v.y = (v.y - 0.1875f) * 4;
-
-                // [-0.125 .. +0.125]
-                v.z = v.z * 4;
-            });
-
             int i = 0;
             while (i <= consumer.vertices.size() - 4) {
                 result.add(new Quad(
@@ -120,7 +118,32 @@ public class BlockModelWebApi extends WebApiBase {
             }
         }
 
+        fitIntoBlock(result);
         return result;
+    }
+
+    // display transform of items has different scale and offset for different blocks
+    // fit into [-0.5 .. +0.5] cube, like normal block model
+    private static void fitIntoBlock(List<Quad> quads) {
+        Vector3f min = new Vector3f(Float.POSITIVE_INFINITY);
+        Vector3f max = new Vector3f(Float.NEGATIVE_INFINITY);
+        for (Quad quad : quads) {
+            for (Vertex vertex : quad.vertices) {
+                min.min(new Vector3f(vertex.x, vertex.y, vertex.z));
+                max.max(new Vector3f(vertex.x, vertex.y, vertex.z));
+            }
+        }
+
+        Vector3f center = min.add(max, new Vector3f()).mul(0.5f);
+        Vector3f size = max.sub(min, new Vector3f());
+        float scale = 1 / size.get(size.maxComponent());
+        for (Quad quad : quads) {
+            for (Vertex vertex : quad.vertices) {
+                vertex.x = (vertex.x - center.x) * scale;
+                vertex.y = (vertex.y - center.y) * scale;
+                vertex.z = (vertex.z - center.z) * scale;
+            }
+        }
     }
 
     private static class MemoryMultiBufferSource implements MultiBufferSource {
@@ -203,8 +226,9 @@ public class BlockModelWebApi extends WebApiBase {
                 this.vertices[i].y = Float.intBitsToFloat(values[offset + 1]) - 0.5f;
                 this.vertices[i].z = Float.intBitsToFloat(values[offset + 2]) - 0.5f;
 
+                // vertex data uses ABGR
                 int color = quad.isTinted() ?
-                        Minecraft.getInstance().getBlockColors().getColor(state, null, null, 0) :
+                        FastColor.ABGR32.fromArgb32(Minecraft.getInstance().getBlockColors().getColor(state, null, null, quad.getTintIndex())) :
                         values[offset + 3];
                 this.vertices[i].r = color & 0xFF;
                 this.vertices[i].g = (color >> 8) & 0xFF;
