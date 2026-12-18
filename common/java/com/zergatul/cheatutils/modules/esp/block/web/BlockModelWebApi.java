@@ -2,6 +2,7 @@ package com.zergatul.cheatutils.modules.esp.block.web;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.zergatul.cheatutils.common.RegistryExtensions;
+import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
 import com.zergatul.cheatutils.utils.JavaRandom;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -39,6 +40,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.*;
+import java.util.concurrent.ExecutionException;
 
 public class BlockModelWebApi extends WebApiBase {
 
@@ -51,18 +53,24 @@ public class BlockModelWebApi extends WebApiBase {
     }
 
     @Override
-    public String get(String id) throws ApiException {
+    public String get(String id) throws ExecutionException, InterruptedException {
         Block block = RegistryExtensions.safeParse(BuiltInRegistries.BLOCK, id);
         if (block == null) {
             throw new ApiException("Cannot find block by id.", HttpResponseCodes.NOT_FOUND);
         }
 
+        // item models are shared with the renderer, and extracting quads from them changes their state
+        List<Quad> quads = mc.submit(() -> getQuads(block)).get();
+        return gson.toJson(quads);
+    }
+
+    private List<Quad> getQuads(Block block) {
         List<Quad> quads = getFromBlockModel(block);
         if (quads.isEmpty()) {
             quads = getFromItemRenderer(block);
         }
 
-        return gson.toJson(quads);
+        return quads;
     }
 
     private List<Quad> getFromBlockModel(Block block) {
@@ -99,40 +107,12 @@ public class BlockModelWebApi extends WebApiBase {
         mc.getItemModelResolver().updateForTopItem(state, stack, ItemDisplayContext.GROUND, null, null, 0);
         state.submit(poseStack, collector, 15728880, OverlayTexture.NO_OVERLAY, 0);
 
-        for (SubmitNodeStorage.ModelSubmit<?> submission : collector.modelSubmits) {
-            if (submission.sprite() == null) {
-                continue;
-            }
-
-            for (ModelPart part : submission.model().allParts()) {
-                part.visit(poseStack, (pose, str, i, cube) -> {
-                    for (ModelPart.Polygon polygon : cube.polygons) {
-                        result.add(new Quad(
-                                submission.sprite().atlasLocation().toString(),
-                                new Vertex(submission.pose(), pose, submission.sprite(), polygon.vertices()[0], submission.tintedColor()),
-                                new Vertex(submission.pose(), pose, submission.sprite(), polygon.vertices()[1], submission.tintedColor()),
-                                new Vertex(submission.pose(), pose, submission.sprite(), polygon.vertices()[2], submission.tintedColor()),
-                                new Vertex(submission.pose(), pose, submission.sprite(), polygon.vertices()[3], submission.tintedColor())));
-                    }
-                });
-            }
+        for (ModelSubmit<?> submission : collector.modelSubmits) {
+            extractQuads(submission, result);
         }
 
-        for (SubmitNodeStorage.ModelPartSubmit submission : collector.modelPartSubmits) {
-            if (submission.sprite() == null) {
-                continue;
-            }
-
-            submission.modelPart().visit(poseStack, (pose, str, i, cube) -> {
-                for (ModelPart.Polygon polygon : cube.polygons) {
-                    result.add(new Quad(
-                            submission.sprite().atlasLocation().toString(),
-                            new Vertex(submission.pose(), pose, submission.sprite(), polygon.vertices()[0], submission.tintedColor()),
-                            new Vertex(submission.pose(), pose, submission.sprite(), polygon.vertices()[1], submission.tintedColor()),
-                            new Vertex(submission.pose(), pose, submission.sprite(), polygon.vertices()[2], submission.tintedColor()),
-                            new Vertex(submission.pose(), pose, submission.sprite(), polygon.vertices()[3], submission.tintedColor())));
-                }
-            });
+        for (ModelPartSubmit submission : collector.modelPartSubmits) {
+            extractQuads(submission, result);
         }
 
         for (SubmitNodeStorage.ItemSubmit submission : collector.itemSubmits) {
@@ -141,41 +121,83 @@ public class BlockModelWebApi extends WebApiBase {
             }
         }
 
-        /*Vector3f min = new Vector3f(1000, 1000, 1000);
-        Vector3f max = new Vector3f(-1000, -1000, -1000);
-        result.forEach(quad -> {
-            Arrays.stream(quad.vertices).forEach(vertex -> {
-                if (vertex.x < min.x) {
-                    min.x = vertex.x;
-                }
-                if (vertex.y < min.y) {
-                    min.y = vertex.y;
-                }
-                if (vertex.z < min.z) {
-                    min.z = vertex.z;
-                }
-                if (vertex.x > max.x) {
-                    max.x = vertex.x;
-                }
-                if (vertex.y > max.y) {
-                    max.y = vertex.y;
-                }
-                if (vertex.z > max.z) {
-                    max.z = vertex.z;
-                }
-            });
-        });
-
-        System.out.println("MIN =" + min.toString(new DecimalFormat("0.000")));
-        System.out.println("MAX =" + max.toString(new DecimalFormat("0.000")));*/
-
+        fitIntoBlock(result);
         return result;
     }
 
+    // display transform of items has different scale and offset for different blocks
+    // fit into [-0.5 .. +0.5] cube, like normal block model
+    private static void fitIntoBlock(List<Quad> quads) {
+        Vector3f min = new Vector3f(Float.POSITIVE_INFINITY);
+        Vector3f max = new Vector3f(Float.NEGATIVE_INFINITY);
+        for (Quad quad : quads) {
+            for (Vertex vertex : quad.vertices) {
+                min.min(new Vector3f(vertex.x, vertex.y, vertex.z));
+                max.max(new Vector3f(vertex.x, vertex.y, vertex.z));
+            }
+        }
+
+        Vector3f center = min.add(max, new Vector3f()).mul(0.5f);
+        Vector3f size = max.sub(min, new Vector3f());
+        float scale = 1 / size.get(size.maxComponent());
+        for (Quad quad : quads) {
+            for (Vertex vertex : quad.vertices) {
+                vertex.x = (vertex.x - center.x) * scale;
+                vertex.y = (vertex.y - center.y) * scale;
+                vertex.z = (vertex.z - center.z) * scale;
+            }
+        }
+    }
+
+    private <S> void extractQuads(ModelSubmit<S> submission, List<Quad> output) {
+        submission.model().setupAnim(submission.state());
+        extractQuads(submission.pose(), submission.model().root(), submission.renderType(), submission.sprite(), submission.tintedColor(), output);
+    }
+
+    private void extractQuads(ModelPartSubmit submission, List<Quad> output) {
+        extractQuads(submission.pose(), submission.modelPart(), submission.renderType(), submission.sprite(), submission.tintedColor(), output);
+    }
+
+    private void extractQuads(PoseStack.Pose submissionPose, ModelPart modelPart, RenderType renderType, @Nullable TextureAtlasSprite sprite, int color, List<Quad> output) {
+        // models without sprite use their own texture, for example heads
+        Identifier texture = sprite != null ? sprite.atlasLocation() : EntityEsp.INSTANCE.getTextureFromRenderType(renderType).orElse(null);
+        if (texture == null) {
+            return;
+        }
+
+        modelPart.visit(new PoseStack(), (pose, str, i, cube) -> {
+            for (ModelPart.Polygon polygon : cube.polygons) {
+                output.add(new Quad(
+                        texture.toString(),
+                        new Vertex(submissionPose, pose, sprite, polygon.vertices()[0], color),
+                        new Vertex(submissionPose, pose, sprite, polygon.vertices()[1], color),
+                        new Vertex(submissionPose, pose, sprite, polygon.vertices()[2], color),
+                        new Vertex(submissionPose, pose, sprite, polygon.vertices()[3], color)));
+            }
+        });
+    }
+
+    private record ModelSubmit<S>(
+            PoseStack.Pose pose,
+            Model<? super S> model,
+            S state,
+            RenderType renderType,
+            @Nullable TextureAtlasSprite sprite,
+            int tintedColor
+    ) {}
+
+    private record ModelPartSubmit(
+            PoseStack.Pose pose,
+            ModelPart modelPart,
+            RenderType renderType,
+            @Nullable TextureAtlasSprite sprite,
+            int tintedColor
+    ) {}
+
     private static class InMemoryNodeCollector implements SubmitNodeCollector {
 
-        public final List<SubmitNodeStorage.ModelSubmit<?>> modelSubmits = new ArrayList<>();
-        public final List<SubmitNodeStorage.ModelPartSubmit> modelPartSubmits = new ArrayList<>();
+        public final List<ModelSubmit<?>> modelSubmits = new ArrayList<>();
+        public final List<ModelPartSubmit> modelPartSubmits = new ArrayList<>();
         public final List<SubmitNodeStorage.ItemSubmit> itemSubmits = new ArrayList<>();
 
         @Override
@@ -210,31 +232,23 @@ public class BlockModelWebApi extends WebApiBase {
 
         @Override
         public <S> void submitModel(Model<? super S> model, S object, PoseStack poseStack, RenderType renderType, int i, int j, int k, @Nullable TextureAtlasSprite textureAtlasSprite, int l, @Nullable ModelFeatureRenderer.CrumblingOverlay crumblingOverlay) {
-            this.modelSubmits.add(new SubmitNodeStorage.ModelSubmit<>(
+            this.modelSubmits.add(new ModelSubmit<>(
                     poseStack.last().copy(),
                     model,
                     object,
-                    i,
-                    j,
-                    k,
+                    renderType,
                     textureAtlasSprite,
-                    l,
-                    crumblingOverlay));
+                    k));
         }
 
         @Override
         public void submitModelPart(ModelPart modelPart, PoseStack poseStack, RenderType renderType, int i, int j, @Nullable TextureAtlasSprite textureAtlasSprite, boolean bl, boolean bl2, int k, @Nullable ModelFeatureRenderer.CrumblingOverlay crumblingOverlay, int l) {
-            this.modelPartSubmits.add(new SubmitNodeStorage.ModelPartSubmit(
+            this.modelPartSubmits.add(new ModelPartSubmit(
                     poseStack.last().copy(),
                     modelPart,
-                    i,
-                    j,
+                    renderType,
                     textureAtlasSprite,
-                    bl,
-                    bl2,
-                    k,
-                    crumblingOverlay,
-                    l));
+                    k));
         }
 
         @Override
@@ -284,11 +298,11 @@ public class BlockModelWebApi extends WebApiBase {
                 this.vertices[i].z = quad.position(i).z() - 0.5f;
 
                 int color = quad.isTinted() ?
-                        Minecraft.getInstance().getBlockColors().getColor(state, null, null, 0) :
+                        Minecraft.getInstance().getBlockColors().getColor(state, null, null, quad.tintIndex()) :
                         -1;
-                this.vertices[i].r = color & 0xFF;
+                this.vertices[i].r = (color >> 16) & 0xFF;
                 this.vertices[i].g = (color >> 8) & 0xFF;
-                this.vertices[i].b = (color >> 16) & 0xFF;
+                this.vertices[i].b = color & 0xFF;
                 this.vertices[i].a = quad.isTinted() ? 255 : (color >> 24) & 0xFF;
 
                 this.vertices[i].u = UVPair.unpackU(quad.packedUV(i));
@@ -336,17 +350,17 @@ public class BlockModelWebApi extends WebApiBase {
 
         public Vertex() {}
 
-        public Vertex(PoseStack.Pose pose1, PoseStack.Pose pose2, TextureAtlasSprite sprite, ModelPart.Vertex vertex, int color) {
+        public Vertex(PoseStack.Pose pose1, PoseStack.Pose pose2, @Nullable TextureAtlasSprite sprite, ModelPart.Vertex vertex, int color) {
             Vector3f pos = pose1.pose().mul(pose2.pose(), new Matrix4f()).transformPosition(vertex.worldX(), vertex.worldY(), vertex.worldZ(), new Vector3f());
-            this.x = pos.x() * 4;
-            this.y = (pos.y() - 0.1875f) * 4;
-            this.z = pos.z() * 4;
+            this.x = pos.x();
+            this.y = pos.y();
+            this.z = pos.z();
             this.r = ((color >>> 16) & 0xFF);
             this.g = ((color >>> 8) & 0xFF);
             this.b = ((color >>> 0) & 0xFF);
             this.a = ((color >>> 24) & 0xFF);
-            this.u = sprite.getU(vertex.u());
-            this.v = sprite.getV(vertex.v());
+            this.u = sprite != null ? sprite.getU(vertex.u()) : vertex.u();
+            this.v = sprite != null ? sprite.getV(vertex.v()) : vertex.v();
         }
     }
 }

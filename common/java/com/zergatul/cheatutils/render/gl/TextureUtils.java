@@ -66,16 +66,20 @@ public class TextureUtils {
 
     private static int prevPackBuffer;
     private static int prevPackAlignment;
+    private static int prevPackRowLength;
 
     private static void pushState() {
         prevPackBuffer = GL30.glGetInteger(GL30.GL_PIXEL_PACK_BUFFER_BINDING);
         prevPackAlignment = GL30.glGetInteger(GL30.GL_PACK_ALIGNMENT);
+        prevPackRowLength = GL30.glGetInteger(GL30.GL_PACK_ROW_LENGTH);
 
         GL30.glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, 0);
         GL30.glPixelStorei(GL30.GL_PACK_ALIGNMENT, 1);
+        GL30.glPixelStorei(GL30.GL_PACK_ROW_LENGTH, 0);
     }
 
     private static void popState() {
+        GL30.glPixelStorei(GL30.GL_PACK_ROW_LENGTH, prevPackRowLength);
         GL30.glPixelStorei(GL30.GL_PACK_ALIGNMENT, prevPackAlignment);
         GL30.glBindBuffer(GL30.GL_PIXEL_PACK_BUFFER, prevPackBuffer);
     }

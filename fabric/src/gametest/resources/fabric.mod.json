@@ -15,6 +15,7 @@
       "com.zergatul.cheatutils.gametest.AutoHotbarGameTest",
       "com.zergatul.cheatutils.gametest.AutoToolGameTest",
       "com.zergatul.cheatutils.gametest.BlockAutomationGameTest",
+      "com.zergatul.cheatutils.gametest.BlockModelGameTest",
       "com.zergatul.cheatutils.gametest.CrystalAuraGameTest",
       "com.zergatul.cheatutils.gametest.ElytraBounceGameTest",
       "com.zergatul.cheatutils.gametest.EntityActionGameTest",
