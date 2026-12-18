@@ -1,6 +1,6 @@
 package com.zergatul.cheatutils.gametest;
 
-import com.zergatul.cheatutils.controllers.NetworkPacketsController;
+import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.gametest.api.FabricClientGameTest;
 import com.zergatul.cheatutils.gametest.api.context.ClientGameTestContext;
 import com.zergatul.cheatutils.gametest.api.context.TestSingleplayerContext;
@@ -13,12 +13,10 @@ import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -30,6 +28,18 @@ import java.util.function.Supplier;
  * The integrated server owner skips the "moved too quickly" check, so the packet budget isn't covered here.
  */
 public class TeleportHackGameTest implements FabricClientGameTest {
+
+    // Position corrections received since the last teleport, client thread only. The packet event has no unsubscribe operation.
+    private static List<String> corrections;
+
+    static {
+        Events.BeforeHandlePacketClientThread.add((listener, packet) -> {
+            if (corrections != null && packet instanceof ClientboundPlayerPositionPacket) {
+                corrections.add(packet.toString());
+            }
+            return true;
+        });
+    }
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -46,7 +56,7 @@ public class TeleportHackGameTest implements FabricClientGameTest {
         context.waitTicks(5);
 
         diagnostics.step("vertical teleport up", () -> {
-            Result result = teleport(context, world, () -> TeleportHack.instance.verticalTeleport(5));
+            Result result = teleport(context, world, () -> TeleportHack.INSTANCE.verticalTeleport(5));
             diagnostics.record("vertical", result.toMap());
             check(result.success && result.delta().y > 4 && result.corrections.isEmpty(), "vertical " + result.toMap());
         });
@@ -62,7 +72,7 @@ public class TeleportHackGameTest implements FabricClientGameTest {
 
             // The server ignores the vertical part of a wrong movement ("j > -0.5 || j < 0.5" is always true),
             // so a free position above the ceiling is accepted
-            Result result = teleport(context, world, () -> TeleportHack.instance.verticalTeleport(5));
+            Result result = teleport(context, world, () -> TeleportHack.INSTANCE.verticalTeleport(5));
             diagnostics.record("ceiling", result.toMap());
             check(result.success && result.delta().y > 4, "position " + result.toMap());
             check(result.corrections.isEmpty(), "server should accept " + result.toMap());
@@ -91,7 +101,7 @@ public class TeleportHackGameTest implements FabricClientGameTest {
             context.waitTicks(2);
 
             // the ground target is free, but the horizontal path goes through the wall, so the server would reject it
-            Result result = teleport(context, world, () -> TeleportHack.instance.teleportToCrosshair(15));
+            Result result = teleport(context, world, () -> TeleportHack.INSTANCE.teleportToCrosshair(15));
             Map<String, Object> m = result.toMap();
             m.put("wallZ", wallZ);
             m.put("pitch", pitch);
@@ -126,7 +136,7 @@ public class TeleportHackGameTest implements FabricClientGameTest {
             context.getInput().lookAt(0, 0);
             context.waitTicks(2);
 
-            Result result = teleport(context, world, () -> TeleportHack.instance.teleportToCrosshair(10));
+            Result result = teleport(context, world, () -> TeleportHack.INSTANCE.teleportToCrosshair(10));
             Map<String, Object> m = result.toMap();
             m.put("wallZ", wallZ);
             diagnostics.record("crosshair", m);
@@ -137,22 +147,16 @@ public class TeleportHackGameTest implements FabricClientGameTest {
     }
 
     private static Result teleport(ClientGameTestContext context, TestSingleplayerContext world, Supplier<Boolean> action) {
-        List<String> corrections = Collections.synchronizedList(new ArrayList<>());
-        Consumer<NetworkPacketsController.ServerPacketArgs> handler = args -> {
-            if (args.packet instanceof ClientboundPlayerPositionPacket) {
-                corrections.add(args.packet.toString());
-            }
-        };
-        NetworkPacketsController.instance.addServerPacketHandler(handler);
+        context.runOnClient(mc -> corrections = new ArrayList<>());
         try {
             Vec3 before = serverPos(world);
             boolean success = context.computeOnClient(mc -> action.get());
             world.getConnection().waitForServerboundPackets();
             Vec3 after = serverPos(world);
             world.getConnection().waitForClientboundPackets();
-            return new Result(success, before, after, List.copyOf(corrections));
+            return new Result(success, before, after, context.computeOnClient(mc -> List.copyOf(corrections)));
         } finally {
-            NetworkPacketsController.instance.removeServerPacketHandler(handler);
+            context.runOnClient(mc -> corrections = null);
         }
     }
 

@@ -22,7 +22,7 @@ public abstract class MixinKeyboardHandler {
             at = @At("TAIL"))
     private void onKeyPress(long handle, int keyCode, int scanCode, int action, int modifiers, CallbackInfo info) {
         if (handle == this.minecraft.getWindow().getWindow()) {
-            InvMove.instance.onKeyPress(action, keyCode, scanCode);
+            InvMove.INSTANCE.onKeyPress(action, keyCode, scanCode);
         }
     }
 }

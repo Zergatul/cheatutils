@@ -1,6 +1,6 @@
 package com.zergatul.cheatutils.wrappers;
 
-import com.zergatul.cheatutils.ModMain;
+import com.zergatul.cheatutils.Constants;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.versions.forge.ForgeVersion;
@@ -23,7 +23,7 @@ public class ModEnvironment {
     }
 
     public static String getModVersion() {
-        return ModList.get().getModFileById(ModMain.MODID).getMods().getFirst().getVersion().toString();
+        return ModList.get().getModFileById(Constants.MOD_ID).getMods().getFirst().getVersion().toString();
     }
 
     public static int getModCount() {

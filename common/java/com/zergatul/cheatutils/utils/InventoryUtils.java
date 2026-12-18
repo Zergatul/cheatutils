@@ -1,6 +1,5 @@
 package com.zergatul.cheatutils.utils;
 
-import com.zergatul.cheatutils.controllers.NetworkPacketsController;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
@@ -26,63 +25,23 @@ public class InventoryUtils {
 
         ItemStack air = new ItemStack(Items.AIR, 1);
         ItemStack fromItemStack = fromSlot.get();
-        Int2ObjectMap<ItemStack> int2objectmap = new Int2ObjectOpenHashMap<>();
-        int2objectmap.put(fromSlot.toMenuIndex(), air);
-        NetworkPacketsController.instance.sendPacket(new ServerboundContainerClickPacket(
-                0, // containerId
-                mc.player.inventoryMenu.getStateId(),
-                fromSlot.toMenuIndex(),
-                0, // buttonNum
-                ClickType.PICKUP,
-                fromItemStack,
-                int2objectmap
-        ));
+        sendPacket(fromSlot, fromItemStack, fromSlot, air);
         fromSlot.set(air);
 
         ItemStack toItemStack = toSlot.get();
         if (toItemStack.isEmpty()) {
-            int2objectmap = new Int2ObjectOpenHashMap<>();
-            int2objectmap.put(toSlot.toMenuIndex(), fromItemStack);
-            NetworkPacketsController.instance.sendPacket(new ServerboundContainerClickPacket(
-                    0, // containerId
-                    mc.player.inventoryMenu.getStateId(),
-                    toSlot.toMenuIndex(),
-                    0, // buttonNum
-                    ClickType.PICKUP,
-                    air,
-                    int2objectmap
-            ));
+            sendPacket(toSlot, air, toSlot, fromItemStack);
             toSlot.set(fromItemStack);
         } else {
-            int2objectmap = new Int2ObjectOpenHashMap<>();
-            int2objectmap.put(toSlot.toMenuIndex(), fromItemStack);
-            NetworkPacketsController.instance.sendPacket(new ServerboundContainerClickPacket(
-                    0, // containerId
-                    mc.player.inventoryMenu.getStateId(),
-                    toSlot.toMenuIndex(),
-                    0, // buttonNum
-                    ClickType.PICKUP,
-                    toItemStack,
-                    int2objectmap
-            ));
+            sendPacket(toSlot, toItemStack, toSlot, fromItemStack);
             toSlot.set(fromItemStack);
 
-            int2objectmap = new Int2ObjectOpenHashMap<>();
-            int2objectmap.put(fromSlot.toMenuIndex(), toItemStack);
-            NetworkPacketsController.instance.sendPacket(new ServerboundContainerClickPacket(
-                    0, // containerId
-                    mc.player.inventoryMenu.getStateId(),
-                    fromSlot.toMenuIndex(),
-                    0, // buttonNum
-                    ClickType.PICKUP,
-                    air,
-                    int2objectmap
-            ));
+            sendPacket(fromSlot, air, fromSlot, toItemStack);
             fromSlot.set(toItemStack);
         }
 
         if (!(mc.screen instanceof InventoryScreen)) {
-            NetworkPacketsController.instance.sendPacket(new ServerboundContainerClosePacket(0));
+            PacketUtils.send(mc.player, new ServerboundContainerClosePacket(0));
         }
     }
 
@@ -96,7 +55,7 @@ public class InventoryUtils {
         Int2ObjectMap<ItemStack> int2objectmap = new Int2ObjectOpenHashMap<>();
         int2objectmap.put(fromSlot.toMenuIndex(), toItemStack);
         int2objectmap.put(toSlot.toMenuIndex(), fromItemStack);
-        NetworkPacketsController.instance.sendPacket(new ServerboundContainerClickPacket(
+        PacketUtils.send(mc.player, new ServerboundContainerClickPacket(
                 0, // containerId
                 mc.player.inventoryMenu.getStateId(),
                 fromSlot.toMenuIndex(),
@@ -110,7 +69,7 @@ public class InventoryUtils {
     }
 
     public static void dropItemStacks(List<InventorySlot> slots) {
-        if (slots == null || slots.size() == 0) {
+        if (slots == null || slots.isEmpty()) {
             return;
         }
 
@@ -121,32 +80,21 @@ public class InventoryUtils {
         for (InventorySlot slot: slots) {
             ItemStack air = new ItemStack(Items.AIR, 1);
             ItemStack fromItemStack = slot.get();
-            Int2ObjectMap<ItemStack> int2objectmap = new Int2ObjectOpenHashMap<>();
-            int2objectmap.put(slot.toMenuIndex(), air);
-            NetworkPacketsController.instance.sendPacket(new ServerboundContainerClickPacket(
-                    0, // containerId
-                    mc.player.inventoryMenu.getStateId(),
-                    slot.toMenuIndex(),
-                    0, // buttonNum
-                    ClickType.PICKUP,
-                    fromItemStack,
-                    int2objectmap
-            ));
+            sendPacket(slot, fromItemStack, slot, air);
             slot.set(air);
 
-            NetworkPacketsController.instance.sendPacket(new ServerboundContainerClickPacket(
+            PacketUtils.send(mc.player, new ServerboundContainerClickPacket(
                     0, // containerId
                     mc.player.inventoryMenu.getStateId(),
                     -999, // slotNum
                     0, // buttonNum
                     ClickType.PICKUP,
                     air,
-                    new Int2ObjectOpenHashMap<>()
-            ));
+                    new Int2ObjectOpenHashMap<>()));
         }
 
         if (!(mc.screen instanceof InventoryScreen)) {
-            NetworkPacketsController.instance.sendPacket(new ServerboundContainerClosePacket(0));
+            PacketUtils.send(mc.player, new ServerboundContainerClosePacket(0));
         }
     }
 
@@ -165,34 +113,14 @@ public class InventoryUtils {
 
         // pickup source slot
         ItemStack air = new ItemStack(Items.AIR, 1);
-        Int2ObjectMap<ItemStack> int2objectmap = new Int2ObjectOpenHashMap<>();
-        int2objectmap.put(fromSlot.toMenuIndex(), air);
-        NetworkPacketsController.instance.sendPacket(new ServerboundContainerClickPacket(
-                0, // containerId
-                mc.player.inventoryMenu.getStateId(),
-                fromSlot.toMenuIndex(),
-                0, // buttonNum
-                ClickType.PICKUP,
-                sourceItemStack,
-                int2objectmap
-        ));
+        sendPacket(fromSlot, sourceItemStack, fromSlot, air);
         fromSlot.set(air);
 
         int total = sourceItemStack.getCount() + destItemStack.getCount();
         if (total <= stackSize) {
             // click on destination
             ItemStack newDestItemStack = destItemStack.copyWithCount(total);
-            int2objectmap = new Int2ObjectOpenHashMap<>();
-            int2objectmap.put(toSlot.toMenuIndex(), newDestItemStack);
-            NetworkPacketsController.instance.sendPacket(new ServerboundContainerClickPacket(
-                    0, // containerId
-                    mc.player.inventoryMenu.getStateId(),
-                    toSlot.toMenuIndex(),
-                    0, // buttonNum
-                    ClickType.PICKUP,
-                    air,
-                    int2objectmap
-            ));
+            sendPacket(toSlot, air, toSlot, newDestItemStack);
             toSlot.set(newDestItemStack);
         } else {
             int remainder = total - stackSize;
@@ -200,31 +128,11 @@ public class InventoryUtils {
             // click on destination
             ItemStack newDestItemStack = destItemStack.copyWithCount(stackSize);
             ItemStack remainderItemStack = destItemStack.copyWithCount(remainder);
-            int2objectmap = new Int2ObjectOpenHashMap<>();
-            int2objectmap.put(toSlot.toMenuIndex(), newDestItemStack);
-            NetworkPacketsController.instance.sendPacket(new ServerboundContainerClickPacket(
-                    0, // containerId
-                    mc.player.inventoryMenu.getStateId(),
-                    toSlot.toMenuIndex(),
-                    0, // buttonNum
-                    ClickType.PICKUP,
-                    remainderItemStack,
-                    int2objectmap
-            ));
+            sendPacket(toSlot, remainderItemStack, toSlot, newDestItemStack);
             toSlot.set(newDestItemStack);
 
             // click on source
-            int2objectmap = new Int2ObjectOpenHashMap<>();
-            int2objectmap.put(fromSlot.toMenuIndex(), remainderItemStack);
-            NetworkPacketsController.instance.sendPacket(new ServerboundContainerClickPacket(
-                    0, // containerId
-                    mc.player.inventoryMenu.getStateId(),
-                    fromSlot.toMenuIndex(),
-                    0, // buttonNum
-                    ClickType.PICKUP,
-                    air,
-                    int2objectmap
-            ));
+            sendPacket(fromSlot, air, fromSlot, remainderItemStack);
             fromSlot.set(remainderItemStack);
         }
     }
@@ -262,5 +170,20 @@ public class InventoryUtils {
         }
 
         return false;
+    }
+
+    private static void sendPacket(InventorySlot slot, ItemStack stack, InventorySlot changedSlot, ItemStack changedStack) {
+        assert mc.player != null;
+
+        Int2ObjectMap<ItemStack> changedSlots = new Int2ObjectOpenHashMap<>();
+        changedSlots.put(changedSlot.toMenuIndex(), changedStack);
+        PacketUtils.send(mc.player, new ServerboundContainerClickPacket(
+                0, // containerId
+                mc.player.inventoryMenu.getStateId(),
+                slot.toMenuIndex(), // slotNum
+                0, // buttonNum
+                ClickType.PICKUP,
+                stack, //carriedItem
+                changedSlots));
     }
 }

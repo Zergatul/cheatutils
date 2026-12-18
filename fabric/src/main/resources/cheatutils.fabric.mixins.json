@@ -8,6 +8,7 @@
     "fabric.MixinAbstractContainerScreen",
     "fabric.MixinGuiGraphics",
     "fabric.MixinKeyboardHandler",
+    "fabric.MixinMinecraft",
     "fabric.MixinMultiPlayerGameMode",
     "fabric.MixinScreen",
     "fabric.schematica.MixinRenderRegionCache",

@@ -17,7 +17,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.*;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
@@ -66,7 +65,7 @@ public class WorldDownload {
 
     private void start(String name) {
         CompletableFuture<Void> future = new CompletableFuture<>();
-        ClientTickEndExecutor.instance.execute(() -> {
+        ClientTickEndExecutor.INSTANCE.execute(() -> {
             try {
                 stopInternal();
 
@@ -77,7 +76,7 @@ public class WorldDownload {
 
                 access = mc.getLevelSource().createAccess(name);
                 chunkStorages = new HashMap<>();
-                ChunkOverlayController.instance.ofType(WorldDownloadChunkOverlay.class).onEnabledChanged();
+                ChunkOverlayController.INSTANCE.ofType(WorldDownloadChunkOverlay.class).onEnabledChanged();
             } catch (Throwable e) {
                 logger.error("Cannot start World Download", e);
                 stopInternal();
@@ -91,7 +90,7 @@ public class WorldDownload {
 
     private void stop() {
         CompletableFuture<Void> future = new CompletableFuture<>();
-        ClientTickEndExecutor.instance.execute(() -> {
+        ClientTickEndExecutor.INSTANCE.execute(() -> {
             try {
                 stopInternal();
             } finally {
@@ -124,7 +123,7 @@ public class WorldDownload {
 
             closeAccess();
 
-            ChunkOverlayController.instance.ofType(WorldDownloadChunkOverlay.class).onEnabledChanged();
+            ChunkOverlayController.INSTANCE.ofType(WorldDownloadChunkOverlay.class).onEnabledChanged();
         } catch (Throwable e) {
             logger.error("Cannot stop World Download", e);
         }
@@ -150,7 +149,7 @@ public class WorldDownload {
             CompoundTag compoundtag = write(level, chunk);
             storage.write(chunk.getPos(), compoundtag);
 
-            ChunkOverlayController.instance.ofType(WorldDownloadChunkOverlay.class).notifyChunkSaved(
+            ChunkOverlayController.INSTANCE.ofType(WorldDownloadChunkOverlay.class).notifyChunkSaved(
                     dimension, chunk.getPos().x, chunk.getPos().z);
         } catch (Throwable e) {
             logger.error("Cannot save chunk", e);
@@ -312,7 +311,7 @@ public class WorldDownload {
         }
 
         @Override
-        public String post(String body) throws ApiException {
+        public String post(String body) {
             body = gson.fromJson(body, String.class);
 
             if (body.startsWith("start:")) {

@@ -16,8 +16,8 @@ public abstract class MixinChunkBorderRenderer {
             method = "render",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;chunkPosition()Lnet/minecraft/world/level/ChunkPos;"))
     private static ChunkPos func(ChunkPos original) {
-        if (FreeCam.instance.isActive()) {
-            return new ChunkPos(BlockPos.containing(FreeCam.instance.getX(), FreeCam.instance.getY(), FreeCam.instance.getZ()));
+        if (FreeCam.INSTANCE.isActive()) {
+            return new ChunkPos(BlockPos.containing(FreeCam.INSTANCE.getX(), FreeCam.INSTANCE.getY(), FreeCam.INSTANCE.getZ()));
         } else {
             return original;
         }

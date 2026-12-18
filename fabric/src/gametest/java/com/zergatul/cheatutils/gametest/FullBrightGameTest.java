@@ -1,12 +1,13 @@
 package com.zergatul.cheatutils.gametest;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.zergatul.cheatutils.configs.Config;
-import com.zergatul.cheatutils.configs.ConfigStore;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.modules.FullBrightConfig;
 import com.zergatul.cheatutils.gametest.api.FabricClientGameTest;
 import com.zergatul.cheatutils.gametest.api.context.ClientGameTestContext;
 import com.zergatul.cheatutils.gametest.api.context.TestSingleplayerContext;
 import com.zergatul.cheatutils.gametest.utility.GameTestDiagnostics;
+import com.zergatul.cheatutils.modules.visuals.FullBright;
 import net.minecraft.client.renderer.FogRenderer;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LightTexture;
@@ -26,8 +27,8 @@ public class FullBrightGameTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
-        Config config = context.computeOnClient(mc -> ConfigStore.instance.getConfig());
-        boolean previous = context.computeOnClient(mc -> config.fullBrightConfig.enabled);
+        SettingHandle<FullBrightConfig> settings = FullBright.INSTANCE.getSettings();
+        FullBrightConfig previous = settings.get();
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getClientWorld().waitForChunksRender();
@@ -38,7 +39,7 @@ public class FullBrightGameTest implements FabricClientGameTest {
             context.waitTicks(5);
 
             diagnostics.step("full bright off", () -> {
-                context.runOnClient(mc -> config.fullBrightConfig.enabled = false);
+                context.runOnClient(mc -> settings.update(c -> c.withEnabled(false)));
                 context.waitTicks(5);
                 int light = darkestLight(context);
                 float fog = maxFogChannel(context);
@@ -49,7 +50,7 @@ public class FullBrightGameTest implements FabricClientGameTest {
             });
 
             diagnostics.step("full bright on", () -> {
-                context.runOnClient(mc -> config.fullBrightConfig.enabled = true);
+                context.runOnClient(mc -> settings.update(c -> c.withEnabled(true)));
                 context.waitTicks(5);
                 int light = darkestLight(context);
                 float fog = maxFogChannel(context);
@@ -62,7 +63,7 @@ public class FullBrightGameTest implements FabricClientGameTest {
                 check(context.computeOnClient(mc -> !mc.player.hasEffect(MobEffects.NIGHT_VISION)), "player got night vision effect");
             });
         } finally {
-            context.runOnClient(mc -> config.fullBrightConfig.enabled = previous);
+            context.runOnClient(mc -> settings.set(previous));
         }
     }
 

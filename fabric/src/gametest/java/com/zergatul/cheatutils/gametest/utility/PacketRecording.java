@@ -1,6 +1,6 @@
 package com.zergatul.cheatutils.gametest.utility;
 
-import com.zergatul.cheatutils.controllers.NetworkPacketsController;
+import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.gametest.api.context.ClientGameTestContext;
 import com.zergatul.cheatutils.gametest.mixins.ServerboundInteractPacketAccessor;
 import net.minecraft.client.Minecraft;
@@ -19,16 +19,16 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 
-/** Observes the packet handlers after other modules have had a chance to cancel them. */
+/** Observes the client-thread packet events after other modules have had a chance to cancel them. */
 public final class PacketRecording implements AutoCloseable {
 
-    // These handlers have no unsubscribe operation. Install one pair of handlers for the test JVM.
-    // Handlers run on Netty threads. Construction and changes to active run on the Minecraft client thread.
-    private static volatile PacketRecording active;
+    // These events have no unsubscribe operation. Install one pair of listeners for the test JVM.
+    // Construction, event callbacks and changes to active all run on the Minecraft client thread.
+    private static PacketRecording active;
 
     static {
-        NetworkPacketsController.instance.addClientPacketHandler(args -> record("C→S", args.packet));
-        NetworkPacketsController.instance.addServerPacketHandler(args -> record("S→C", args.packet));
+        Events.BeforeSendPacketClientThread.add((connection, packet) -> record("C→S", packet), Integer.MAX_VALUE);
+        Events.BeforeHandlePacketClientThread.add((listener, packet) -> record("S→C", packet), Integer.MAX_VALUE);
     }
 
     private final ClientGameTestContext context;
@@ -51,21 +51,19 @@ public final class PacketRecording implements AutoCloseable {
     @Override
     public void close() {
         context.runOnClient(mc -> {
-            synchronized (PacketRecording.class) {
-                if (active == this) {
-                    active = null;
-                    writer.println("--- stopped " + Instant.now() + " ---");
-                    writer.close();
-                    // Report I/O failures to the test without interrupting packet handling.
-                    if (writer.checkError()) {
-                        throw new IllegalStateException("Failed to write packets.log");
-                    }
+            if (active == this) {
+                active = null;
+                writer.println("--- stopped " + Instant.now() + " ---");
+                writer.close();
+                // Report I/O failures to the test without interrupting packet handling.
+                if (writer.checkError()) {
+                    throw new IllegalStateException("Failed to write packets.log");
                 }
             }
         });
     }
 
-    private static synchronized boolean record(String direction, Packet<?> packet) {
+    private static boolean record(String direction, Packet<?> packet) {
         if (active != null) {
             var player = Minecraft.getInstance().player;
             String prefix = "Tick " + (player == null ? "-" : player.tickCount) + " " + direction + " ";

@@ -23,7 +23,7 @@ public class TexturesHandler implements HttpHandler {
         AbstractTexture texture = textureManager.getTexture(location);
 
         CompletableFuture<byte[]> pngFuture = new CompletableFuture<>();
-        ClientTickEndExecutor.instance.execute(() -> {
+        ClientTickEndExecutor.INSTANCE.execute(() -> {
             try {
                 pngFuture.complete(TextureUtils.toPng(texture));
             } catch (IOException e) {

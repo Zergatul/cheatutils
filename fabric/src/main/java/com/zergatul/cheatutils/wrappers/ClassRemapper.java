@@ -11,9 +11,18 @@ import java.util.Map;
 
 public class ClassRemapper {
 
-    private static final boolean enabled = !FabricLoader.getInstance().getMappingResolver().getCurrentRuntimeNamespace().equals("named");
+    private static final boolean enabled = isObfuscatedRuntime();
     private static final Map<String, String> obfToNorm = new HashMap<>();
     private static final Map<String, String> normToObf = new HashMap<>();
+
+    private static boolean isObfuscatedRuntime() {
+        try {
+            return !FabricLoader.getInstance().getMappingResolver().getCurrentRuntimeNamespace().equals("named");
+        } catch (RuntimeException e) {
+            // unit tests: Fabric Loader is not initialized, classes have Mojang names
+            return false;
+        }
+    }
 
     public static boolean isEnabled() {
         return enabled;

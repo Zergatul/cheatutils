@@ -1,7 +1,6 @@
 package com.zergatul.cheatutils.mixins.common;
 
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.PrivacyConfig;
+import com.zergatul.cheatutils.configs.modules.PrivacyConfig;
 import com.zergatul.cheatutils.helpers.MixinClientPacketListenerHelper;
 import com.zergatul.cheatutils.modules.scripting.Debugging;
 import com.zergatul.cheatutils.modules.utilities.Privacy;
@@ -53,8 +52,8 @@ public class MixinClientCommonPacketListenerImpl {
             method = "handleResourcePackPush",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/util/thread/BlockableEventLoop;)V", shift = At.Shift.AFTER))
     private void onBeforePushResourcePack(ClientboundResourcePackPushPacket packet, CallbackInfo info) {
-        PrivacyConfig config = ConfigStore.instance.getConfig().privacyConfig;
-        if (!config.logResourcePackDetails) {
+        PrivacyConfig config = Privacy.INSTANCE.getSettings().get();
+        if (!config.logResourcePackDetails()) {
             return;
         }
 
@@ -72,8 +71,8 @@ public class MixinClientCommonPacketListenerImpl {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/network/Connection;send(Lnet/minecraft/network/protocol/Packet;)V"),
             cancellable = true)
     private void onPushResourcePackInvalidUrl(ClientboundResourcePackPushPacket packet, CallbackInfo info) {
-        PrivacyConfig config = ConfigStore.instance.getConfig().privacyConfig;
-        Privacy privacy = Privacy.instance;
+        PrivacyConfig config = Privacy.INSTANCE.getSettings().get();
+        Privacy privacy = Privacy.INSTANCE;
 
         if (!privacy.shouldDisconnectOnMaliciousResourcePack(config)) {
             return;
@@ -90,8 +89,8 @@ public class MixinClientCommonPacketListenerImpl {
             method = "handleResourcePackPush",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/common/ClientboundResourcePackPushPacket;hash()Ljava/lang/String;"))
     private boolean onPushResourcePackValidUrl(@LocalVariable(ordinal = 0) URL url) {
-        PrivacyConfig config = ConfigStore.instance.getConfig().privacyConfig;
-        Privacy privacy = Privacy.instance;
+        PrivacyConfig config = Privacy.INSTANCE.getSettings().get();
+        Privacy privacy = Privacy.INSTANCE;
 
         if (!privacy.shouldDisconnectOnMaliciousResourcePack(config)) {
             return false;
@@ -106,7 +105,7 @@ public class MixinClientCommonPacketListenerImpl {
                     .append(Component.literal(url.getHost()).withStyle(ChatFormatting.GREEN))
                     .append("\n")
                     .append(Component.literal(url.toString()).withStyle(ChatFormatting.BLUE));
-            this.connection.disconnect(Privacy.instance.createDisconnectMessage(message));
+            this.connection.disconnect(Privacy.INSTANCE.createDisconnectMessage(message));
             return true;
         }
 
@@ -117,7 +116,7 @@ public class MixinClientCommonPacketListenerImpl {
                         .append(Component.literal(address.toString()).withStyle(ChatFormatting.GREEN))
                         .append("\n")
                         .append(Component.literal(url.toString()).withStyle(ChatFormatting.BLUE));
-                this.connection.disconnect(Privacy.instance.createDisconnectMessage(message));
+                this.connection.disconnect(Privacy.INSTANCE.createDisconnectMessage(message));
                 return true;
             }
             if (address.isSiteLocalAddress() || address.isLinkLocalAddress()) {
@@ -126,7 +125,7 @@ public class MixinClientCommonPacketListenerImpl {
                         .append(Component.literal(address.toString()).withStyle(ChatFormatting.GREEN))
                         .append("\n")
                         .append(Component.literal(url.toString()).withStyle(ChatFormatting.BLUE));
-                this.connection.disconnect(Privacy.instance.createDisconnectMessage(message));
+                this.connection.disconnect(Privacy.INSTANCE.createDisconnectMessage(message));
                 return true;
             }
         }
@@ -142,7 +141,7 @@ public class MixinClientCommonPacketListenerImpl {
             return original;
         }
 
-        PrivacyConfig config = ConfigStore.instance.getConfig().privacyConfig;
-        return config.alwaysPromptOnResourcePack ? ServerData.ServerPackStatus.PROMPT : original;
+        PrivacyConfig config = Privacy.INSTANCE.getSettings().get();
+        return config.alwaysPromptOnResourcePack() ? ServerData.ServerPackStatus.PROMPT : original;
     }
 }

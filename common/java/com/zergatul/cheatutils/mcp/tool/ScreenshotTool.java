@@ -4,7 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.zergatul.cheatutils.configs.McpServerConfig;
+import com.zergatul.cheatutils.configs.modules.McpServerConfig;
 import com.zergatul.cheatutils.mcp.McpItemStatus;
 import com.zergatul.cheatutils.mcp.protocol.ImageContent;
 import com.zergatul.cheatutils.render.ImageUtils;
@@ -61,7 +61,7 @@ public class ScreenshotTool implements McpTool {
             return status;
         }
 
-        if (!config.allowScreenshots) {
+        if (!config.allowScreenshots()) {
             return McpItemStatus.disabled("Disabled by CheatUtils MCP Server settings: allowScreenshots is false.");
         }
 

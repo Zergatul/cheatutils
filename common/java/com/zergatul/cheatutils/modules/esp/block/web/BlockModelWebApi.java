@@ -40,8 +40,7 @@ public class BlockModelWebApi extends WebApiBase {
 
     @Override
     public String get(String id) throws ApiException {
-        ResourceLocation loc = ResourceLocation.parse(id);
-        Block block = Registries.BLOCKS.getValue(loc);
+        Block block = Registries.BLOCKS.safeParse(id);
         if (block == null) {
             throw new ApiException("Cannot find block by id.", HttpResponseCodes.NOT_FOUND);
         }

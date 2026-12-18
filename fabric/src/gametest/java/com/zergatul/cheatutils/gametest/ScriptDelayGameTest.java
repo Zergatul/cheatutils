@@ -1,16 +1,17 @@
 package com.zergatul.cheatutils.gametest;
 
-import com.zergatul.cheatutils.configs.Config;
-import com.zergatul.cheatutils.configs.ConfigStore;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.modules.FullBrightConfig;
 import com.zergatul.cheatutils.concurrent.LevelUnloadedException;
 import com.zergatul.cheatutils.gametest.api.FabricClientGameTest;
 import com.zergatul.cheatutils.gametest.api.context.ClientGameTestContext;
 import com.zergatul.cheatutils.gametest.api.context.TestSingleplayerContext;
 import com.zergatul.cheatutils.gametest.utility.GameTestDiagnostics;
+import com.zergatul.cheatutils.modules.visuals.FullBright;
 import com.zergatul.cheatutils.scripting.AsyncRunnable;
 import com.zergatul.cheatutils.scripting.ScriptCompilerRegistry;
 import com.zergatul.cheatutils.scripting.ScriptType;
-import com.zergatul.scripting.compiler.InstanceCompilationResult;
+import com.zergatul.scripting.compiler.ClassCompilationResult;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -28,16 +29,16 @@ public class ScriptDelayGameTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         this.context = context;
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
-        Config config = context.computeOnClient(mc -> ConfigStore.instance.getConfig());
-        boolean previous = context.computeOnClient(mc -> config.fullBrightConfig.enabled);
+        SettingHandle<FullBrightConfig> settings = FullBright.INSTANCE.getSettings();
+        FullBrightConfig previous = settings.get();
         CompletableFuture<?> pending;
 
         try {
             try (TestSingleplayerContext world = context.worldBuilder().create()) {
                 world.getClientWorld().waitForChunksRender();
 
-                diagnostics.step("delay.ticks", () -> checkDelay(diagnostics, config, "ticks"));
-                diagnostics.step("delay.clientTicks", () -> checkDelay(diagnostics, config, "clientTicks"));
+                diagnostics.step("delay.ticks", () -> checkDelay(diagnostics, settings, "ticks"));
+                diagnostics.step("delay.clientTicks", () -> checkDelay(diagnostics, settings, "clientTicks"));
 
                 pending = context.computeOnClient(mc -> run("await delay.ticks(1000); fullBright.toggle();"));
             }
@@ -56,29 +57,29 @@ public class ScriptDelayGameTest implements FabricClientGameTest {
                 }
             });
         } finally {
-            context.runOnClient(mc -> config.fullBrightConfig.enabled = previous);
+            context.runOnClient(mc -> settings.set(previous));
         }
     }
 
-    private void checkDelay(GameTestDiagnostics diagnostics, Config config, String method) {
-        context.runOnClient(mc -> config.fullBrightConfig.enabled = false);
+    private void checkDelay(GameTestDiagnostics diagnostics, SettingHandle<FullBrightConfig> settings, String method) {
+        context.runOnClient(mc -> settings.update(c -> c.withEnabled(false)));
         CompletableFuture<?> future = context.computeOnClient(mc -> run("await delay." + method + "(5); fullBright.toggle();"));
         context.waitTicks(3);
-        boolean early = context.computeOnClient(mc -> config.fullBrightConfig.enabled);
+        boolean early = context.computeOnClient(mc -> settings.get().enabled());
         context.waitTicks(4);
-        boolean late = context.computeOnClient(mc -> config.fullBrightConfig.enabled);
+        boolean late = context.computeOnClient(mc -> settings.get().enabled());
         diagnostics.record(method, "after3=" + early + " after7=" + late + " done=" + future.isDone());
-        context.runOnClient(mc -> config.fullBrightConfig.enabled = false);
+        context.runOnClient(mc -> settings.update(c -> c.withEnabled(false)));
         if (early || !late || !future.isDone()) {
             throw new AssertionError("delay." + method + "(5): after 3 ticks " + early + ", after 7 ticks " + late);
         }
     }
 
     private static CompletableFuture<?> run(String code) {
-        InstanceCompilationResult result = ScriptCompilerRegistry.INSTANCE.compile(ScriptType.KEYBINDING, code);
+        ClassCompilationResult result = ScriptCompilerRegistry.INSTANCE.compile(ScriptType.KEYBINDING, code);
         if (!result.isSuccess()) {
             throw new AssertionError(String.valueOf(result.getDiagnostics()));
         }
-        return result.<AsyncRunnable>getProgram().run();
+        return ScriptCompilerRegistry.<AsyncRunnable>instantiate(result).run();
     }
 }

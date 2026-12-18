@@ -1,6 +1,5 @@
 package com.zergatul.cheatutils.mixins.common;
 
-import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.helpers.MixinLevelRendererHelper;
 import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
 import com.zergatul.cheatutils.modules.hacks.HitboxSize;
@@ -20,7 +19,7 @@ public abstract class MixinEntityRendererDispatcher {
             method = "renderHitbox",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getBoundingBox()Lnet/minecraft/world/phys/AABB;", ordinal = 0))
     private static AABB onGetTargetEntityBoundingBox(Entity target) {
-        return HitboxSize.instance.get(target);
+        return HitboxSize.INSTANCE.get(target);
     }
 
     @ModifyVariable(
@@ -29,7 +28,7 @@ public abstract class MixinEntityRendererDispatcher {
     private MultiBufferSource onRenderModifyBufferSource(MultiBufferSource bufferSource) {
         Entity entity = MixinLevelRendererHelper.current;
         if (entity != null) {
-            return EntityEsp.instance.onRenderEntityModifyBufferSource(entity, bufferSource);
+            return EntityEsp.INSTANCE.onRenderEntityModifyBufferSource(entity, bufferSource);
         } else {
             return bufferSource;
         }

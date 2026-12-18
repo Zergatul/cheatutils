@@ -1,10 +1,10 @@
 package com.zergatul.cheatutils.chunkoverlays;
 
-import com.zergatul.cheatutils.ModMain;
+import com.zergatul.cheatutils.Constants;
 import com.zergatul.cheatutils.concurrent.PreRenderGuiExecutor;
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.ExplorationMiniMapConfig;
+import com.zergatul.cheatutils.configs.modules.ExplorationMiniMapConfig;
 import com.zergatul.cheatutils.modules.utilities.RenderUtilities;
+import com.zergatul.cheatutils.modules.visuals.MiniMap;
 import com.zergatul.cheatutils.render.Texture2dRenderer;
 import com.zergatul.cheatutils.utils.Dimension;
 import com.zergatul.cheatutils.utils.LevelChunkUtils;
@@ -24,9 +24,9 @@ import java.util.Map;
 
 public class ExplorationMiniMapChunkOverlay extends AbstractChunkOverlay {
 
-    private static final ResourceLocation PlayerPosTexture = ResourceLocation.fromNamespaceAndPath(ModMain.MODID, "textures/mini-map-player.png");
-    private static final ResourceLocation CenterPosTexture = ResourceLocation.fromNamespaceAndPath(ModMain.MODID, "textures/mini-map-center.png");
-    private static final ResourceLocation MarkerTexture = ResourceLocation.fromNamespaceAndPath(ModMain.MODID, "textures/mini-map-marker.png");
+    private static final ResourceLocation PlayerPosTexture = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/mini-map-player.png");
+    private static final ResourceLocation CenterPosTexture = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/mini-map-center.png");
+    private static final ResourceLocation MarkerTexture = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/mini-map-marker.png");
 
     private final Map<Dimension, List<Marker>> markers = new HashMap<>();
 
@@ -65,14 +65,14 @@ public class ExplorationMiniMapChunkOverlay extends AbstractChunkOverlay {
 
     @Override
     public boolean isEnabled() {
-        return getConfig().enabled;
+        return getConfig().enabled();
     }
 
     @Override
     public void onPostDrawSegments(Dimension dimension, Matrix4f matrix, float xp, float zp, float xc, float zc, float multiplier) {
         final int ImageSize = 8;
 
-        Texture2dRenderer renderer =  RenderUtilities.instance.getTexture2dRenderer();
+        Texture2dRenderer renderer =  RenderUtilities.INSTANCE.getTexture2dRenderer();
         for (Marker marker : markers.computeIfAbsent(dimension, d -> new ArrayList<>())) {
             renderer.begin();
             renderer.rect(
@@ -113,14 +113,14 @@ public class ExplorationMiniMapChunkOverlay extends AbstractChunkOverlay {
         int xf = Math.floorMod(chunkPos.x, segmentSize) * 16;
         int yf = Math.floorMod(chunkPos.z, segmentSize) * 16;
 
-        Integer scanFromY = getConfig().scanFromY;
+        Integer scanFromY = getConfig().scanFromY();
         for (int dx = 0; dx < 16; dx++) {
             for (int dz = 0; dz < 16; dz++) {
                 drawPixel(dimension, xf, yf, dx, dz, segment, chunk, scanFromY);
             }
         }
 
-        PreRenderGuiExecutor.instance.execute(segment::onChange);
+        PreRenderGuiExecutor.INSTANCE.execute(segment::onChange);
     }
 
     @Override
@@ -133,7 +133,7 @@ public class ExplorationMiniMapChunkOverlay extends AbstractChunkOverlay {
             int xf = Math.floorMod(chunkPos.x, segmentSize) * 16;
             int yf = Math.floorMod(chunkPos.z, segmentSize) * 16;
             LevelChunk chunk = mc.level.getChunk(chunkPos.x, chunkPos.z);
-            boolean updated = drawPixel(dimension, xf, yf, Math.floorMod(pos.getX(), 16), Math.floorMod(pos.getZ(), 16), segment, chunk, getConfig().scanFromY);
+            boolean updated = drawPixel(dimension, xf, yf, Math.floorMod(pos.getX(), 16), Math.floorMod(pos.getZ(), 16), segment, chunk, getConfig().scanFromY());
             if (updated && !segment.updated) {
                 segment.updated = true;
                 segment.updateTime = System.nanoTime();
@@ -147,7 +147,7 @@ public class ExplorationMiniMapChunkOverlay extends AbstractChunkOverlay {
             if (pos.getY() >= height) {
                 int xf = Math.floorMod(chunkPos.x, segmentSize) * 16;
                 int yf = Math.floorMod(chunkPos.z, segmentSize) * 16;
-                boolean updated = drawPixel(dimension, xf, yf, dx, dz, segment, chunk, getConfig().scanFromY);
+                boolean updated = drawPixel(dimension, xf, yf, dx, dz, segment, chunk, getConfig().scanFromY());
                 if (updated && !segment.updated) {
                     segment.updated = true;
                     segment.updateTime = System.nanoTime();
@@ -203,7 +203,7 @@ public class ExplorationMiniMapChunkOverlay extends AbstractChunkOverlay {
     }
 
     private ExplorationMiniMapConfig getConfig() {
-        return ConfigStore.instance.getConfig().explorationMiniMapConfig;
+        return MiniMap.INSTANCE.getSettings().get();
     }
 
     private static int convert(int color) {

@@ -19,6 +19,7 @@ public class Root {
     public static AutoTotemApi autoTotem = new AutoTotemApi();
     public static AutoStunnerApi autoStunner = new AutoStunnerApi();
     public static BreachSwapApi breachSwap = new BreachSwapApi();
+    public static AutoFishApi autoFish = new AutoFishApi();
 
     // ESP
     public static BlocksApi blocks = new BlocksApi();

@@ -36,7 +36,7 @@ public abstract class MixinAbstractContainerScreen {
     // 1.21.1: vanilla returns true for unhandled keys, 1.21.11 returns false and lets KeyboardHandler continue
     @Inject(method = "keyPressed(III)Z", at = @At("TAIL"), cancellable = true)
     private void onKeyPressedUnhandled(int keyCode, int scanCode, int modifiers, CallbackInfoReturnable<Boolean> info) {
-        if (InvMove.instance.shouldPassEvents((Screen) (Object) this)) {
+        if (InvMove.INSTANCE.shouldPassEvents((Screen) (Object) this)) {
             info.setReturnValue(false);
         }
     }

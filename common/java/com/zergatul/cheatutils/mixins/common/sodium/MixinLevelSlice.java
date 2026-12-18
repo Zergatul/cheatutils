@@ -1,6 +1,5 @@
 package com.zergatul.cheatutils.mixins.common.sodium;
 
-import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.extensions.SodiumLevelSliceExtension;
 import com.zergatul.cheatutils.modules.automation.schematica.Schematica;
 import com.zergatul.cheatutils.modules.automation.schematica.render.SchematicaSectionCopy;
@@ -64,7 +63,7 @@ public abstract class MixinLevelSlice implements SodiumLevelSliceExtension {
             SectionPos pos,
             ClonedChunkSectionCache cache
     ) {
-        Schematica schematica = Schematica.instance;
+        Schematica schematica = Schematica.INSTANCE;
         return section.hasOnlyAir() && (!schematica.isBlockRenderingEnabled() || !schematica.hasBlocksAtSection(pos.asLong()));
     }
 
@@ -72,7 +71,7 @@ public abstract class MixinLevelSlice implements SodiumLevelSliceExtension {
     private void onCopyData(CallbackInfo info) {
         this.clearSchematicaData_CU();
 
-        Schematica schematica = Schematica.instance;
+        Schematica schematica = Schematica.INSTANCE;
         if (!schematica.isBlockRenderingEnabled()) {
             return;
         }
@@ -109,7 +108,7 @@ public abstract class MixinLevelSlice implements SodiumLevelSliceExtension {
 
         this.schematicaSections_CU = sections;
         this.schematicaSectionArrayLength_CU = sectionArrayLength;
-        this.schematicaShadeBlocks_CU = ConfigStore.instance.getConfig().schematicaConfig.shadeBlocks;
+        this.schematicaShadeBlocks_CU = Schematica.INSTANCE.getSettings().get().shadeBlocks();
     }
 
     @Inject(

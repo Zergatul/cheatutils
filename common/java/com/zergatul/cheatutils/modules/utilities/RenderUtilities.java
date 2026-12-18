@@ -6,7 +6,7 @@ import com.zergatul.cheatutils.render.Texture2dRenderer;
 
 public class RenderUtilities {
 
-    public static final RenderUtilities instance = new RenderUtilities();
+    public static final RenderUtilities INSTANCE = new RenderUtilities();
 
     private final LineRenderer lineRenderer = new FastLineRenderer();
     private final ThickLineRenderer thickLineRenderer = new QuadAAThickLineRenderer();

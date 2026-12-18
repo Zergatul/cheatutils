@@ -1,46 +1,54 @@
 package com.zergatul.cheatutils;
 
+import com.mojang.datafixers.util.Either;
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.features.Features;
-import com.zergatul.cheatutils.font.SystemFonts;
-import com.zergatul.cheatutils.modules.Modules;
-import com.zergatul.cheatutils.modules.utilities.Profiles;
-import com.zergatul.cheatutils.web.WebServer;
+import com.zergatul.cheatutils.common.ModLifecycle;
+import com.zergatul.cheatutils.common.events.GatherTooltipComponentsEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.event.RenderTooltipEvent;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.minecraftforge.fml.event.lifecycle.FMLLoadCompleteEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
-@Mod(ModMain.MODID)
+import java.util.ArrayList;
+import java.util.List;
+
+/** Constructed on a mod loading thread: only adds listeners. */
+@Mod(Constants.MOD_ID)
 public final class ModMain {
 
-    public static final String MODID = "cheatutils";
-    public static final Logger LOGGER = LogManager.getLogger(ModMain.class);
-
     public ModMain(final FMLJavaModLoadingContext context) {
-        context.getModEventBus().addListener(this::onCommonSetup);
-        context.getModEventBus().addListener(this::onLoadComplete);
-        context.getModEventBus().addListener(this::onRegisterKeyMappings);
-        Modules.registerKeyBindings();
-        Modules.register();
-        Features.register();
+        context.getModEventBus().addListener(ModMain::onRegisterKeyMappings);
+        MinecraftForge.EVENT_BUS.addListener(ForgeEvents::onPreRenderTooltip);
+        MinecraftForge.EVENT_BUS.addListener(ForgeEvents::onChunkLoad);
+        MinecraftForge.EVENT_BUS.addListener(ForgeEvents::onChunkUnload);
     }
 
-    private void onCommonSetup(final FMLCommonSetupEvent event) {
-        MinecraftForge.EVENT_BUS.register(new ForgeEvents());
+    private static void onRegisterKeyMappings(final RegisterKeyMappingsEvent event) {
+        ModLifecycle.registerKeyMappings(event::register);
     }
 
-    private void onLoadComplete(final FMLLoadCompleteEvent event) {
-        SystemFonts.initAsync();
-        Profiles.instance.init();
-        WebServer.instance.start();
-    }
+    private static class ForgeEvents {
 
-    private void onRegisterKeyMappings(final RegisterKeyMappingsEvent event) {
-        Events.RegisterKeyBindings.trigger(event::register);
+        private static void onPreRenderTooltip(RenderTooltipEvent.GatherComponents event) {
+            List<Component> list = new ArrayList<>();
+            Events.GatherTooltipComponents.trigger(new GatherTooltipComponentsEvent(event.getItemStack(), list));
+            list.forEach(c -> event.getTooltipElements().add(Either.left(c)));
+        }
+
+        private static void onChunkLoad(ChunkEvent.Load event) {
+            if (event.getLevel().isClientSide()) {
+                Events.RawChunkLoaded.trigger((LevelChunk) event.getChunk());
+            }
+        }
+
+        private static void onChunkUnload(ChunkEvent.Unload event) {
+            if (event.getLevel().isClientSide()) {
+                Events.RawChunkUnloaded.trigger((LevelChunk) event.getChunk());
+            }
+        }
     }
 }

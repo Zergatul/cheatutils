@@ -3,11 +3,11 @@ package com.zergatul.cheatutils.blocks;
 import com.zergatul.cheatutils.concurrent.AfterPlayerAiStepExecutor;
 import com.zergatul.cheatutils.concurrent.AfterSendPlayerPosExecutor;
 import com.zergatul.cheatutils.concurrent.InGameTickEndExecutor;
-import com.zergatul.cheatutils.configs.BlockPlacerConfig;
 import com.zergatul.cheatutils.configs.InteractionConfig;
+import com.zergatul.cheatutils.configs.utility.BlockPlacerConfig;
 import com.zergatul.cheatutils.controllers.FakeRotation;
-import com.zergatul.cheatutils.controllers.NetworkPacketsController;
 import com.zergatul.cheatutils.mixins.common.accessors.ClientLevelAccessor;
+import com.zergatul.cheatutils.utils.PacketUtils;
 import com.zergatul.cheatutils.utils.Rotation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -173,8 +173,8 @@ public class BlockPlacer {
                 @Override
                 public CompletableFuture<Void> apply(InteractionHand hand) {
                     return CompletableFuture.completedFuture(null)
-                            .thenRunAsync(() -> FakeRotation.instance.setServerRotation(target), AfterPlayerAiStepExecutor.instance)
-                            .thenRunAsync(() -> useItem(hand, target, direction, neighbourPos, config), AfterSendPlayerPosExecutor.instance);
+                            .thenRunAsync(() -> FakeRotation.INSTANCE.setServerRotation(target), AfterPlayerAiStepExecutor.INSTANCE)
+                            .thenRunAsync(() -> useItem(hand, target, direction, neighbourPos, config), AfterSendPlayerPosExecutor.INSTANCE);
                 }
             };
         } else {
@@ -182,7 +182,7 @@ public class BlockPlacer {
                 @Override
                 public CompletableFuture<Void> apply(InteractionHand hand) {
                     return CompletableFuture.completedFuture(null)
-                            .thenRunAsync(() -> useItem(hand, target, direction, neighbourPos, config), AfterSendPlayerPosExecutor.instance);
+                            .thenRunAsync(() -> useItem(hand, target, direction, neighbourPos, config), AfterSendPlayerPosExecutor.INSTANCE);
                 }
             };
         }
@@ -203,12 +203,12 @@ public class BlockPlacer {
                         Rotation rotation = closest != null ? closest : playerRot;
 
                         return CompletableFuture.completedFuture(null)
-                                .thenRunAsync(() -> FakeRotation.instance.setServerRotation(rotation), AfterPlayerAiStepExecutor.instance)
-                                .thenCompose(unused -> InGameTickEndExecutor.instance.waitTicks(0))
-                                .thenRunAsync(() -> FakeRotation.instance.setServerRotation(rotation), AfterPlayerAiStepExecutor.instance)
-                                .thenCompose(unused -> InGameTickEndExecutor.instance.waitTicks(0))
-                                .thenRunAsync(() -> FakeRotation.instance.setServerRotation(rotation), AfterPlayerAiStepExecutor.instance)
-                                .thenRunAsync(() -> useItem(hand, target, direction, neighbourPos, config), AfterSendPlayerPosExecutor.instance);
+                                .thenRunAsync(() -> FakeRotation.INSTANCE.setServerRotation(rotation), AfterPlayerAiStepExecutor.INSTANCE)
+                                .thenCompose(v -> InGameTickEndExecutor.INSTANCE.waitTicks(0))
+                                .thenRunAsync(() -> FakeRotation.INSTANCE.setServerRotation(rotation), AfterPlayerAiStepExecutor.INSTANCE)
+                                .thenCompose(v -> InGameTickEndExecutor.INSTANCE.waitTicks(0))
+                                .thenRunAsync(() -> FakeRotation.INSTANCE.setServerRotation(rotation), AfterPlayerAiStepExecutor.INSTANCE)
+                                .thenRunAsync(() -> useItem(hand, target, direction, neighbourPos, config), AfterSendPlayerPosExecutor.INSTANCE);
                     }
                 };
             } else {
@@ -221,10 +221,10 @@ public class BlockPlacer {
                         return CompletableFuture.completedFuture(null)
                                 .thenRunAsync(() -> {
                                     if (closest != null) {
-                                        FakeRotation.instance.setServerRotation(closest);
+                                        FakeRotation.INSTANCE.setServerRotation(closest);
                                     }
-                                }, AfterPlayerAiStepExecutor.instance)
-                                .thenRunAsync(() -> useItem(hand, target, direction, neighbourPos, config), AfterSendPlayerPosExecutor.instance);
+                                }, AfterPlayerAiStepExecutor.INSTANCE)
+                                .thenRunAsync(() -> useItem(hand, target, direction, neighbourPos, config), AfterSendPlayerPosExecutor.INSTANCE);
                     }
                 };
             }
@@ -241,7 +241,7 @@ public class BlockPlacer {
 
         if (emulateShift) {
             // 1.21.1: shift state is sent with a player command, not with player input
-            NetworkPacketsController.instance.sendPacket(new ServerboundPlayerCommandPacket(mc.player, ServerboundPlayerCommandPacket.Action.PRESS_SHIFT_KEY));
+            PacketUtils.send(mc.player, new ServerboundPlayerCommandPacket(mc.player, ServerboundPlayerCommandPacket.Action.PRESS_SHIFT_KEY));
         }
 
         InteractionResult result = mc.gameMode.useItemOn(mc.player, hand, hit);
@@ -253,7 +253,7 @@ public class BlockPlacer {
 
         if (emulateShift) {
             // 1.21.1: shift state is sent with a player command, not with player input
-            NetworkPacketsController.instance.sendPacket(new ServerboundPlayerCommandPacket(mc.player, ServerboundPlayerCommandPacket.Action.RELEASE_SHIFT_KEY));
+            PacketUtils.send(mc.player, new ServerboundPlayerCommandPacket(mc.player, ServerboundPlayerCommandPacket.Action.RELEASE_SHIFT_KEY));
         }
     }
 
@@ -269,7 +269,7 @@ public class BlockPlacer {
 
     private static boolean shouldUseShift(InteractionConfig config) {
         if (config instanceof BlockPlacerConfig blockPlacerConfig) {
-            return blockPlacerConfig.useShift;
+            return blockPlacerConfig.shouldUseShift();
         } else {
             return false;
         }
@@ -277,7 +277,7 @@ public class BlockPlacer {
 
     private static boolean shouldAttachToAir(InteractionConfig config) {
         if (config instanceof BlockPlacerConfig blockPlacerConfig) {
-            return blockPlacerConfig.attachToAir;
+            return blockPlacerConfig.shouldAttachToAir();
         } else {
             return false;
         }

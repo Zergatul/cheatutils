@@ -18,6 +18,7 @@
       "com.zergatul.cheatutils.gametest.GlStateGuardGameTest",
       "com.zergatul.cheatutils.gametest.InvMoveGameTest",
       "com.zergatul.cheatutils.gametest.McpServerGameTest",
+      "com.zergatul.cheatutils.gametest.PacketEventsGameTest",
       "com.zergatul.cheatutils.gametest.ScriptDelayGameTest",
       "com.zergatul.cheatutils.gametest.ScriptFailureGameTest",
       "com.zergatul.cheatutils.gametest.TeleportHackGameTest"

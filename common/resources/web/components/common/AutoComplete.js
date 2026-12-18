@@ -1,26 +1,43 @@
 import * as FallbackLoader from '/fallback-loader.js'
 import { withCss } from '/components/Loader.js'
 
-const { ref, toRefs, onMounted, onUnmounted } = await FallbackLoader.vue();
+const { ref, toRefs, watch, onMounted, onBeforeUnmount } = await FallbackLoader.vue();
 
 const DefaultMaxItems = 50;
 
 export function createComponent(template) {
     const args = {
         template: template,
+        inheritAttrs: false,
         props: {
             value: {
                 required: true
             },
             list: {
                 required: true
+            },
+            autofocus: {
+                type: Boolean,
+                required: false
+            },
+            cancelOnBlur: {
+                type: Boolean,
+                required: false
+            },
+            applyOnClick: {
+                type: Boolean,
+                required: false
+            },
+            allowCustomValue: {
+                type: Boolean,
+                required: false
             }
         },
-        emits: ['apply', 'cancel'],
+        emits: ['apply', 'cancel', 'update:value'],
         setup(props, { emit }) {
             const input = ref(null);
             const ul = ref(null);
-            const { value, list } = toRefs(props);
+            const { value, list, autofocus, cancelOnBlur, applyOnClick, allowCustomValue } = toRefs(props);
 
             let currentValue;
             let maxItems = DefaultMaxItems;
@@ -40,13 +57,18 @@ export function createComponent(template) {
                 }
 
                 if (!isInnerClick) {
-                    input.value.value = currentValue;
+                    if (!allowCustomValue.value) {
+                        input.value.value = currentValue;
+                    }
                     ul.value.style.display = 'none';
                 }
             };
 
             const onInput = () => {
-                currentValue = input.value.value;
+                if (allowCustomValue.value) {
+                    currentValue = input.value.value;
+                    emit('update:value', currentValue);
+                }
                 const text = input.value.value.toLowerCase();
                 const parts = text.split(/\s+/);
                 const filtered = [];
@@ -75,11 +97,21 @@ export function createComponent(template) {
                     const li = document.createElement('li');
                     li.classList.add('item');
                     li.textContent = item;
+                    li.addEventListener('mousedown', event => {
+                        event.preventDefault();
+                    });
                     li.addEventListener('click', () => {
                         currentValue = item;
                         input.value.value = currentValue;
-                        input.value.focus();
+                        if (allowCustomValue.value) {
+                            emit('update:value', currentValue);
+                        }
                         ul.value.style.display = 'none';
+                        if (applyOnClick.value) {
+                            emit('apply', currentValue);
+                        } else {
+                            input.value.focus();
+                        }
                     });
                     ul.value.appendChild(li);
                 });
@@ -89,6 +121,9 @@ export function createComponent(template) {
                     li.classList.add('more');
                     li.textContent = '...';
                     li.title = 'Show more';
+                    li.addEventListener('mousedown', event => {
+                        event.preventDefault();
+                    });
                     li.addEventListener('click', event => {
                         event.stopPropagation(); // don't propagate to document.click
                         maxItems *= 2;
@@ -101,7 +136,13 @@ export function createComponent(template) {
             };
 
             const onKeyDown = event => {
+                if (allowCustomValue.value && event.key == 'Tab') {
+                    ul.value.style.display = 'none';
+                }
                 if (event.key == 'Enter') {
+                    if (allowCustomValue.value) {
+                        ul.value.style.display = 'none';
+                    }
                     emit('apply', currentValue);
                 }
                 if (event.key == 'Escape') {
@@ -109,16 +150,37 @@ export function createComponent(template) {
                 }
             };
 
+            const onBlur = () => {
+                if (cancelOnBlur.value) {
+                    emit('cancel');
+                }
+            };
+
+            watch(value, newValue => {
+                if (allowCustomValue.value && input.value) {
+                    currentValue = newValue || '';
+                    input.value.value = currentValue;
+                }
+            });
+
             onMounted(() => {
                 currentValue = value.value || '';
                 input.value.value = currentValue;
 
                 input.value.addEventListener('input', onInput);
                 input.value.addEventListener('keydown', onKeyDown);
+                input.value.addEventListener('blur', onBlur);
                 document.addEventListener('click', onDocumentClick);
+
+                if (autofocus.value) {
+                    input.value.focus();
+                }
             });
 
-            onUnmounted(() => {
+            onBeforeUnmount(() => {
+                input.value.removeEventListener('input', onInput);
+                input.value.removeEventListener('keydown', onKeyDown);
+                input.value.removeEventListener('blur', onBlur);
                 document.removeEventListener('click', onDocumentClick);
             });
 

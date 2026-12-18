@@ -5,14 +5,19 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.sun.net.httpserver.HttpServer;
-import com.zergatul.cheatutils.configs.Config;
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.McpServerConfig;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.modules.CoreConfig;
+import com.zergatul.cheatutils.configs.modules.McpServerConfig;
+import com.zergatul.cheatutils.configs.modules.StatusOverlayConfig;
 import com.zergatul.cheatutils.gametest.api.FabricClientGameTest;
 import com.zergatul.cheatutils.gametest.api.context.ClientGameTestContext;
 import com.zergatul.cheatutils.gametest.api.context.TestSingleplayerContext;
 import com.zergatul.cheatutils.gametest.utility.GameTestDiagnostics;
+import com.zergatul.cheatutils.modules.scripting.McpServer;
+import com.zergatul.cheatutils.modules.scripting.StatusOverlay;
+import com.zergatul.cheatutils.modules.utilities.Core;
 import com.zergatul.cheatutils.scripting.ScriptType;
+import com.zergatul.cheatutils.scripting.workspace.ScriptRef;
 import com.zergatul.cheatutils.scripting.workspace.ScriptWorkspace;
 import com.zergatul.cheatutils.web.WebServer;
 import net.minecraft.client.Minecraft;
@@ -51,32 +56,38 @@ public class McpServerGameTest implements FabricClientGameTest {
     private ClientGameTestContext context;
     private URI endpoint;
     private int id;
-    private boolean previousAdvanced;
 
     @Override
     public void runTest(ClientGameTestContext context) {
         this.context = context;
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
-        Config config = context.computeOnClient(mc -> ConfigStore.instance.getConfig());
-        McpServerConfig previous = context.computeOnClient(mc -> copy(config.mcpServerConfig));
-        String previousOverlay = context.computeOnClient(mc -> config.statusOverlayConfig.code);
-        previousAdvanced = context.computeOnClient(mc -> config.coreConfig.advancedScripting);
+        SettingHandle<McpServerConfig> mcpSettings = McpServer.INSTANCE.getSettings();
+        SettingHandle<CoreConfig> coreSettings = Core.INSTANCE.getSettings();
+        SettingHandle<StatusOverlayConfig> overlaySettings = StatusOverlay.INSTANCE.getSettings();
+        McpServerConfig previousMcp = mcpSettings.get();
+        CoreConfig previousCore = coreSettings.get();
+        String previousOverlay = overlaySettings.get().code();
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getClientWorld().waitForChunksRender();
             endpoint = context.computeOnClient(mc -> getEndpoint());
             diagnostics.record("endpoint", endpoint.toString());
-            run(diagnostics, config);
+            run(diagnostics, mcpSettings, coreSettings, overlaySettings);
         } finally {
             context.runOnClient(mc -> {
-                config.mcpServerConfig = previous;
-                config.coreConfig.advancedScripting = previousAdvanced;
-                ScriptWorkspace.INSTANCE.get(ScriptType.OVERLAY).save(null, previousOverlay);
+                mcpSettings.set(previousMcp);
+                coreSettings.set(previousCore);
+                ScriptWorkspace.INSTANCE.save(new ScriptRef(ScriptType.OVERLAY), previousOverlay);
             });
         }
     }
 
-    private void run(GameTestDiagnostics diagnostics, Config config) {
+    private void run(
+            GameTestDiagnostics diagnostics,
+            SettingHandle<McpServerConfig> mcpSettings,
+            SettingHandle<CoreConfig> coreSettings,
+            SettingHandle<StatusOverlayConfig> overlaySettings
+    ) {
         diagnostics.step("initialize", () -> {
             JsonObject params = new JsonObject();
             params.addProperty("protocolVersion", "2025-06-18");
@@ -91,20 +102,17 @@ public class McpServerGameTest implements FabricClientGameTest {
         });
 
         diagnostics.step("disabled server refuses tool calls", () -> {
-            context.runOnClient(mc -> config.mcpServerConfig = new McpServerConfig());
+            context.runOnClient(mc -> mcpSettings.set(McpServerConfig.defaults()));
             JsonObject result = callTool("evaluate_expression", object("expression", "1 + 2"));
             check(isError(result), result.toString());
         });
 
-        context.runOnClient(mc -> {
-            McpServerConfig mcp = new McpServerConfig();
-            mcp.enabled = true;
-            mcp.allowSavingScripts = true;
-            mcp.allowEvaluatingExpressions = true;
-            mcp.allowExecutingCode = true;
-            mcp.allowScreenshots = true;
-            config.mcpServerConfig = mcp;
-        });
+        context.runOnClient(mc -> mcpSettings.set(McpServerConfig.defaults()
+                .withEnabled(true)
+                .withAllowSavingScripts(true)
+                .withAllowEvaluatingExpressions(true)
+                .withAllowExecutingCode(true)
+                .withAllowScreenshots(true)));
 
         diagnostics.step("tools are listed", () -> {
             Set<String> names = new HashSet<>();
@@ -134,7 +142,8 @@ public class McpServerGameTest implements FabricClientGameTest {
 
         diagnostics.step("script examples compile", () -> {
             // examples use HTTP, packet events and Java interop
-            context.runOnClient(mc -> config.coreConfig.advancedScripting = true);
+            CoreConfig previousCore = coreSettings.get();
+            context.runOnClient(mc -> coreSettings.update(c -> c.withAdvancedScripting(true)));
             JsonArray items = structured(callTool("list_script_examples", new JsonObject())).getAsJsonArray("items");
             check(!items.isEmpty(), "no examples");
             List<String> failed = new ArrayList<>();
@@ -150,7 +159,7 @@ public class McpServerGameTest implements FabricClientGameTest {
                     failed.add(uri + " " + result.get("diagnostics"));
                 }
             }
-            context.runOnClient(mc -> config.coreConfig.advancedScripting = previousAdvanced);
+            context.runOnClient(mc -> coreSettings.set(previousCore));
             diagnostics.record("examples", items.size());
             check(failed.isEmpty(), "examples don't compile: " + failed);
         });
@@ -219,7 +228,7 @@ public class McpServerGameTest implements FabricClientGameTest {
             JsonObject saved = structured(callTool("save_script", args));
             check(saved.get("ok").getAsBoolean(), saved.toString());
             check(structured(callTool("get_script", ref)).get("code").getAsString().equals(code), "get_script");
-            check(context.computeOnClient(mc -> code.equals(config.statusOverlayConfig.code)), "config code");
+            check(context.computeOnClient(mc -> code.equals(overlaySettings.get().code())), "config code");
 
             boolean listed = false;
             for (JsonElement item : structured(callTool("list_scripts", new JsonObject())).getAsJsonArray("items")) {
@@ -232,7 +241,7 @@ public class McpServerGameTest implements FabricClientGameTest {
             JsonObject last = structured(callTool("get_last_attempted_script", ref));
             diagnostics.record("last-attempted", last);
             check(last.toString().contains("noSuchMethod"), last.toString());
-            check(context.computeOnClient(mc -> code.equals(config.statusOverlayConfig.code)), "invalid script replaced config code");
+            check(context.computeOnClient(mc -> code.equals(overlaySettings.get().code())), "invalid script replaced config code");
         });
     }
 
@@ -316,18 +325,8 @@ public class McpServerGameTest implements FabricClientGameTest {
         return object;
     }
 
-    private static McpServerConfig copy(McpServerConfig config) {
-        McpServerConfig copy = new McpServerConfig();
-        copy.enabled = config.enabled;
-        copy.allowSavingScripts = config.allowSavingScripts;
-        copy.allowEvaluatingExpressions = config.allowEvaluatingExpressions;
-        copy.allowExecutingCode = config.allowExecutingCode;
-        copy.allowScreenshots = config.allowScreenshots;
-        return copy;
-    }
-
     private static URI getEndpoint() {
-        HttpServer server = (HttpServer) read(WebServer.class, "server", WebServer.instance);
+        HttpServer server = (HttpServer) read(WebServer.class, "server", WebServer.INSTANCE);
         check(server != null, "HTTP server is not running");
         InetAddress loopback = InetAddress.getLoopbackAddress();
         String host = loopback.getHostAddress().contains(":") ? "[" + loopback.getHostAddress() + "]" : loopback.getHostAddress();

@@ -1,31 +1,20 @@
 package com.zergatul.cheatutils;
 
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.features.Features;
-import com.zergatul.cheatutils.font.SystemFonts;
-import com.zergatul.cheatutils.modules.Modules;
-import com.zergatul.cheatutils.modules.utilities.Profiles;
-import com.zergatul.cheatutils.web.WebServer;
+import com.zergatul.cheatutils.common.ModLifecycle;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
-public class ModMain implements ClientModInitializer {
-
-    public static final String MODID = "cheatutils";
-    public static final Logger LOGGER = LogManager.getLogger(ModMain.class);
+/** Runs inside the Minecraft constructor, before options are loaded. */
+public final class ModMain implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        FabricEvents.setup();
+        ClientChunkEvents.CHUNK_LOAD.register((level, chunk) -> Events.RawChunkLoaded.trigger(chunk));
+        ClientChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> Events.RawChunkUnloaded.trigger(chunk));
 
-        SystemFonts.initAsync();
-        Profiles.instance.init();
-        WebServer.instance.start();
-        Modules.registerKeyBindings();
-        Modules.register();
-        Features.register();
-        Events.RegisterKeyBindings.trigger(KeyBindingHelper::registerKeyBinding);
+        // Fabric has no event for this, this is early enough
+        ModLifecycle.registerKeyMappings(KeyBindingHelper::registerKeyBinding);
     }
 }

@@ -1,11 +1,14 @@
 package com.zergatul.cheatutils.modules.esp.block;
 
 import com.mojang.blaze3d.platform.GlStateManager;
+import com.zergatul.cheatutils.Constants;
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.common.Registries;
-import com.zergatul.cheatutils.concurrent.ClientTickEndExecutor;
-import com.zergatul.cheatutils.configs.BlockEspConfig;
-import com.zergatul.cheatutils.configs.ConfigStore;
+import com.zergatul.cheatutils.concurrent.ClientThread;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.SettingNotificationReason;
+import com.zergatul.cheatutils.configs.Settings;
+import com.zergatul.cheatutils.configs.modules.BlockEspConfig;
+import com.zergatul.cheatutils.configs.modules.BlockEspEntry;
 import com.zergatul.cheatutils.modules.esp.EspGlobal;
 import com.zergatul.cheatutils.modules.esp.block.web.*;
 import com.zergatul.cheatutils.modules.utilities.RenderUtilities;
@@ -16,35 +19,46 @@ import com.zergatul.cheatutils.scripting.ScriptActivation;
 import com.zergatul.cheatutils.scripting.ScriptType;
 import com.zergatul.cheatutils.scripting.workspace.ScriptRef;
 import com.zergatul.cheatutils.scripting.modules.BlockEspEvent;
-import com.zergatul.cheatutils.web.WebApiRegistry;
 import com.zergatul.cheatutils.scripting.types.BlockPosWrapper;
 import com.zergatul.cheatutils.utils.ColorUtils;
+import com.zergatul.cheatutils.web.WebApiRegistry;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
+import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.phys.Vec3;
 
+import java.awt.*;
 import java.util.*;
+import java.util.List;
 
 public class BlockEsp {
 
-    public static final BlockEsp instance = new BlockEsp();
+    public static final BlockEsp INSTANCE = new BlockEsp();
 
+    private final SettingHandle<BlockEspConfig> settings = Settings.get(BlockEspConfig.class);
     private final List<CustomBlockPosEntry> customEntries = new ArrayList<>();
     private final List<BlockPos> bbList = new ArrayList<>();
     private final List<BlockPos> tracerList = new ArrayList<>();
     private final List<BlockPos> overlayList = new ArrayList<>();
-    private final Map<BlockEspConfig, ScriptActivation<BlockEspConsumer>> scripts = new IdentityHashMap<>();
+    private final Map<Block, ScriptActivation<BlockEspConsumer>> scripts = new IdentityHashMap<>(); // client thread
+
     private boolean enabled = true;
 
     private BlockEsp() {
         Events.AfterRenderWorld.add(this::render);
+        settings.observe(this::onConfigChanged);
 
         WebApiRegistry.INSTANCE.register(new ConfigWebApi());
-        WebApiRegistry.INSTANCE.register(new ConfigWebApi.Add());
         WebApiRegistry.INSTANCE.register(new RescanWebApi());
         WebApiRegistry.INSTANCE.register(new BlockInfoWebApi());
         WebApiRegistry.INSTANCE.register(new BlockModelWebApi());
         WebApiRegistry.INSTANCE.register(new CodeWebApi());
+    }
+
+    public SettingHandle<BlockEspConfig> getSettings() {
+        return settings;
     }
 
     public boolean isEnabled() {
@@ -68,26 +82,60 @@ public class BlockEsp {
         customEntries.removeIf(e -> e.pos.equals(pos));
     }
 
-    public void setScript(BlockEspConfig config, @Nullable BlockEspConsumer script) {
-        // Have to run from the main thread, since BlockEsp module doesn't snapshot scripts
-        // and if update happens mid-frame it can cause NullReference exception.
-        ClientTickEndExecutor.instance.execute(() -> {
-            ScriptActivation<BlockEspConsumer> previous = scripts.remove(config);
-            if (previous != null) {
-                previous.deactivate();
+    public void setScript(BlockGroupKey key, @Nullable BlockEspConsumer script) {
+        ClientThread.assertCurrent();
+
+        List<Block> blocks = key.getBlocks();
+        List<ScriptActivation<BlockEspConsumer>> previous = new ArrayList<>();
+        for (Block block : blocks) {
+            ScriptActivation<BlockEspConsumer> activation = scripts.remove(block);
+            if (activation != null && !previous.contains(activation)) {
+                previous.add(activation);
+                activation.deactivate();
             }
-            if (script != null) {
-                String identifier = Registries.BLOCKS.getKey(config.blocks.stream().findFirst().orElseThrow()).toString();
-                scripts.put(config, new ScriptActivation<>(new ScriptRef(ScriptType.BLOCK_ESP, identifier), script));
+        }
+        if (script != null) {
+            ScriptActivation<BlockEspConsumer> activation = new ScriptActivation<>(new ScriptRef(ScriptType.BLOCK_ESP, key.toString()), script);
+            for (Block block : blocks) {
+                scripts.put(block, activation);
             }
-        });
+        }
     }
 
     public void clearScripts() {
-        ClientTickEndExecutor.instance.execute(() -> {
-            scripts.values().forEach(ScriptActivation::deactivate);
-            scripts.clear();
-        });
+        ClientThread.assertCurrent();
+
+        scripts.values().forEach(ScriptActivation::deactivate);
+        scripts.clear();
+    }
+
+    public void moveScript(BlockGroupKey oldKey, BlockGroupKey newKey) {
+        ClientThread.assertCurrent();
+
+        // all blocks should point to the same ScriptActivation instance
+        List<Block> oldBlocks = oldKey.getBlocks();
+        ScriptActivation<BlockEspConsumer> activation = scripts.get(oldBlocks.getFirst());
+        for (Block block : oldBlocks) {
+            scripts.remove(block);
+        }
+        if (activation != null) {
+            activation = activation.withRef(new ScriptRef(ScriptType.BLOCK_ESP, newKey.toString()));
+            for (Block block : newKey.getBlocks()) {
+                scripts.put(block, activation);
+            }
+        }
+    }
+
+    private void onConfigChanged(SettingNotificationReason reason, BlockEspConfig prev, BlockEspConfig curr) {
+        // Runs under the store lock, so calls are ordered. trackBlocks() only queues work for the block scanner.
+        Set<Block> blocks = new HashSet<>();
+        for (BlockEspEntry config : curr.entries()) {
+            for (Block block : config.blocks()) {
+                blocks.add(block);
+            }
+        }
+
+        BlockFinder.INSTANCE.trackBlocks(blocks);
     }
 
     private void render(RenderWorldLastEvent event) {
@@ -95,26 +143,21 @@ public class BlockEsp {
             return;
         }
 
+        ProfilerFiller profiler = Minecraft.getInstance().getProfiler();
+        profiler.push(Constants.MOD_ID + " : BlockEspRender");
+
         MainFrameBuffer.bind();
 
-        if (!customEntries.isEmpty()) {
-            final float shift = 0.01f;
-            Vec3 view = event.getCamera().getPosition();
-            Color3dRenderer renderer = RenderUtilities.instance.getColor3dRenderer();
-            renderer.begin();
-            for (CustomBlockPosEntry entry : customEntries) {
-                renderer.cuboid(
-                        (float) (entry.pos.getX() - view.x - shift),
-                        (float) (entry.pos.getY() - view.y - shift),
-                        (float) (entry.pos.getZ() - view.z - shift),
-                        (float) (entry.pos.getX() - view.x + 1 + shift),
-                        (float) (entry.pos.getY() - view.y + 1 + shift),
-                        (float) (entry.pos.getZ() - view.z + 1 + shift),
-                        ColorUtils.r(entry.color), ColorUtils.g(entry.color), ColorUtils.b(entry.color), ColorUtils.a(entry.color));
-            }
-            GlStateManager._depthMask(false);
-            renderer.end(event.getMvp());
-            GlStateManager._depthMask(true);
+        renderCustomEntries(event);
+        renderConfiguredEntries(event);
+
+        profiler.pop();
+    }
+
+    private void renderConfiguredEntries(RenderWorldLastEvent event) {
+        BlockEspConfig currentConfig = settings.get();
+        if (currentConfig.entries().isEmpty()) {
+            return;
         }
 
         Vec3 playerPos = event.getPlayerPos();
@@ -122,150 +165,165 @@ public class BlockEsp {
         double playerY = playerPos.y;
         double playerZ = playerPos.z;
 
-        Vec3 tracerCenter = event.getTracerCenter();
-        double tracerX = tracerCenter.x;
-        double tracerY = tracerCenter.y;
-        double tracerZ = tracerCenter.z;
+        GroupLineRenderer lineRenderer = RenderUtilities.INSTANCE.getGroupLineRenderer();
+        GroupThickLineRenderer thickLineRenderer = RenderUtilities.INSTANCE.getGroupThickLineRenderer();
+        BlockOverlayRenderer overlayRenderer = RenderUtilities.INSTANCE.getBlockOverlayRenderer();
 
-        GroupLineRenderer lineRenderer = RenderUtilities.instance.getGroupLineRenderer();
-        GroupThickLineRenderer thickLineRenderer = RenderUtilities.instance.getGroupThickLineRenderer();
-        BlockOverlayRenderer overlayRenderer = RenderUtilities.instance.getBlockOverlayRenderer();
-
-        for (BlockEspConfig config : ConfigStore.instance.getConfig().blocks.getBlockConfigs()) {
-            if (!config.enabled) {
-                continue;
-            }
-
-            Set<BlockPos> set = BlockFinder.instance.blocks.get(config);
-            if (set == null || set.isEmpty()) {
+        for (BlockEspEntry config : currentConfig.entries()) {
+            if (!config.enabled()) {
                 continue;
             }
 
             double tracerMaxDistanceSqr = config.getTracerMaxDistanceSqr();
-            double outlineMaxDistanceSqr = config.getOutlineMaxDistanceSqr();
+            double boundingBoxMaxDistanceSqr = config.getBoundingBoxMaxDistanceSqr();
             double overlayMaxDistanceSqr = config.getOverlayMaxDistanceSqr();
 
             bbList.clear();
             tracerList.clear();
             overlayList.clear();
 
-            ScriptActivation<BlockEspConsumer> script = scripts.get(config);
-            if (config.scriptEnabled && script != null && script.isActive()) {
-                BlockScriptResult result = new BlockScriptResult();
-                BlockEspEvent blockEspEvent = new BlockEspEvent(result);
-                for (BlockPos pos : set) {
-                    double dx = pos.getX() - playerX;
-                    double dy = pos.getY() - playerY;
-                    double dz = pos.getZ() - playerZ;
-                    double distanceSqr = dx * dx + dy * dy + dz * dz;
-
-                    if (distanceSqr >= outlineMaxDistanceSqr && distanceSqr >= tracerMaxDistanceSqr && distanceSqr >= overlayMaxDistanceSqr) {
+            for (Block block : config.blocks()) {
+                ScriptActivation<BlockEspConsumer> script = scripts.get(block);
+                if (config.scriptEnabled() && script != null && script.isActive()) {
+                    BlockScriptResult result = new BlockScriptResult();
+                    BlockEspEvent blockEspEvent = new BlockEspEvent(result);
+                    Set<BlockPos> positions = BlockFinder.INSTANCE.getPositons(block);
+                    if (positions == null) {
                         continue;
                     }
+                    for (BlockPos pos : positions) {
+                        double dx = pos.getX() - playerX;
+                        double dy = pos.getY() - playerY;
+                        double dz = pos.getZ() - playerZ;
+                        double distanceSqr = dx * dx + dy * dy + dz * dz;
 
-                    result.reset();
-                    if (!script.run("block rendering", () -> script.program.accept(new BlockPosWrapper(pos), blockEspEvent))) {
-                        // Discard partial scripted output; normal configured visuals resume next frame.
-                        bbList.clear();
-                        tracerList.clear();
-                        overlayList.clear();
-                        break;
+                        if (distanceSqr >= boundingBoxMaxDistanceSqr && distanceSqr >= tracerMaxDistanceSqr && distanceSqr >= overlayMaxDistanceSqr) {
+                            continue;
+                        }
+
+                        result.reset();
+                        if (!script.run("block rendering", () -> script.program.accept(new BlockPosWrapper(pos), blockEspEvent))) {
+                            // Discard partial scripted output; normal configured visuals resume next frame.
+                            bbList.clear();
+                            tracerList.clear();
+                            overlayList.clear();
+                            break;
+                        }
+
+                        if (distanceSqr < boundingBoxMaxDistanceSqr && result.shouldDrawOutline(config.drawBoundingBox())) {
+                            bbList.add(pos);
+                        }
+
+                        if (distanceSqr < tracerMaxDistanceSqr && result.shouldDrawTracer(config.drawTracers())) {
+                            tracerList.add(pos);
+                        }
+
+                        if (distanceSqr < overlayMaxDistanceSqr && result.shouldDrawOverlay(config.drawOverlay())) {
+                            overlayList.add(pos);
+                        }
                     }
-
-                    if (distanceSqr < outlineMaxDistanceSqr && result.shouldDrawOutline(config.drawOutline)) {
-                        bbList.add(pos);
+                } else {
+                    Set<BlockPos> positions = BlockFinder.INSTANCE.getPositons(block);
+                    if (positions == null) {
+                        continue;
                     }
+                    for (BlockPos pos : positions) {
+                        double dx = pos.getX() - playerX;
+                        double dy = pos.getY() - playerY;
+                        double dz = pos.getZ() - playerZ;
+                        double distanceSqr = dx * dx + dy * dy + dz * dz;
 
-                    if (distanceSqr < tracerMaxDistanceSqr && result.shouldDrawTracer(config.drawTracers)) {
-                        tracerList.add(pos);
-                    }
+                        if (config.drawBoundingBox() && distanceSqr < boundingBoxMaxDistanceSqr) {
+                            bbList.add(pos);
+                        }
 
-                    if (distanceSqr < overlayMaxDistanceSqr && result.shouldDrawOverlay(config.drawOverlay)) {
-                        overlayList.add(pos);
-                    }
-                }
-            } else {
-                for (BlockPos pos : set) {
-                    double dx = pos.getX() - playerX;
-                    double dy = pos.getY() - playerY;
-                    double dz = pos.getZ() - playerZ;
-                    double distanceSqr = dx * dx + dy * dy + dz * dz;
+                        if (config.drawTracers() && distanceSqr < tracerMaxDistanceSqr) {
+                            tracerList.add(pos);
+                        }
 
-                    if (config.drawOutline && distanceSqr < outlineMaxDistanceSqr) {
-                        bbList.add(pos);
-                    }
-
-                    if (config.drawTracers && distanceSqr < tracerMaxDistanceSqr) {
-                        tracerList.add(pos);
-                    }
-
-                    if (config.drawOverlay && distanceSqr < overlayMaxDistanceSqr) {
-                        overlayList.add(pos);
+                        if (config.drawOverlay() && distanceSqr < overlayMaxDistanceSqr) {
+                            overlayList.add(pos);
+                        }
                     }
                 }
             }
 
             if (!bbList.isEmpty()) {
-                final int lineWidth = config.outlineWidth;
-                CuboidRenderer renderer;
-                if (lineWidth == 1) {
-                    lineRenderer.begin(event);
-                    renderer = lineRenderer;
-                } else {
-                    thickLineRenderer.begin(event, lineWidth);
-                    renderer = thickLineRenderer;
-                }
-
-                for (BlockPos pos : bbList) {
-                    double x = pos.getX();
-                    double y = pos.getY();
-                    double z = pos.getZ();
-                    renderer.cuboid(x, y, z, x + 1, y + 1, z + 1);
-                }
-
-                if (lineWidth == 1) {
-                    lineRenderer.end(config.outlineColor);
-                } else {
-                    thickLineRenderer.end(config.outlineColor);
-                }
+                renderBoundingBoxes(lineRenderer, thickLineRenderer, (float) config.boundingBoxWidth(), config.boundingBoxColor(), event);
             }
 
             if (!tracerList.isEmpty()) {
-                final int lineWidth = config.tracerWidth;
-                SimpleLineRenderer renderer;
-                if (lineWidth == 1) {
-                    lineRenderer.begin(event);
-                    renderer = lineRenderer;
-                } else {
-                    thickLineRenderer.begin(event, lineWidth);
-                    renderer = thickLineRenderer;
-                }
-
-                for (BlockPos pos : tracerList) {
-                    renderer.line(
-                            tracerX, tracerY, tracerZ,
-                            pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
-                }
-
-                if (lineWidth == 1) {
-                    lineRenderer.end(config.tracerColor);
-                } else {
-                    thickLineRenderer.end(config.tracerColor);
-                }
+                renderTracers(lineRenderer, thickLineRenderer, (float) config.tracerWidth(), config.tracerColor(), event);
             }
 
             if (!overlayList.isEmpty()) {
-                overlayRenderer.begin(event);
-                for (BlockPos pos: overlayList) {
-                    renderOverlay(overlayRenderer, pos);
-                }
-                overlayRenderer.end(
-                        config.overlayColor.getRed() / 255f,
-                        config.overlayColor.getGreen() / 255f,
-                        config.overlayColor.getBlue() / 255f,
-                        config.overlayColor.getAlpha() / 255f);
+                renderOverlay(overlayRenderer, config.overlayColor(), event);
             }
         }
+    }
+
+    private void renderBoundingBoxes(GroupLineRenderer lineRenderer, GroupThickLineRenderer thickLineRenderer, float width, Color color, RenderWorldLastEvent event) {
+        CuboidRenderer renderer;
+        if (width == 1) {
+            lineRenderer.begin(event);
+            renderer = lineRenderer;
+        } else {
+            thickLineRenderer.begin(event, width);
+            renderer = thickLineRenderer;
+        }
+
+        for (BlockPos pos : bbList) {
+            double x = pos.getX();
+            double y = pos.getY();
+            double z = pos.getZ();
+            renderer.cuboid(x, y, z, x + 1, y + 1, z + 1);
+        }
+
+        if (width == 1) {
+            lineRenderer.end(color);
+        } else {
+            thickLineRenderer.end(color);
+        }
+    }
+
+    private void renderTracers(GroupLineRenderer lineRenderer, GroupThickLineRenderer thickLineRenderer, float width, Color color, RenderWorldLastEvent event) {
+        Vec3 tracerCenter = event.getTracerCenter();
+        double tracerX = tracerCenter.x;
+        double tracerY = tracerCenter.y;
+        double tracerZ = tracerCenter.z;
+
+        SimpleLineRenderer renderer;
+        if (width == 1) {
+            lineRenderer.begin(event);
+            renderer = lineRenderer;
+        } else {
+            thickLineRenderer.begin(event, width);
+            renderer = thickLineRenderer;
+        }
+
+        for (BlockPos pos : tracerList) {
+            renderer.line(
+                    tracerX, tracerY, tracerZ,
+                    pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+        }
+
+        if (width == 1) {
+            lineRenderer.end(color);
+        } else {
+            thickLineRenderer.end(color);
+        }
+    }
+
+    private void renderOverlay(BlockOverlayRenderer renderer, Color color, RenderWorldLastEvent event) {
+        renderer.begin(event);
+        for (BlockPos pos : overlayList) {
+            renderOverlay(renderer, pos);
+        }
+        renderer.end(
+                color.getRed() / 255f,
+                color.getGreen() / 255f,
+                color.getBlue() / 255f,
+                color.getAlpha() / 255f);
     }
 
     private void renderOverlay(BlockOverlayRenderer renderer, BlockPos pos) {
@@ -317,6 +375,28 @@ public class BlockEsp {
                 x2, y2, z2,
                 x1, y2, z2,
                 x1, y1, z2);
+    }
+
+    private void renderCustomEntries(RenderWorldLastEvent event) {
+        if (!customEntries.isEmpty()) {
+            final float shift = 0.01f;
+            Vec3 cameraPos = event.getCamera().getPosition();
+            Color3dRenderer renderer = RenderUtilities.INSTANCE.getColor3dRenderer();
+            renderer.begin();
+            for (CustomBlockPosEntry entry : customEntries) {
+                renderer.cuboid(
+                        (float) (entry.pos.getX() - cameraPos.x - shift),
+                        (float) (entry.pos.getY() - cameraPos.y - shift),
+                        (float) (entry.pos.getZ() - cameraPos.z - shift),
+                        (float) (entry.pos.getX() - cameraPos.x + 1 + shift),
+                        (float) (entry.pos.getY() - cameraPos.y + 1 + shift),
+                        (float) (entry.pos.getZ() - cameraPos.z + 1 + shift),
+                        ColorUtils.r(entry.color), ColorUtils.g(entry.color), ColorUtils.b(entry.color), ColorUtils.a(entry.color));
+            }
+            GlStateManager._depthMask(false);
+            renderer.end(event.getMvp());
+            GlStateManager._depthMask(true);
+        }
     }
 
     public static class BlockScriptResult {

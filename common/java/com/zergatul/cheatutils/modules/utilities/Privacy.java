@@ -1,9 +1,10 @@
 package com.zergatul.cheatutils.modules.utilities;
 
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.PrivacyConfig;
+import com.zergatul.cheatutils.Constants;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.Settings;
+import com.zergatul.cheatutils.configs.modules.PrivacyConfig;
 import com.zergatul.cheatutils.modules.Module;
-import com.zergatul.cheatutils.web.SimpleModuleConfigWebApi;
 import com.zergatul.cheatutils.web.WebApiRegistry;
 import com.zergatul.cheatutils.wrappers.ModEnvironment;
 import net.minecraft.ChatFormatting;
@@ -21,20 +22,24 @@ import java.util.function.Consumer;
 
 public class Privacy implements Module {
 
-    public static final Privacy instance = new Privacy();
+    public static final Privacy INSTANCE = new Privacy();
 
-    public static final String EXPLOIT_PREVENTER_MOD_ID = "exploitpreventer";
+    private final SettingHandle<PrivacyConfig> settings = Settings.get(PrivacyConfig.class);
 
     private Privacy() {
-        WebApiRegistry.INSTANCE.register(new WebApi());
+        WebApiRegistry.INSTANCE.register("privacy", settings, PrivacyConfig.class);
+    }
+
+    public SettingHandle<PrivacyConfig> getSettings() {
+        return settings;
     }
 
     public boolean shouldDisconnectOnTranslationExploit(PrivacyConfig config) {
-        return config.disconnectOnTranslationExploit && !ModEnvironment.hasMod(EXPLOIT_PREVENTER_MOD_ID);
+        return config.disconnectOnTranslationExploit() && !ModEnvironment.hasMod(Constants.EXPLOIT_PREVENTER_MOD_ID);
     }
 
     public boolean shouldDisconnectOnMaliciousResourcePack(PrivacyConfig config) {
-        return config.disconnectOnMaliciousResourcePackBehavior && !ModEnvironment.hasMod(EXPLOIT_PREVENTER_MOD_ID);
+        return config.disconnectOnMaliciousResourcePackBehavior() && !ModEnvironment.hasMod(Constants.EXPLOIT_PREVENTER_MOD_ID);
     }
 
     public Optional<Component> checkExploitable(SignText text) {
@@ -88,7 +93,6 @@ public class Privacy implements Module {
                     }
                 }
             }
-
             return Optional.of(
                     Component.literal("")
                             .append(Component.literal("Server attempted to extract translatable key [").withStyle(ChatFormatting.WHITE))
@@ -153,23 +157,6 @@ public class Privacy implements Module {
                 checked.add(key);
                 keybindConsumer.accept(keybind);
             }
-        }
-    }
-
-    private static final class WebApi extends SimpleModuleConfigWebApi<PrivacyConfig> {
-
-        public WebApi() {
-            super("privacy", PrivacyConfig.class);
-        }
-
-        @Override
-        protected PrivacyConfig getConfig() {
-            return ConfigStore.instance.getConfig().privacyConfig;
-        }
-
-        @Override
-        protected void setConfig(PrivacyConfig config) {
-            ConfigStore.instance.getConfig().privacyConfig = config;
         }
     }
 }

@@ -1,6 +1,6 @@
 package com.zergatul.cheatutils.features.web;
 
-import com.zergatul.cheatutils.ModMain;
+import com.zergatul.cheatutils.Constants;
 import com.zergatul.cheatutils.web.WebApiBase;
 import com.zergatul.cheatutils.web.WebApiRegistry;
 import com.zergatul.cheatutils.wrappers.ModEnvironment;
@@ -23,7 +23,7 @@ public class GeneralInformationWebApi extends WebApiBase {
     public String get() throws Throwable {
         String gameVersion = "Minecraft: " + SharedConstants.getCurrentVersion().getName();
         String modLoaderVersion = ModEnvironment.getModLoader() + ": " + ModEnvironment.getModLoaderVersion();
-        String modVersion = ModMain.MODID + ": " + ModEnvironment.getModVersion();
+        String modVersion = Constants.MOD_ID + ": " + ModEnvironment.getModVersion();
         String modCount = "Mods: " + ModEnvironment.getModCount();
         Response response = new Response(gameVersion, modLoaderVersion, modVersion, modCount);
         return gson.toJson(response);

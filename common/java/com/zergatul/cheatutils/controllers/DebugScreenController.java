@@ -17,7 +17,7 @@ public class DebugScreenController {
     }
 
     public void onGetGameInformation(List<String> list) {
-        ProfilerSingleThreadExecutor executor = BlockEventsProcessor.instance.getExecutor();
+        ProfilerSingleThreadExecutor executor = BlockEventsProcessor.INSTANCE.getExecutor();
 
         list.add("");
         list.add("Cheat Utils");
@@ -28,10 +28,10 @@ public class DebugScreenController {
                 executor.getRejected(),
                 format.format(executor.getBusyPercentage()) + "%"));
 
-        FreeCam.instance.onRenderDebugScreenLeft(list);
+        FreeCam.INSTANCE.onRenderDebugScreenLeft(list);
     }
 
     public void onGetSystemInformation(List<String> list) {
-        FreeCam.instance.onDebugScreenGetSystemInformation(list);
+        FreeCam.INSTANCE.onDebugScreenGetSystemInformation(list);
     }
 }

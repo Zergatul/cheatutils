@@ -1,11 +1,12 @@
 package com.zergatul.cheatutils.gametest;
 
-import com.zergatul.cheatutils.configs.Config;
-import com.zergatul.cheatutils.configs.ConfigStore;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.modules.AutoToolConfig;
 import com.zergatul.cheatutils.gametest.api.FabricClientGameTest;
 import com.zergatul.cheatutils.gametest.api.context.ClientGameTestContext;
 import com.zergatul.cheatutils.gametest.api.context.TestSingleplayerContext;
 import com.zergatul.cheatutils.gametest.utility.GameTestDiagnostics;
+import com.zergatul.cheatutils.modules.automation.AutoTool;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
@@ -28,8 +29,8 @@ public class AutoToolContinueDestroyGameTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
-        Config config = context.computeOnClient(mc -> ConfigStore.instance.getConfig());
-        boolean previous = context.computeOnClient(mc -> config.autoTool.enabled);
+        SettingHandle<AutoToolConfig> settings = AutoTool.INSTANCE.getSettings();
+        AutoToolConfig previous = settings.get();
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getClientWorld().waitForChunksRender();
@@ -43,7 +44,7 @@ public class AutoToolContinueDestroyGameTest implements FabricClientGameTest {
             });
 
             diagnostics.step("prepare", () -> {
-                context.runOnClient(mc -> config.autoTool.enabled = false);
+                context.runOnClient(mc -> settings.set(AutoToolConfig.defaults()));
                 context.getInput().lookAt(target);
                 context.waitFor(mc -> mc.hitResult instanceof BlockHitResult hit
                         && hit.getBlockPos().equals(target)
@@ -59,7 +60,7 @@ public class AutoToolContinueDestroyGameTest implements FabricClientGameTest {
                         if (context.computeOnClient(mc -> mc.player.getInventory().selected) != 0) {
                             throw new AssertionError("Auto Tool changed the slot while disabled");
                         }
-                        context.runOnClient(mc -> config.autoTool.enabled = true);
+                        context.runOnClient(mc -> settings.update(c -> c.withEnabled(true)));
                         context.waitTicks(2);
                         int slot = context.computeOnClient(mc -> mc.player.getInventory().selected);
                         diagnostics.record("slotAfterEnable", slot);
@@ -81,7 +82,7 @@ public class AutoToolContinueDestroyGameTest implements FabricClientGameTest {
                 }
             });
         } finally {
-            context.runOnClient(mc -> config.autoTool.enabled = previous);
+            context.runOnClient(mc -> settings.set(previous));
         }
     }
 }

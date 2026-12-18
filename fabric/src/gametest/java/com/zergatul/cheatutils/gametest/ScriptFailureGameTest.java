@@ -1,14 +1,16 @@
 package com.zergatul.cheatutils.gametest;
 
-import com.zergatul.cheatutils.configs.Config;
-import com.zergatul.cheatutils.configs.ConfigStore;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.modules.EventsScriptingConfig;
 import com.zergatul.cheatutils.gametest.api.FabricClientGameTest;
 import com.zergatul.cheatutils.gametest.api.context.ClientGameTestContext;
 import com.zergatul.cheatutils.gametest.api.context.TestSingleplayerContext;
 import com.zergatul.cheatutils.gametest.utility.GameTestDiagnostics;
+import com.zergatul.cheatutils.modules.scripting.EventsScripting;
 import com.zergatul.cheatutils.scripting.Root;
 import com.zergatul.cheatutils.scripting.ScriptRuntimeFailureHandler;
 import com.zergatul.cheatutils.scripting.ScriptType;
+import com.zergatul.cheatutils.scripting.workspace.ScriptRef;
 import com.zergatul.cheatutils.scripting.workspace.ScriptSaveResult;
 import com.zergatul.cheatutils.scripting.workspace.ScriptWorkspace;
 
@@ -25,24 +27,22 @@ public class ScriptFailureGameTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
-        Config config = context.computeOnClient(mc -> ConfigStore.instance.getConfig());
-        String previousCode = context.computeOnClient(mc -> config.eventsScriptingConfig.code);
-        boolean previousEnabled = context.computeOnClient(mc -> config.eventsScriptingConfig.enabled);
+        SettingHandle<EventsScriptingConfig> settings = EventsScripting.INSTANCE.getSettings();
+        EventsScriptingConfig previous = settings.get();
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getClientWorld().waitForChunksRender();
 
             diagnostics.step("events runtime failure is reported once", () -> {
-                context.runOnClient(mc -> config.eventsScriptingConfig.enabled = true);
-                long before = context.computeOnClient(mc -> ScriptRuntimeFailureHandler.instance.getNotificationHistory().latestId());
-                ScriptSaveResult result = context.computeOnClient(mc -> ScriptWorkspace.INSTANCE.get(ScriptType.EVENTS)
-                        .save(null, "events.onTickEnd(() => { int zero = 0; int value = 5 / zero; });"));
+                context.runOnClient(mc -> settings.update(c -> c.withEnabled(true)));
+                long before = context.computeOnClient(mc -> ScriptRuntimeFailureHandler.INSTANCE.getNotificationHistory().latestId());
+                ScriptSaveResult result = context.computeOnClient(mc -> ScriptWorkspace.INSTANCE.save(new ScriptRef(ScriptType.EVENTS), "events.onTickEnd(() => { int zero = 0; int value = 5 / zero; });"));
                 if (!result.isSuccess()) {
                     throw new AssertionError("Events script failed to compile: " + result.getDiagnostics());
                 }
                 context.waitTicks(20);
                 ScriptRuntimeFailureHandler.NotificationHistory history =
-                        context.computeOnClient(mc -> ScriptRuntimeFailureHandler.instance.getNotificationHistory());
+                        context.computeOnClient(mc -> ScriptRuntimeFailureHandler.INSTANCE.getNotificationHistory());
                 long count = history.latestId() - before;
                 diagnostics.record("notifications", count);
                 if (count != 1) {
@@ -54,7 +54,7 @@ public class ScriptFailureGameTest implements FabricClientGameTest {
                     throw new AssertionError("Unexpected notification " + notification);
                 }
                 diagnostics.screenshot("crash-toast");
-                context.runOnClient(mc -> ScriptWorkspace.INSTANCE.get(ScriptType.EVENTS).save(null, ""));
+                context.runOnClient(mc -> ScriptWorkspace.INSTANCE.save(new ScriptRef(ScriptType.EVENTS), ""));
             });
 
             diagnostics.step("ui.toastMessage shows a custom toast", () -> {
@@ -73,8 +73,8 @@ public class ScriptFailureGameTest implements FabricClientGameTest {
             });
         } finally {
             context.runOnClient(mc -> {
-                ScriptWorkspace.INSTANCE.get(ScriptType.EVENTS).save(null, previousCode);
-                config.eventsScriptingConfig.enabled = previousEnabled;
+                ScriptWorkspace.INSTANCE.save(new ScriptRef(ScriptType.EVENTS), previous.code());
+                settings.set(previous);
             });
         }
     }

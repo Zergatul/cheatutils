@@ -43,6 +43,11 @@ public class RegistriesWrapper {
         }
 
         @Override
+        public ResourceLocation getDefaultKey() {
+            return registry.getDefaultKey();
+        }
+
+        @Override
         public Collection<T> getValues() {
             return registry.keySet().stream().map(this::getValue).toList();
         }
@@ -58,6 +63,11 @@ public class RegistriesWrapper {
         @Override
         public T getValue(ResourceLocation id) {
             return registry.get(id);
+        }
+
+        @Override
+        public ResourceLocation getDefaultKey() {
+            return null;
         }
 
         @Override

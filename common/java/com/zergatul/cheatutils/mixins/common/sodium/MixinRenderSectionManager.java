@@ -20,7 +20,7 @@ public abstract class MixinRenderSectionManager {
             int y,
             int z
     ) {
-        Schematica schematica = Schematica.instance;
+        Schematica schematica = Schematica.INSTANCE;
         return section.hasOnlyAir() && (!schematica.isBlockRenderingEnabled() || !schematica.hasBlocksAtSection(x, y, z));
     }
 }

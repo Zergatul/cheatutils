@@ -12,7 +12,7 @@ public abstract class MixinKeyMapping implements IForgeKeyMapping {
     // 1.21.1: Forge 52 has no IForgeKeyMapping.isActive(), isActiveAndMatches checks the context directly
     @Override
     public boolean isActiveAndMatches(InputConstants.Key keyCode) {
-        if (InvMove.instance.shouldIgnoreForgeKeyContext((KeyMapping) (Object) this)) {
+        if (InvMove.INSTANCE.shouldIgnoreForgeKeyContext((KeyMapping) (Object) this)) {
             return keyCode != InputConstants.UNKNOWN && keyCode.equals(this.getKey());
         } else {
             return IForgeKeyMapping.super.isActiveAndMatches(keyCode);
@@ -21,7 +21,7 @@ public abstract class MixinKeyMapping implements IForgeKeyMapping {
 
     @Override
     public boolean isConflictContextAndModifierActive() {
-        if (InvMove.instance.shouldIgnoreForgeKeyContext((KeyMapping) (Object) this)) {
+        if (InvMove.INSTANCE.shouldIgnoreForgeKeyContext((KeyMapping) (Object) this)) {
             return true;
         } else {
             return IForgeKeyMapping.super.isConflictContextAndModifierActive();

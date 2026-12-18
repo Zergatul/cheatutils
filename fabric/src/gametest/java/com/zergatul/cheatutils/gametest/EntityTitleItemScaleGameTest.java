@@ -1,12 +1,16 @@
 package com.zergatul.cheatutils.gametest;
 
-import com.zergatul.cheatutils.configs.Config;
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.EntityEspConfig;
+import com.zergatul.cheatutils.collections.ImmutableList;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.modules.EntityEspConfig;
+import com.zergatul.cheatutils.configs.modules.EntityEspEntry;
+import com.zergatul.cheatutils.configs.modules.EntityTitleConfig;
 import com.zergatul.cheatutils.gametest.api.FabricClientGameTest;
 import com.zergatul.cheatutils.gametest.api.context.ClientGameTestContext;
 import com.zergatul.cheatutils.gametest.api.context.TestSingleplayerContext;
 import com.zergatul.cheatutils.gametest.utility.GameTestDiagnostics;
+import com.zergatul.cheatutils.modules.esp.EntityTitle;
+import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.phys.Vec3;
 
@@ -30,22 +34,29 @@ public class EntityTitleItemScaleGameTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
-        Config config = context.computeOnClient(mc -> ConfigStore.instance.getConfig());
-        int previousItemScale = context.computeOnClient(mc -> config.entityTitleConfig.itemScale);
-        EntityEspConfig zombieEsp = EntityEspConfig.createDefault(Zombie.class);
+        SettingHandle<EntityEspConfig> espSettings = EntityEsp.INSTANCE.getSettings();
+        SettingHandle<EntityTitleConfig> titleSettings = EntityTitle.INSTANCE.getSettings();
+        EntityEspConfig previousEsp = espSettings.get();
+        EntityTitleConfig previousTitle = titleSettings.get();
 
         try (TestSingleplayerContext world = context.worldBuilder().adjustSettings(s -> s.setAllowCommands(true)).create()) {
             world.getClientWorld().waitForChunksRender();
-            run(context, diagnostics, world, config, zombieEsp);
+            run(context, diagnostics, world, espSettings, titleSettings);
         } finally {
             context.runOnClient(mc -> {
-                config.entityTitleConfig.itemScale = previousItemScale;
-                config.entities.remove(zombieEsp);
+                espSettings.set(previousEsp);
+                titleSettings.set(previousTitle);
             });
         }
     }
 
-    private void run(ClientGameTestContext context, GameTestDiagnostics diagnostics, TestSingleplayerContext world, Config config, EntityEspConfig zombieEsp) {
+    private void run(
+            ClientGameTestContext context,
+            GameTestDiagnostics diagnostics,
+            TestSingleplayerContext world,
+            SettingHandle<EntityEspConfig> espSettings,
+            SettingHandle<EntityTitleConfig> titleSettings
+    ) {
         diagnostics.step("setup", () -> {
             // zombies burn in daylight
             world.getServer().runCommand("time set midnight");
@@ -57,12 +68,13 @@ public class EntityTitleItemScaleGameTest implements FabricClientGameTest {
                     pos.x + 2.5, pos.y, pos.z - 5));
             context.waitFor(mc -> !mc.level.getEntitiesOfClass(Zombie.class, mc.player.getBoundingBox().inflate(10)).isEmpty());
             context.runOnClient(mc -> {
-                zombieEsp.enabled = true;
-                zombieEsp.drawTracers = false;
-                zombieEsp.drawTitles = true;
-                zombieEsp.showEquippedItems = true;
-                config.entities.add(zombieEsp);
-                config.entityTitleConfig.itemScale = 0;
+                espSettings.set(EntityEspConfig.defaults().withEntries(ImmutableList.from(
+                        EntityEspEntry.defaults(Zombie.class)
+                                .withEnabled(true)
+                                .withDrawTracers(false)
+                                .withDrawTitles(true)
+                                .withShowEquippedItems(true))));
+                titleSettings.update(c -> c.withItemScale(0));
             });
             context.getInput().lookAt(180, 10);
             world.getClientWorld().waitForChunksRender();
@@ -72,7 +84,7 @@ public class EntityTitleItemScaleGameTest implements FabricClientGameTest {
 
         for (int itemScale : new int[] { 0, 8, 1 }) {
             diagnostics.step("item scale " + itemScale, () -> {
-                context.runOnClient(mc -> config.entityTitleConfig.itemScale = itemScale);
+                context.runOnClient(mc -> titleSettings.update(c -> c.withItemScale(itemScale)));
                 context.waitTicks(5);
                 diagnostics.screenshot(itemScale == 0 ? "item-scale-default" : "item-scale-" + itemScale);
             });

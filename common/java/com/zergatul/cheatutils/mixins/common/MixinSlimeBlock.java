@@ -1,6 +1,6 @@
 package com.zergatul.cheatutils.mixins.common;
 
-import com.zergatul.cheatutils.configs.ConfigStore;
+import com.zergatul.cheatutils.modules.hacks.Movement;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
@@ -47,7 +47,7 @@ public abstract class MixinSlimeBlock extends HalfTransparentBlock {
 
     @Override
     public float getFriction() {
-        if (ConfigStore.instance.getConfig().movementHackConfig.disableSlimePhysics) {
+        if (Movement.INSTANCE.getSettings().get().disableSlimePhysics()) {
             return 0.6F;
         } else {
             return super.getFriction();
@@ -57,6 +57,6 @@ public abstract class MixinSlimeBlock extends HalfTransparentBlock {
     private boolean shouldFallback(Entity entity) {
         return entity.level().isClientSide &&
                 Minecraft.getInstance().player == entity &&
-                ConfigStore.instance.getConfig().movementHackConfig.disableSlimePhysics;
+                Movement.INSTANCE.getSettings().get().disableSlimePhysics();
     }
 }

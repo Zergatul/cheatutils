@@ -26,8 +26,8 @@ public abstract class MixinKeyboardHandler {
         if (handle == this.minecraft.getWindow().getWindow() && action != 0) {
             InputConstants.Key key = InputConstants.getKey(keyCode, scanCode);
             // 1.21.1: no keyDebugModifier, F3 is hard-coded in KeyboardHandler
-            if (this.minecraft.screen != null && InvMove.instance.shouldPassEvents(this.minecraft.screen)) {
-                if (InvMove.instance.isContainerScreenKey(key)) {
+            if (this.minecraft.screen != null && InvMove.INSTANCE.shouldPassEvents(this.minecraft.screen)) {
+                if (InvMove.INSTANCE.isContainerScreenKey(key)) {
                     return;
                 }
                 KeyMapping.set(key, true);

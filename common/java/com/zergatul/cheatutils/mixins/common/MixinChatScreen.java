@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.mixins.common;
 
-import com.zergatul.cheatutils.configs.ConfigStore;
+import com.zergatul.cheatutils.configs.modules.ChatUtilitiesConfig;
+import com.zergatul.cheatutils.modules.utilities.ChatUtilities;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -21,7 +22,8 @@ public abstract class MixinChatScreen {
 
     @Redirect(method = "keyPressed", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;setScreen(Lnet/minecraft/client/gui/screens/Screen;)V", ordinal = 1))
     private void onSendChatMessageCloseChat(Minecraft mc, Screen screen) {
-        if (ConfigStore.instance.getConfig().chatUtilitiesConfig.dontCloseChatOnEnter) {
+        ChatUtilitiesConfig config = ChatUtilities.INSTANCE.getSettings().get();
+        if (config.dontCloseChatOnEnter()) {
             if (this.input.getValue().isEmpty()) {
                 mc.setScreen(screen);
             } else {

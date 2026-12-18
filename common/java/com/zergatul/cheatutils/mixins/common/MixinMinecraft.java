@@ -1,13 +1,15 @@
 package com.zergatul.cheatutils.mixins.common;
 
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.PerformanceConfig;
+import com.zergatul.cheatutils.configs.modules.PerformanceConfig;
+import com.zergatul.cheatutils.configs.modules.UserNameConfig;
 import com.zergatul.cheatutils.modules.automation.VillagerRoller;
 import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
 import com.zergatul.cheatutils.modules.hacks.AirPlace;
 import com.zergatul.cheatutils.modules.hacks.InvMove;
 import com.zergatul.cheatutils.modules.scripting.BlockAutomation;
+import com.zergatul.cheatutils.modules.utilities.UserName;
+import com.zergatul.cheatutils.modules.visuals.Performance;
 import com.zergatul.mixin.WrapInvocationInsideIfCondition;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ReceivingLevelScreen;
@@ -38,9 +40,6 @@ public abstract class MixinMinecraft {
     public abstract boolean isWindowActive();
 
     @Shadow
-    protected abstract void continueAttack(boolean p_91387_);
-
-    @Shadow
     public abstract boolean isGameLoadFinished();
 
 
@@ -58,7 +57,7 @@ public abstract class MixinMinecraft {
 
     @Inject(at = @At("HEAD"), method = "shouldEntityAppearGlowing(Lnet/minecraft/world/entity/Entity;)Z", cancellable = true)
     public void onShouldEntityAppearGlowing(Entity entity, CallbackInfoReturnable<Boolean> info) {
-        if (EntityEsp.instance.shouldEntityGlow(entity)) {
+        if (EntityEsp.INSTANCE.shouldEntityHaveOutline(entity)) {
             info.setReturnValue(true);
             info.cancel();
         }
@@ -81,16 +80,17 @@ public abstract class MixinMinecraft {
 
     @Inject(at = @At("RETURN"), method = "createTitle()Ljava/lang/String;", cancellable = true)
     private void onCreateTitle(CallbackInfoReturnable<String> info) {
-        if (ConfigStore.instance.getConfig().userNameConfig.showNameInTitle) {
+        UserNameConfig config = UserName.INSTANCE.getSettings().get();
+        if (config.showNameInTitle()) {
             info.setReturnValue(Minecraft.getInstance().getUser().getName() + " - " + info.getReturnValue());
         }
     }
 
     @Inject(at = @At("HEAD"), method = "getFramerateLimit()I", cancellable = true)
     private void onGetFramerateLimit(CallbackInfoReturnable<Integer> info) {
-        PerformanceConfig config = ConfigStore.instance.getConfig().performanceConfig;
-        if (config.limitBackgroundWindowFps && !isWindowActive()) {
-            info.setReturnValue(config.backgroundWindowFps);
+        PerformanceConfig config = Performance.INSTANCE.getSettings().get();
+        if (config.limitBackgroundWindowFps() && !isWindowActive()) {
+            info.setReturnValue(config.backgroundWindowFps());
         }
     }
 
@@ -125,7 +125,7 @@ public abstract class MixinMinecraft {
     @Inject(
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;resetData()V", shift = At.Shift.AFTER),
             method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;Z)V")
-    private void onPlayerLoggingOut(Screen screen, boolean b, CallbackInfo info) {
+    private void onPlayerLoggingOut(Screen screen, boolean keepResourcePacks, CallbackInfo info) {
         Events.ClientPlayerLoggingOut.trigger();
     }
 
@@ -150,7 +150,7 @@ public abstract class MixinMinecraft {
     @Inject(
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;updateScreenAndTick(Lnet/minecraft/client/gui/screens/Screen;)V", shift = At.Shift.AFTER),
             method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;Z)V")
-    private void onClearDisconnect(Screen screen, boolean b, CallbackInfo info) {
+    private void onClearDisconnect(Screen screen, boolean keepResourcePacks, CallbackInfo info) {
         if (this.level != null) {
             Events.LevelUnload.trigger();
         }
@@ -169,11 +169,11 @@ public abstract class MixinMinecraft {
             method = "handleKeybinds",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;continueAttack(Z)V"))
     private static boolean onShouldContinueAttack(Minecraft instance, boolean down) {
-        if (VillagerRoller.instance.isBreakingBlock()) {
+        if (VillagerRoller.INSTANCE.isBreakingBlock()) {
             return false;
         }
 
-        if (BlockAutomation.instance.isBreakingBlock()) {
+        if (BlockAutomation.INSTANCE.isBreakingBlock()) {
             return false;
         }
 
@@ -184,7 +184,7 @@ public abstract class MixinMinecraft {
             method = "tick",
             at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;screen:Lnet/minecraft/client/gui/screens/Screen;", opcode = Opcodes.GETFIELD, ordinal = 6))
     private Screen onTickScreenPassEvents(Minecraft mc) {
-        return InvMove.instance.overrideCurrentScreen(mc.screen);
+        return InvMove.INSTANCE.overrideCurrentScreen(mc.screen);
     }
 
     @Inject(at = @At(value = "TAIL"), method = "resizeDisplay()V")
@@ -194,16 +194,16 @@ public abstract class MixinMinecraft {
 
     @Inject(method = "startUseItem", at = @At("HEAD"))
     private void onBeforeStartUseItem(CallbackInfo info) {
-        AirPlace.instance.onBeforeStartUseItem();
+        AirPlace.INSTANCE.onBeforeStartUseItem();
     }
 
     @Inject(method = "setScreen", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;releaseAll()V"))
     private void onSetScreenBeforeReleasingAllKeys(Screen screen, CallbackInfo info) {
-        InvMove.instance.onOpenScreenStoreKeys(screen);
+        InvMove.INSTANCE.onOpenScreenStoreKeys(screen);
     }
 
     @Inject(method = "setScreen", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;releaseAll()V", shift = At.Shift.AFTER))
     private void onSetScreenAfterReleasingAllKeys(Screen screen, CallbackInfo info) {
-        InvMove.instance.onOpenScreenRestoreKeys(screen);
+        InvMove.INSTANCE.onOpenScreenRestoreKeys(screen);
     }
 }

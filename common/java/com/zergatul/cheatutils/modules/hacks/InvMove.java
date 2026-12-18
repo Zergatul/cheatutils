@@ -1,11 +1,10 @@
 package com.zergatul.cheatutils.modules.hacks;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.InvMoveConfig;
+import com.zergatul.cheatutils.configs.*;
+import com.zergatul.cheatutils.configs.modules.InvMoveConfig;
 import com.zergatul.cheatutils.mixins.common.accessors.KeyMappingAccessor;
 import com.zergatul.cheatutils.modules.Module;
-import com.zergatul.cheatutils.web.SimpleModuleConfigWebApi;
 import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -14,13 +13,18 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
 public class InvMove implements Module {
 
-    public static final InvMove instance = new InvMove();
+    public static final InvMove INSTANCE = new InvMove();
 
+    private final SettingHandle<InvMoveConfig> settings = Settings.get(InvMoveConfig.class);
     private final Minecraft mc = Minecraft.getInstance();
     private Input storedInputState = Input.EMPTY;
 
     private InvMove() {
-        WebApiRegistry.INSTANCE.register(new WebApi());
+        WebApiRegistry.INSTANCE.register("inv-move", settings, InvMoveConfig.class);
+    }
+
+    public SettingHandle<InvMoveConfig> getSettings() {
+        return settings;
     }
 
     public void onOpenScreenStoreKeys(Screen screen) {
@@ -94,7 +98,7 @@ public class InvMove implements Module {
     }
 
     public Screen overrideCurrentScreen(Screen screen) {
-        if (screen != null && InvMove.instance.shouldPassEvents(screen)) {
+        if (screen != null && InvMove.INSTANCE.shouldPassEvents(screen)) {
             return null;
         } else {
             return screen;
@@ -102,7 +106,7 @@ public class InvMove implements Module {
     }
 
     public boolean shouldPassEvents(Screen screen) {
-        return ConfigStore.instance.getConfig().invMoveConfig.enabled && isValidScreen(screen);
+        return settings.get().enabled() && isValidScreen(screen);
     }
 
     private boolean isValidScreen(Screen screen) {
@@ -143,22 +147,5 @@ public class InvMove implements Module {
     // 1.21.1: no net.minecraft.world.entity.player.Input
     private record Input(boolean forward, boolean backward, boolean left, boolean right, boolean jump, boolean shift, boolean sprint) {
         public static final Input EMPTY = new Input(false, false, false, false, false, false, false);
-    }
-
-    private static final class WebApi extends SimpleModuleConfigWebApi<InvMoveConfig> {
-
-        public WebApi() {
-            super("inv-move", InvMoveConfig.class);
-        }
-
-        @Override
-        protected InvMoveConfig getConfig() {
-            return ConfigStore.instance.getConfig().invMoveConfig;
-        }
-
-        @Override
-        protected void setConfig(InvMoveConfig config) {
-            ConfigStore.instance.getConfig().invMoveConfig = config;
-        }
     }
 }

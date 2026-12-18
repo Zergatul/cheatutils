@@ -1,48 +1,34 @@
 package com.zergatul.cheatutils.configs;
 
 import com.google.gson.*;
-import com.mojang.blaze3d.platform.InputConstants;
 import com.zergatul.cheatutils.collections.ImmutableList;
-import com.zergatul.cheatutils.common.Registries;
+import com.zergatul.cheatutils.common.Events;
+import com.zergatul.cheatutils.concurrent.ClientThread;
 import com.zergatul.cheatutils.configs.adapters.*;
-import com.zergatul.cheatutils.controllers.*;
-import com.zergatul.cheatutils.modules.esp.EntityTitle;
-import com.zergatul.cheatutils.modules.esp.LightLevel;
-import com.zergatul.cheatutils.modules.scripting.KeyBindings;
-import com.zergatul.cheatutils.modules.scripting.StatusOverlay;
-import com.zergatul.cheatutils.modules.visuals.WorldMarkers;
-import com.zergatul.cheatutils.scripting.ScriptExecutionManager;
-import com.zergatul.cheatutils.scripting.ScriptRuntimeFailureHandler;
-import com.zergatul.cheatutils.scripting.ScriptType;
-import com.zergatul.cheatutils.scripting.workspace.ScriptRef;
-import com.zergatul.cheatutils.scripting.workspace.ScriptSaveResult;
-import com.zergatul.cheatutils.scripting.workspace.ScriptWorkspace;
-import com.zergatul.cheatutils.scripting.workspace.slots.MultiScriptSlot;
-import com.zergatul.cheatutils.web.WebServer;
-import com.zergatul.cheatutils.wrappers.ClassRemapper;
 import net.minecraft.world.level.block.state.BlockState;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.jspecify.annotations.Nullable;
 
 import java.awt.*;
 import java.io.*;
-import java.util.ArrayList;
-import java.util.function.Consumer;
-import java.util.function.Function;
 
+/**
+ * Loads, publishes and persists profiles. The store lock guards the settings and the current file only:
+ * it is held briefly, and nobody runs user code or waits for another thread while holding it.
+ * Profile changes run on the client thread; {@link Events#ProfileLoaded} follows each of them outside the lock.
+ */
 public class ConfigStore {
 
-    public static final ConfigStore instance = new ConfigStore();
-
-    private static final long WRITE_FILE_DELAY = 15 * 1_000_000_000L;
+    public static final ConfigStore INSTANCE = new ConfigStore();
 
     public final Gson gson = new GsonBuilder()
             .setExclusionStrategies(new GsonSkipExcludeStrategy())
             .registerTypeAdapterFactory(new BlockTypeAdapterFactory())
             .registerTypeAdapterFactory(new ItemTypeAdapterFactory())
-            .registerTypeAdapterFactory(new KillAuraConfig$PriorityEntryTypeAdapterFactory())
+            .registerTypeAdapterFactory(new EntityTypeTypeAdapterFactory())
+            .registerTypeAdapterFactory(new KillAuraPriorityEntryTypeAdapterFactory())
             .registerTypeAdapterFactory(new ClassTypeAdapterFactory())
+            .registerTypeAdapterFactory(new ImmutableConfigAdapterFactory())
             .registerTypeAdapter(BlockState.class, new BlockStateTypeAdapter())
             .registerTypeAdapter(Color.class, new ColorTypeAdapter())
             .registerTypeAdapter(ImmutableList.class, new ImmutableListSerializer())
@@ -50,308 +36,138 @@ public class ConfigStore {
             .create();
 
     private final Logger logger = LogManager.getLogger(ConfigStore.class);
-    private Config config;
-    private File currentFile;
+    private final Object lock = new Object();
+    private final SettingsRegistry settingsRegistry;
+    private final Settings settings;
+    private final SettingsSerializer serializer;
+    private File currentFile; // guarded by lock
+    private volatile long profileGeneration; // changed under lock, on the client thread
 
     private ConfigStore() {
-        config = new Config();
+        settingsRegistry = new SettingsRegistry(lock, this::requestWrite);
+        settings = new Settings(settingsRegistry);
+        serializer = new SettingsSerializer(gson, settingsRegistry);
     }
 
-    public Config getConfig() {
-        return config;
+    Settings getSettings() {
+        return settings;
     }
 
-    public synchronized void read(File file) {
-        Config newConfig = new Config();
-        if (file.exists()) {
-            Config readCfg = null;
-            try {
-                BufferedReader reader = new BufferedReader(new FileReader(file));
-                JsonElement element = JsonParser.parseReader(reader);
-                migration1(element);
-                migration2(element);
-                migration3(element);
-                migration4(element);
-                readCfg = gson.fromJson(element, Config.class);
-                reader.close();
-            } catch (Exception e) {
-                logger.error("Cannot read config");
-                logger.error(e);
-            }
-
-            if (readCfg != null) {
-                newConfig = readCfg;
-            }
+    /** Startup only, before modules exist. Modules receive the INITIAL notification from {@link #initialNotify()}. */
+    public void loadInitial(File file) {
+        SettingsSnapshot config = readFile(file);
+        synchronized (lock) {
+            currentFile = file;
+            settingsRegistry.replaceNoNotify(config);
         }
-
-        ScriptExecutionManager.instance.cancelAll();
-        currentFile = file;
-        config = newConfig;
-        onConfigLoaded();
     }
 
-    public synchronized void switchFile(File file) {
-        currentFile = file;
-        requestWrite();
+    /**
+     * Called once after all modules are constructed. Scripts are loaded at the end of the first client tick,
+     * so user code doesn't run during mod initialization.
+     */
+    public void initialNotify() {
+        synchronized (lock) {
+            settingsRegistry.initialNotify();
+        }
+        ClientThread.post(Events.ProfileLoaded::trigger);
     }
 
-    public synchronized void createNew(File file) {
-        ScriptExecutionManager.instance.cancelAll();
-        currentFile = file;
-        config = new Config();
-        onConfigLoaded();
-        requestWrite();
+    /**
+     * Known limitation, accepted: settings edits from other threads are not blocked during a profile switch.
+     * <ul>
+     *     <li>An edit that lands before the switch is published goes to the previous profile and is saved there.
+     *     A web page that still shows the previous profile can also post its values after the switch.
+     *     Either way, the edit doesn't appear in the profile the user just switched to.</li>
+     *     <li>When the active profile is reloaded, an edit between the flush and the read is saved to disk,
+     *     but the reloaded values don't include it. The next save of this profile overwrites it.</li>
+     * </ul>
+     * Both need an edit and a profile switch at the same moment, which takes a deliberate effort, so there is no
+     * gate that rejects edits during a switch.
+     */
+    public void load(File file) {
+        ClientThread.assertCurrent();
+        // a pending write of this file holds newer values than the disk
+        ConfigWriterQueue.INSTANCE.flush(file);
+        publish(file, readFile(file), false);
+    }
+
+    public void createNew(File file) {
+        ClientThread.assertCurrent();
+        publish(file, settingsRegistry.createDefaults(), true);
+    }
+
+    public void switchFile(File file) {
+        ClientThread.assertCurrent();
+        synchronized (lock) {
+            profileGeneration++;
+            currentFile = file;
+            requestWrite();
+        }
+    }
+
+    /** Changes on every profile switch. Lets long operations detect that the profile they started with is gone. */
+    public long getProfileGeneration() {
+        return profileGeneration;
+    }
+
+    public boolean isLockHeldByCurrentThread() {
+        return Thread.holdsLock(lock);
     }
 
     public void requestWrite() {
+        synchronized (lock) {
+            ConfigWriterQueue.INSTANCE.queue(currentFile, createWriteToFileTask());
+        }
+    }
+
+    private void publish(File file, SettingsSnapshot config, boolean write) {
+        synchronized (lock) {
+            profileGeneration++;
+            currentFile = file;
+            settingsRegistry.replace(SettingNotificationReason.PROFILE_LOAD, config);
+            if (write) {
+                requestWrite();
+            }
+        }
+
+        // Outside the lock: listeners reload scripts, which runs user code.
+        Events.ProfileLoaded.trigger();
+    }
+
+    private SettingsSnapshot readFile(File file) {
+        if (!file.exists()) {
+            return settingsRegistry.createDefaults();
+        }
+
+        JsonObject root;
+        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+            JsonElement element = JsonParser.parseReader(reader);
+            Migrations.run(element);
+            if (!element.isJsonObject()) {
+                throw new JsonParseException("Config root is not an object");
+            }
+            root = element.getAsJsonObject();
+        } catch (IOException | RuntimeException e) {
+            logger.error("Cannot read config {}", file.getName(), e);
+            return settingsRegistry.createDefaults();
+        }
+
+        return serializer.fromJson(root);
+    }
+
+    private Runnable createWriteToFileTask() {
         File file = this.currentFile;
-        Config config = this.config;
-        ConfigWriterQueue.instance.queue(file, WRITE_FILE_DELAY, () -> {
-            logger.debug("Saving config to file " + file.getName());
+        // immutable: the writer thread saves exactly the profile that was active when the write was requested
+        SettingsSnapshot snapshot = settingsRegistry.getSnapshot();
+        return () -> {
+            logger.debug("Saving config to file {}", file.getName());
             try {
-                BufferedWriter writer = new BufferedWriter(new FileWriter(file));
-                gson.toJson(config, writer);
-                writer.close();
+                // fully serialized before the file is touched: a failure leaves the previous file
+                ConfigWriterQueue.writeAtomically(file, gson.toJson(serializer.toJson(snapshot)));
+            } catch (IOException | RuntimeException e) {
+                logger.error("Cannot write config {}", file.getName(), e);
             }
-            catch (Exception e) {
-                logger.error("Cannot write config");
-                logger.error(e);
-            }
-        });
-    }
-
-    public static <T> void updateFromApi(Function<Config, T> extract, Consumer<T> update) {
-        ConfigStore store = instance;
-        Config config = store.getConfig();
-        T moduleConfig = extract.apply(config);
-        update.accept(moduleConfig);
-        if (moduleConfig instanceof Sanitizable sanitizable) {
-            sanitizable.sanitize();
-        }
-        store.requestWrite();
-    }
-
-    private void onConfigLoaded() {
-        config.sanitize();
-        config.blocks.apply();
-        config.blocks.refreshMap();
-
-        LightLevel.instance.onChanged();
-        WebServer.instance.onConfigUpdated();
-        EntityTitle.instance.onTitleFontChange();
-        EntityTitle.instance.onEnchantmentFontChange();
-        WorldMarkers.instance.onFontChange();
-        StatusOverlay.instance.onFontChange();
-
-        KeyBindings.instance.clear();
-        if (config.keyBindingScriptsConfig.scripts.isEmpty()) {
-            final String toggleEspName = "Toggle ESP";
-            try {
-                KeyBindings.instance.add(toggleEspName, "esp.toggle();", false).accept(
-                        error -> {
-                            throw new IllegalStateException();
-                        },
-                        diagnostics -> {
-                            ScriptRuntimeFailureHandler.instance.reportCompilationFailure(new ScriptRef(ScriptType.KEYBINDING, toggleEspName), diagnostics);
-                        },
-                        ok -> {});
-                //KeyBindings.instance.getKeyMappingByIndex(0).setKey(InputConstants.getKey("key.keyboard.backslash"));
-                KeyBindings.instance.assign(0, toggleEspName);
-            } catch (Throwable e) {
-                ScriptRuntimeFailureHandler.instance.reportInitializationFailure(
-                        new ScriptRef(ScriptType.KEYBINDING, toggleEspName), e);
-            }
-
-            final String toggleFreeCamName = "Toggle FreeCam";
-            try {
-                KeyBindings.instance.add(toggleFreeCamName, "freeCam.toggle();", false).accept(
-                        error -> {
-                            throw new IllegalStateException();
-                        },
-                        diagnostics -> {
-                            ScriptRuntimeFailureHandler.instance.reportCompilationFailure(new ScriptRef(ScriptType.KEYBINDING, toggleFreeCamName), diagnostics);
-                        },
-                        ok -> {});
-                KeyBindings.instance.getKeyMappingByIndex(1).setKey(InputConstants.getKey("key.keyboard.f6"));
-                KeyBindings.instance.assign(1, toggleFreeCamName);
-            } catch (Throwable e) {
-                ScriptRuntimeFailureHandler.instance.reportInitializationFailure(
-                        new ScriptRef(ScriptType.KEYBINDING, toggleFreeCamName), e);
-            }
-        } else {
-            ArrayList<KeyBindingScriptsConfig.ScriptEntry> copy = new ArrayList<>(config.keyBindingScriptsConfig.scripts);
-            config.keyBindingScriptsConfig.scripts.clear();
-            copy.forEach(s -> {
-                try {
-                    KeyBindings.instance.add(s.name, s.code, true).accept(
-                            error -> {
-                                throw new IllegalStateException();
-                            },
-                            diagnostics -> {
-                                ScriptRuntimeFailureHandler.instance.reportCompilationFailure(new ScriptRef(ScriptType.KEYBINDING, s.name), diagnostics);
-                            },
-                            ok -> {});
-                } catch (Throwable e) {
-                    ScriptRuntimeFailureHandler.instance.reportInitializationFailure(
-                            new ScriptRef(ScriptType.KEYBINDING, s.name), e);
-                }
-            });
-
-            String[] bindings = config.keyBindingsConfig.bindings;
-            for (int i = 0; i < KeyBindingsConfig.KeysCount; i++) {
-                if (bindings[i] != null) {
-                    KeyBindings.instance.assign(i, bindings[i]);
-                }
-            }
-        }
-
-        initializeScript(ScriptType.OVERLAY, null, config.statusOverlayConfig.code);
-        initializeScript(ScriptType.BLOCK_AUTOMATION, null, config.blockAutomationConfig.code);
-        initializeScript(ScriptType.VILLAGER_ROLLER, null, config.villagerRollerConfig.code);
-        initializeScript(ScriptType.EVENTS, null, config.eventsScriptingConfig.code);
-
-        ((MultiScriptSlot) ScriptWorkspace.INSTANCE.get(ScriptType.BLOCK_ESP)).clear();
-        if (config.blocks != null && config.blocks.getBlockConfigs() != null) {
-            for (BlockEspConfig blockConfig : config.blocks.getBlockConfigs()) {
-                if (blockConfig.code != null && blockConfig.code.isBlank()) {
-                    blockConfig.code = null;
-                }
-
-                if (blockConfig.code != null) {
-                    try {
-                        String identifier = Registries.BLOCKS.getKey(blockConfig.blocks.stream().findFirst().orElseThrow()).toString();
-                        initializeScript(ScriptType.BLOCK_ESP, identifier, blockConfig.code);
-                    } catch (Throwable e) {
-                        ScriptRuntimeFailureHandler.instance.reportInitializationFailure(new ScriptRef(ScriptType.BLOCK_ESP), e);
-                    }
-                }
-            }
-        }
-
-        ((MultiScriptSlot) ScriptWorkspace.INSTANCE.get(ScriptType.ENTITY_ESP)).clear();
-        if (config.entities != null && config.entities.configs != null) {
-            for (EntityEspConfig entityConfig : config.entities.configs) {
-                if (entityConfig.code != null && entityConfig.code.isBlank()) {
-                    entityConfig.code = null;
-                }
-
-                if (entityConfig.code != null) {
-                    try {
-                        initializeScript(ScriptType.ENTITY_ESP, ClassRemapper.fromObf(entityConfig.clazz.getName()), entityConfig.code);
-                    } catch (Throwable e) {
-                        ScriptRuntimeFailureHandler.instance.reportInitializationFailure(new ScriptRef(ScriptType.ENTITY_ESP), e);
-                    }
-                }
-            }
-        }
-    }
-
-    private void initializeScript(ScriptType type, @Nullable String identifier, @Nullable String code) {
-        ScriptRef ref = new ScriptRef(type, identifier);
-        try {
-            ScriptSaveResult result = ScriptWorkspace.INSTANCE.get(type).init(identifier, code);
-            if (!result.isSuccess()) {
-                ScriptRuntimeFailureHandler.instance.reportCompilationFailure(ref, result.getDiagnostics());
-            }
-        } catch (Throwable e) {
-            ScriptRuntimeFailureHandler.instance.reportInitializationFailure(ref, e);
-        }
-    }
-
-    private void migration1(JsonElement element) {
-        if (!element.isJsonObject()) {
-            return;
-        }
-
-        JsonObject root = element.getAsJsonObject();
-        if (!root.has("blocks")) {
-            return;
-        }
-
-        element = root.get("blocks");
-        if (!element.isJsonObject()) {
-            return;
-        }
-
-        JsonObject blocks = element.getAsJsonObject();
-        if (!blocks.has("configs")) {
-            return;
-        }
-
-        element = blocks.get("configs");
-        if (!element.isJsonArray()) {
-            return;
-        }
-
-        JsonArray configs = element.getAsJsonArray();
-        for (JsonElement item: configs) {
-            if (!item.isJsonObject()) {
-                continue;
-            }
-
-            JsonObject config = item.getAsJsonObject();
-            if (config.has("block")) {
-                JsonArray array = new JsonArray();
-                array.add(config.get("block"));
-                config.add("blocks", array);
-                config.remove("block");
-            }
-        }
-    }
-
-    private void migration2(JsonElement element) {
-        if (!element.isJsonObject()) {
-            return;
-        }
-
-        JsonObject root = element.getAsJsonObject();
-        if (!root.has("scriptedBlockPlacerConfig")) {
-            return;
-        }
-
-        JsonElement config = root.get("scriptedBlockPlacerConfig");
-        root.remove("scriptedBlockPlacerConfig");
-        root.add("blockAutomationConfig", config);
-    }
-
-    private void migration3(JsonElement element) {
-        if (!element.isJsonObject()) {
-            return;
-        }
-
-        JsonObject root = element.getAsJsonObject();
-        if (!root.has("fogConfig")) {
-            return;
-        }
-
-        JsonElement config = root.get("fogConfig");
-        if (!config.isJsonObject()) {
-            return;
-        }
-
-        JsonObject fog = config.getAsJsonObject();
-        if (fog.has("disableFog")) {
-            JsonElement value = fog.remove("disableFog");
-            fog.add("enabled", value);
-        }
-    }
-
-    private void migration4(JsonElement element) {
-        if (!element.isJsonObject()) {
-            return;
-        }
-
-        JsonObject root = element.getAsJsonObject();
-        if (!root.has("scriptsConfig")) {
-            return;
-        }
-
-        JsonElement config = root.get("scriptsConfig");
-        if (!config.isJsonObject()) {
-            return;
-        }
-
-        root.remove("scriptsConfig");
-        root.add("keyBindingScriptsConfig", config);
+        };
     }
 }

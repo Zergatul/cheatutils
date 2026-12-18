@@ -3,9 +3,9 @@ package com.zergatul.cheatutils.gametest;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.zergatul.cheatutils.collections.ImmutableList;
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.configs.*;
-import com.zergatul.cheatutils.controllers.ChunkOverlayController;
-import com.zergatul.cheatutils.chunkoverlays.ExplorationMiniMapChunkOverlay;
+import com.zergatul.cheatutils.configs.ImmutableConfig;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.modules.*;
 import com.zergatul.cheatutils.font.StylizedText;
 import com.zergatul.cheatutils.gametest.api.FabricClientGameTest;
 import com.zergatul.cheatutils.gametest.api.context.ClientGameTestContext;
@@ -13,7 +13,13 @@ import com.zergatul.cheatutils.gametest.api.context.TestSingleplayerContext;
 import com.zergatul.cheatutils.gametest.utility.GameTestDiagnostics;
 import com.zergatul.cheatutils.mixins.common.accessors.AbstractContainerScreenAccessor;
 import com.zergatul.cheatutils.modules.esp.LightLevel;
+import com.zergatul.cheatutils.modules.esp.block.BlockEsp;
+import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
 import com.zergatul.cheatutils.modules.scripting.StatusOverlay;
+import com.zergatul.cheatutils.modules.utilities.ContainerSummary;
+import com.zergatul.cheatutils.modules.visuals.MiniMap;
+import com.zergatul.cheatutils.modules.visuals.ShulkerTooltip;
+import com.zergatul.cheatutils.modules.visuals.WorldMarkers;
 import com.zergatul.cheatutils.render.gl.TextureUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
@@ -74,18 +80,29 @@ public class GlStateGuardGameTest implements FabricClientGameTest {
             handlersRegistered = true;
         }
 
-        Config config = context.computeOnClient(mc -> ConfigStore.instance.getConfig());
-        Settings previous = context.computeOnClient(mc -> new Settings(config));
-        EntityEspConfig zombie = EntityEspConfig.createDefault(Zombie.class);
-        EntityEspConfig cow = EntityEspConfig.createDefault(Cow.class);
-        BlockEspConfig chest = BlockEspConfig.createDefault(ImmutableList.from(Blocks.CHEST));
-        WorldMarkersConfig.Entry marker = new WorldMarkersConfig.Entry();
+        List<Runnable> restore = List.of(
+                capture(EntityEsp.INSTANCE.getSettings()),
+                capture(BlockEsp.INSTANCE.getSettings()),
+                capture(LightLevel.INSTANCE.getSettings()),
+                capture(WorldMarkers.INSTANCE.getSettings()),
+                capture(StatusOverlay.INSTANCE.getSettings()),
+                capture(MiniMap.INSTANCE.getSettings()),
+                capture(ContainerSummary.INSTANCE.getSettings()),
+                capture(ShulkerTooltip.INSTANCE.getSettings()));
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
-            runInWorld(context, diagnostics, world, config, zombie, cow, chest, marker);
+            runInWorld(context, diagnostics, world);
         } finally {
-            context.runOnClient(mc -> previous.restore(config, zombie, cow, chest, marker));
+            context.runOnClient(mc -> {
+                restore.forEach(Runnable::run);
+                StatusOverlay.INSTANCE.setScript(null);
+            });
         }
+    }
+
+    private static <T extends ImmutableConfig> Runnable capture(SettingHandle<T> settings) {
+        T previous = settings.get();
+        return () -> settings.set(previous);
     }
 
     private static void registerScrambleHandlers() {
@@ -117,16 +134,7 @@ public class GlStateGuardGameTest implements FabricClientGameTest {
         });
     }
 
-    private static void runInWorld(
-            ClientGameTestContext context,
-            GameTestDiagnostics diagnostics,
-            TestSingleplayerContext world,
-            Config config,
-            EntityEspConfig zombie,
-            EntityEspConfig cow,
-            BlockEspConfig chest,
-            WorldMarkersConfig.Entry marker
-    ) {
+    private static void runInWorld(ClientGameTestContext context, GameTestDiagnostics diagnostics, TestSingleplayerContext world) {
         world.getClientWorld().waitForChunksRender();
 
         BlockPos playerPos = world.getServer().computeOnServer(server -> server.getPlayerList().getPlayers().get(0).blockPosition());
@@ -155,55 +163,53 @@ public class GlStateGuardGameTest implements FabricClientGameTest {
         });
 
         context.runOnClient(mc -> {
-            zombie.enabled = true;
-            zombie.glow = false;
-            zombie.drawTitles = true;
-            zombie.showHp = true;
-            zombie.showDefaultNames = true;
-            zombie.showEquippedItems = true;
-            config.entities.add(zombie);
+            EntityEspEntry zombie = EntityEspEntry.defaults(Zombie.class)
+                    .withEnabled(true)
+                    .withDrawOutline(false)
+                    .withDrawBoundingBox(true)
+                    .withDrawTitles(true)
+                    .withShowHp(true)
+                    .withShowDefaultNames(true)
+                    .withShowEquippedItems(true);
+            EntityEspEntry cow = EntityEspEntry.defaults(Cow.class)
+                    .withEnabled(true)
+                    .withDrawTracers(false)
+                    .withOutlineMethod(1)
+                    .withOutlineColor(Color.GREEN)
+                    .withDrawOverlay(true)
+                    .withOverlayColor(new Color(0x60FF00FF, true));
+            EntityEsp.INSTANCE.getSettings().set(EntityEspConfig.defaults().withEntries(ImmutableList.from(zombie, cow)));
 
-            cow.enabled = true;
-            cow.drawTracers = false;
-            cow.outlineMethod = 1;
-            cow.glowColor = Color.GREEN;
-            cow.drawOverlay = true;
-            cow.overlayColor = new Color(0x60FF00FF, true);
-            config.entities.add(cow);
+            BlockEspEntry chest = BlockEspEntry.defaults()
+                    .withEnabled(true)
+                    .withBlocks(ImmutableList.from(Blocks.CHEST))
+                    .withDrawTracers(true)
+                    .withDrawBoundingBox(true)
+                    .withTracerColor(Color.YELLOW)
+                    .withBoundingBoxColor(Color.YELLOW);
+            BlockEsp.INSTANCE.getSettings().set(BlockEspConfig.defaults().withEntries(ImmutableList.from(chest)));
 
-            chest.enabled = true;
-            chest.drawTracers = true;
-            chest.drawOutline = true;
-            chest.tracerColor = Color.YELLOW;
-            chest.outlineColor = Color.YELLOW;
-            config.blocks.add(chest);
+            // short distance: these tracers are drawn over the block ESP ones
+            LightLevel.INSTANCE.getSettings().update(c -> c.withEnabled(true).withShowLocations(true).withShowLightLevelValue(true).withMaxDistance(5));
 
-            config.lightLevelConfig.enabled = true;
-            config.lightLevelConfig.showLocations = true;
-            config.lightLevelConfig.showLightLevelValue = true;
-            LightLevel.instance.onChanged();
+            WorldMarkerEntry marker = new WorldMarkerEntry(
+                    playerPos.getX() + 0.5, playerPos.getY() + 3, playerPos.getZ() + 12.5,
+                    0,
+                    mc.level.dimension().location().toString(),
+                    Color.CYAN,
+                    "Test Marker",
+                    true);
+            WorldMarkers.INSTANCE.getSettings().update(c -> c.withEnabled(true).withEntries(ImmutableList.from(marker)));
 
-            marker.x = playerPos.getX() + 0.5;
-            marker.y = playerPos.getY() + 3;
-            marker.z = playerPos.getZ() + 12.5;
-            marker.dimension = mc.level.dimension().location().toString();
-            marker.color = Color.CYAN;
-            marker.name = "Test Marker";
-            marker.enabled = true;
-            config.worldMarkersConfig.entries.add(marker);
-            config.worldMarkersConfig.enabled = true;
-
-            config.statusOverlayConfig.enabled = true;
-            StatusOverlay.instance.setScript(() -> {
-                StatusOverlay.instance.addText(StylizedText.of("Status overlay line 1", 0xFFFFFF));
-                StatusOverlay.instance.addText(StylizedText.of("Status overlay line 2", 0xFF8080));
+            StatusOverlay.INSTANCE.getSettings().update(c -> c.withEnabled(true));
+            StatusOverlay.INSTANCE.setScript(() -> {
+                StatusOverlay.INSTANCE.addText(StylizedText.of("Status overlay line 1", 0xFFFFFF));
+                StatusOverlay.INSTANCE.addText(StylizedText.of("Status overlay line 2", 0xFF8080));
             });
 
-            config.explorationMiniMapConfig.enabled = true;
-            ChunkOverlayController.instance.ofType(ExplorationMiniMapChunkOverlay.class).onEnabledChanged();
-
-            config.containerSummaryConfig.enabled = true;
-            config.shulkerTooltipConfig.enabled = true;
+            MiniMap.INSTANCE.getSettings().update(c -> c.withEnabled(true));
+            ContainerSummary.INSTANCE.getSettings().update(c -> c.withEnabled(true));
+            ShulkerTooltip.INSTANCE.getSettings().update(c -> c.withEnabled(true));
         });
 
         context.getInput().lookAt(0, 15);
@@ -335,50 +341,5 @@ public class GlStateGuardGameTest implements FabricClientGameTest {
         Field field = type.getDeclaredField(name);
         field.setAccessible(true);
         return field.get(owner instanceof Class<?> ? null : owner);
-    }
-
-    private record Settings(
-            boolean lightLevel,
-            boolean lightLevelLocations,
-            boolean lightLevelValue,
-            boolean worldMarkers,
-            boolean statusOverlay,
-            boolean miniMap,
-            boolean containerSummary,
-            boolean shulkerTooltip
-    ) {
-        Settings(Config config) {
-            this(
-                    config.lightLevelConfig.enabled,
-                    config.lightLevelConfig.showLocations,
-                    config.lightLevelConfig.showLightLevelValue,
-                    config.worldMarkersConfig.enabled,
-                    config.statusOverlayConfig.enabled,
-                    config.explorationMiniMapConfig.enabled,
-                    config.containerSummaryConfig.enabled,
-                    config.shulkerTooltipConfig.enabled);
-        }
-
-        void restore(Config config, EntityEspConfig zombie, EntityEspConfig cow, BlockEspConfig chest, WorldMarkersConfig.Entry marker) {
-            config.entities.remove(zombie);
-            config.entities.remove(cow);
-            if (config.blocks.getBlockConfigs().contains(chest)) {
-                config.blocks.remove(chest);
-            }
-            config.lightLevelConfig.enabled = lightLevel;
-            config.lightLevelConfig.showLocations = lightLevelLocations;
-            config.lightLevelConfig.showLightLevelValue = lightLevelValue;
-            LightLevel.instance.onChanged();
-            config.worldMarkersConfig.entries.remove(marker);
-            config.worldMarkersConfig.enabled = worldMarkers;
-            config.statusOverlayConfig.enabled = statusOverlay;
-            StatusOverlay.instance.setScript(null);
-            if (config.explorationMiniMapConfig.enabled != miniMap) {
-                config.explorationMiniMapConfig.enabled = miniMap;
-                ChunkOverlayController.instance.ofType(ExplorationMiniMapChunkOverlay.class).onEnabledChanged();
-            }
-            config.containerSummaryConfig.enabled = containerSummary;
-            config.shulkerTooltipConfig.enabled = shulkerTooltip;
-        }
     }
 }

@@ -1,13 +1,13 @@
 package com.zergatul.cheatutils.wrappers;
 
 import com.zergatul.cheatutils.common.WrappedRegistry;
+import net.minecraft.core.DefaultedRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.block.Block;
 
 import java.util.Collection;
@@ -40,6 +40,11 @@ public class RegistriesWrapper {
         @Override
         public T getValue(ResourceLocation id) {
             return registry.get(id);
+        }
+
+        @Override
+        public ResourceLocation getDefaultKey() {
+            return registry instanceof DefaultedRegistry<T> defaulted ? defaulted.getDefaultKey() : null;
         }
 
         @Override

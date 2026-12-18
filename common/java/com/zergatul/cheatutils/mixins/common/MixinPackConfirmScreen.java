@@ -1,7 +1,7 @@
 package com.zergatul.cheatutils.mixins.common;
 
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.PrivacyConfig;
+import com.zergatul.cheatutils.configs.modules.PrivacyConfig;
+import com.zergatul.cheatutils.modules.utilities.Privacy;
 import com.zergatul.mixin.MethodArgument;
 import com.zergatul.mixin.ModifyInvocationResult;
 import net.minecraft.ChatFormatting;
@@ -23,8 +23,8 @@ public abstract class MixinPackConfirmScreen {
             Component original,
             @MethodArgument List<ClientCommonPacketListenerImpl.PackConfirmScreen.PendingRequest> requests
     ) {
-        PrivacyConfig config = ConfigStore.instance.getConfig().privacyConfig;
-        if (!config.displayResourcePackUrls) {
+        PrivacyConfig config = Privacy.INSTANCE.getSettings().get();
+        if (!config.displayResourcePackUrls()) {
             return original;
         }
 

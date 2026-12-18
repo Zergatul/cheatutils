@@ -14,7 +14,7 @@ public abstract class MixinAbstractContainerScreen {
 
     @Inject(method = "keyPressed(III)Z", at = @At("TAIL"), cancellable = true)
     private void onKeyPressedUnhandled(int keyCode, int scanCode, int modifiers, CallbackInfoReturnable<Boolean> info) {
-        if (InvMove.instance.shouldPassEvents((Screen) (Object) this)) {
+        if (InvMove.INSTANCE.shouldPassEvents((Screen) (Object) this)) {
             info.setReturnValue(false);
         }
     }

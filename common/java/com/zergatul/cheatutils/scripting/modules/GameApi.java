@@ -27,7 +27,6 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleOptions;
@@ -55,7 +54,6 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.*;
@@ -137,14 +135,14 @@ public class GameApi {
             public void run() {
                 boolean shouldWait = mc.screen instanceof ConnectScreen || mc.screen instanceof LevelLoadingScreen;
                 if (shouldWait) {
-                    ClientTickEndExecutor.instance.waitTicks(1).thenRun(this);
+                    ClientTickEndExecutor.INSTANCE.waitTicks(1).thenRun(this);
                 } else {
                     result.complete(!(mc.screen instanceof DisconnectedScreen));
                 }
             }
         }
 
-        ClientTickEndExecutor.instance.execute(new ScreenCheck());
+        ClientTickEndExecutor.INSTANCE.execute(new ScreenCheck());
 
         return result;
     }
@@ -269,7 +267,7 @@ public class GameApi {
 
             int count = 0;
             for (Entity entity : level.entitiesForRendering()) {
-                if (info.clazz.isAssignableFrom(entity.getClass())) {
+                if (info.type.isAssignableFrom(entity.getClass())) {
                     count++;
                 }
             }
@@ -352,7 +350,7 @@ public class GameApi {
                 if (entity == mc.player) {
                     continue;
                 }
-                if (info.clazz.isAssignableFrom(entity.getClass())) {
+                if (info.type.isAssignableFrom(entity.getClass())) {
                     double dist = mc.player.distanceToSqr(entity);
                     if (dist < min) {
                         min = dist;
@@ -471,7 +469,7 @@ public class GameApi {
                 return false;
             }
 
-            return info.clazz.isAssignableFrom(entity.getClass());
+            return info.type.isAssignableFrom(entity.getClass());
         }
 
         @MethodDescription("Horse movement speed in blocks per second, or NaN when unavailable.")
@@ -755,7 +753,7 @@ public class GameApi {
                 if (entity == mc.player) {
                     continue;
                 }
-                if (info.clazz.isAssignableFrom(entity.getClass())) {
+                if (info.type.isAssignableFrom(entity.getClass())) {
                     entities.add(entity);
                 }
             }

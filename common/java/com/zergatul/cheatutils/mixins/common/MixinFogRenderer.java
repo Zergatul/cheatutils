@@ -3,8 +3,8 @@ package com.zergatul.cheatutils.mixins.common;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.common.events.SetupFogEvent;
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.FogConfig;
+import com.zergatul.cheatutils.configs.modules.FogConfig;
+import com.zergatul.cheatutils.modules.visuals.Fog;
 import com.zergatul.cheatutils.modules.visuals.FullBright;
 import com.zergatul.mixin.ModifyInvocationResult;
 import net.minecraft.client.Camera;
@@ -19,8 +19,8 @@ public abstract class MixinFogRenderer {
 
     @Inject(at = @At("HEAD"), method = "setupFog(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/FogRenderer$FogMode;FZF)V", cancellable = true)
     private static void onSetupFog(Camera livingentity, FogRenderer.FogMode mobeffectinstance, float localplayer, boolean holder, float f, CallbackInfo info) {
-        FogConfig config = ConfigStore.instance.getConfig().fogConfig;
-        if (config.enabled && FogConfig.METHOD_SKIP_SETUP_FOG.equals(config.method)) {
+        FogConfig config = Fog.INSTANCE.getSettings().get();
+        if (config.enabled() && FogConfig.METHOD_SKIP_SETUP_FOG.equals(config.method())) {
             info.cancel();
         }
     }
@@ -43,6 +43,6 @@ public abstract class MixinFogRenderer {
             method = "setupColor",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;hasEffect(Lnet/minecraft/core/Holder;)Z", ordinal = 0))
     private static boolean onOverrideNightVisionEffect(boolean original) {
-        return FullBright.instance.shouldFakeNighVision() || original;
+        return FullBright.INSTANCE.shouldFakeNighVision() || original;
     }
 }

@@ -1,6 +1,6 @@
 package com.zergatul.cheatutils.wrappers;
 
-import com.zergatul.cheatutils.ModMain;
+import com.zergatul.cheatutils.Constants;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.internal.versions.neoforge.NeoForgeVersion;
@@ -24,7 +24,7 @@ public class ModEnvironment {
     }
 
     public static String getModVersion() {
-        return ModList.get().getModFileById(ModMain.MODID).getMods().getFirst().getVersion().toString();
+        return ModList.get().getModFileById(Constants.MOD_ID).getMods().getFirst().getVersion().toString();
     }
 
     public static int getModCount() {

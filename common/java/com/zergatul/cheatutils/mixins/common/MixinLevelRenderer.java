@@ -3,11 +3,11 @@ package com.zergatul.cheatutils.mixins.common;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.common.events.RenderWorldLastEvent;
-import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.entities.FakePlayer;
 import com.zergatul.cheatutils.helpers.MixinLevelRendererHelper;
 import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
 import com.zergatul.cheatutils.modules.esp.FreeCam;
+import com.zergatul.cheatutils.modules.visuals.NoWeather;
 import com.zergatul.cheatutils.render.MainFrameBuffer;
 import com.zergatul.cheatutils.render.gl.GlStateGuard;
 import net.minecraft.client.Camera;
@@ -43,7 +43,7 @@ public abstract class MixinLevelRenderer {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;setupRender(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;ZZ)V"),
             index = 3)
     private boolean onCallSetupRender(boolean isSpectator) {
-        if (FreeCam.instance.isActive()) {
+        if (FreeCam.INSTANCE.isActive()) {
             return true;
         } else {
             return isSpectator;
@@ -101,7 +101,7 @@ public abstract class MixinLevelRenderer {
 
     @Inject(at = @At("HEAD"), method = "renderSnowAndRain", cancellable = true)
     private void onRenderSnowAndRain(LightTexture p_109704_, float p_109705_, double p_109706_, double p_109707_, double p_109708_, CallbackInfo info) {
-        if (ConfigStore.instance.getConfig().noWeatherConfig.enabled) {
+        if (NoWeather.INSTANCE.getSettings().get().enabled()) {
             info.cancel();
         }
     }

@@ -1,11 +1,12 @@
 package com.zergatul.cheatutils.gametest;
 
-import com.zergatul.cheatutils.configs.Config;
-import com.zergatul.cheatutils.configs.ConfigStore;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.modules.InvMoveConfig;
 import com.zergatul.cheatutils.gametest.api.FabricClientGameTest;
 import com.zergatul.cheatutils.gametest.api.context.ClientGameTestContext;
 import com.zergatul.cheatutils.gametest.api.context.TestSingleplayerContext;
 import com.zergatul.cheatutils.gametest.utility.GameTestDiagnostics;
+import com.zergatul.cheatutils.modules.hacks.InvMove;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.world.phys.Vec3;
@@ -25,18 +26,18 @@ public class InvMoveGameTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
-        Config config = context.computeOnClient(mc -> ConfigStore.instance.getConfig());
-        boolean previous = context.computeOnClient(mc -> config.invMoveConfig.enabled);
+        SettingHandle<InvMoveConfig> settings = InvMove.INSTANCE.getSettings();
+        InvMoveConfig previous = settings.get();
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getClientWorld().waitForChunksRender();
-            run(context, diagnostics, world, config);
+            run(context, diagnostics, world, settings);
         } finally {
-            context.runOnClient(mc -> config.invMoveConfig.enabled = previous);
+            context.runOnClient(mc -> settings.set(previous));
         }
     }
 
-    private void run(ClientGameTestContext context, GameTestDiagnostics diagnostics, TestSingleplayerContext world, Config config) {
+    private void run(ClientGameTestContext context, GameTestDiagnostics diagnostics, TestSingleplayerContext world, SettingHandle<InvMoveConfig> settings) {
         context.getInput().lookAt(0, 0);
         // keep the cursor away from inventory slots
         context.getInput().setCursorPos(0, 0);
@@ -44,7 +45,7 @@ public class InvMoveGameTest implements FabricClientGameTest {
 
         for (boolean enabled : new boolean[] { false, true }) {
             diagnostics.step("walk with inventory open, enabled=" + enabled, () -> {
-                context.runOnClient(mc -> config.invMoveConfig.enabled = enabled);
+                context.runOnClient(mc -> settings.update(c -> c.withEnabled(enabled)));
                 context.setScreen(() -> new InventoryScreen(Minecraft.getInstance().player));
                 context.waitFor(mc -> mc.screen instanceof InventoryScreen);
                 Vec3 before = serverPos(world);

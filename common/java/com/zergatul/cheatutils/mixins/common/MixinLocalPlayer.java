@@ -2,12 +2,14 @@ package com.zergatul.cheatutils.mixins.common;
 
 import com.mojang.authlib.GameProfile;
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.MovementHackConfig;
-import com.zergatul.cheatutils.configs.PrivacyConfig;
-import com.zergatul.cheatutils.configs.ReachConfig;
-import com.zergatul.cheatutils.configs.StepUpConfig;
+import com.zergatul.cheatutils.configs.modules.MovementHackConfig;
+import com.zergatul.cheatutils.configs.modules.PrivacyConfig;
+import com.zergatul.cheatutils.configs.modules.ReachConfig;
+import com.zergatul.cheatutils.configs.modules.StepUpConfig;
 import com.zergatul.cheatutils.modules.hacks.ElytraFly;
+import com.zergatul.cheatutils.modules.hacks.Movement;
+import com.zergatul.cheatutils.modules.hacks.Reach;
+import com.zergatul.cheatutils.modules.hacks.StepUp;
 import com.zergatul.cheatutils.modules.scripting.Debugging;
 import com.zergatul.cheatutils.modules.utilities.Privacy;
 import com.zergatul.mixin.ExecuteAfterIfElseCondition;
@@ -66,7 +68,7 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
     // 1.21.1: no itemUseSpeedMultiplier, aiStep multiplies the input impulses by 0.2 while using an item
     @ModifyConstant(method = "aiStep()V", constant = @Constant(floatValue = 0.2f))
     private float onModifyItemUseSpeedMultiplier(float value) {
-        if (ConfigStore.instance.getConfig().movementHackConfig.disableSlowdownOnUseItem) {
+        if (Movement.INSTANCE.getSettings().get().disableSlowdownOnUseItem()) {
             return 1f;
         }
         return value;
@@ -77,8 +79,7 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/Input;tick(ZF)V"),
             index = 0)
     private boolean onAiStepInputTick(boolean isMovingSlowly) {
-        var config = ConfigStore.instance.getConfig().movementHackConfig;
-        if (config.disableCrouchingSlowdown) {
+        if (Movement.INSTANCE.getSettings().get().disableCrouchingSlowdown()) {
             return false;
         }
         return isMovingSlowly;
@@ -86,13 +87,13 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
 
     @ModifyConstant(method = "aiStep()V", constant = @Constant(floatValue = 3.0f))
     private float onModifyFlyingHorizontalMultiplier(float value) {
-        return ElytraFly.instance.onModifyFlyingHorizontalMultiplier(value);
+        return ElytraFly.INSTANCE.onModifyFlyingHorizontalMultiplier(value);
     }
 
     @Override
     public void lerpMotion(double dx, double dy, double dz) {
-        MovementHackConfig config = ConfigStore.instance.getConfig().movementHackConfig;
-        if (config.antiKnockback) {
+        MovementHackConfig config = Movement.INSTANCE.getSettings().get();
+        if (config.antiKnockback()) {
             return;
         }
         super.lerpMotion(dx, dy, dz);
@@ -100,8 +101,8 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
 
     @Override
     public void push(double dx, double dy, double dz) {
-        MovementHackConfig config = ConfigStore.instance.getConfig().movementHackConfig;
-        if (config.antiPush) {
+        MovementHackConfig config = Movement.INSTANCE.getSettings().get();
+        if (config.antiPush()) {
             return;
         }
         super.push(dx, dy, dz);
@@ -109,9 +110,9 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
 
     @Override
     protected float getJumpPower() {
-        MovementHackConfig config = ConfigStore.instance.getConfig().movementHackConfig;
-        if (config.scaleJumpHeight) {
-            return (float) (Math.sqrt(config.jumpHeightFactor) * super.getJumpPower());
+        MovementHackConfig config = Movement.INSTANCE.getSettings().get();
+        if (config.scaleJumpHeight()) {
+            return (float) (Math.sqrt(config.jumpHeightFactor()) * super.getJumpPower());
         } else {
             return super.getJumpPower();
         }
@@ -124,16 +125,16 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
         MoverType type = args.get(0);
         Vec3 delta = args.get(1);
         if (type == MoverType.SELF) {
-            args.set(1, ElytraFly.instance.onModifyDeltaMove(delta));
+            args.set(1, ElytraFly.INSTANCE.onModifyDeltaMove(delta));
         }
     }
 
     @Inject(at = @At("HEAD"), method = "openTextEdit", cancellable = true)
     private void onOpenTextEdit(SignBlockEntity sign, boolean isFrontText, CallbackInfo info) {
-        PrivacyConfig config = ConfigStore.instance.getConfig().privacyConfig;
-        Privacy privacy = Privacy.instance;
+        PrivacyConfig config = Privacy.INSTANCE.getSettings().get();
+        Privacy privacy = Privacy.INSTANCE;
 
-        if (config.logTranslationExploitDetails) {
+        if (config.logTranslationExploitDetails()) {
             privacy.forEachExploitable(
                     sign,
                     translatable -> Debugging.INSTANCE.addMessage("Translatable exploit attempt. Key=" + translatable.getKey()),
@@ -156,8 +157,8 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
     @SuppressWarnings("deprecation")
     @Override
     public boolean updateFluidHeightAndDoFluidPushing(TagKey<Fluid> fluid, double p_204033_) {
-        MovementHackConfig config = ConfigStore.instance.getConfig().movementHackConfig;
-        if (config.disableWaterPush) {
+        MovementHackConfig config = Movement.INSTANCE.getSettings().get();
+        if (config.disableWaterPush()) {
             Vec3 delta = this.getDeltaMovement();
             boolean result = super.updateFluidHeightAndDoFluidPushing(fluid, p_204033_);
             this.setDeltaMovement(delta);
@@ -169,9 +170,9 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
 
     @Override
     public double blockInteractionRange() {
-        ReachConfig config = ConfigStore.instance.getConfig().reachConfig;
-        if (config.overrideReachDistance) {
-            return config.reachDistance;
+        ReachConfig config = Reach.INSTANCE.getSettings().get();
+        if (config.overrideReachDistance()) {
+            return config.reachDistance();
         } else {
             return super.blockInteractionRange();
         }
@@ -179,9 +180,9 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
 
     @Override
     public double entityInteractionRange() {
-        ReachConfig config = ConfigStore.instance.getConfig().reachConfig;
-        if (config.overrideAttackRange) {
-            return config.attackRange;
+        ReachConfig config = Reach.INSTANCE.getSettings().get();
+        if (config.overrideAttackRange()) {
+            return config.attackRange();
         } else {
             return super.entityInteractionRange();
         }
@@ -189,9 +190,9 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
 
     @Override
     public float maxUpStep() {
-        StepUpConfig config = ConfigStore.instance.getConfig().stepUp;
-        if (config.enabled) {
-            return (float) config.height;
+        StepUpConfig config = StepUp.INSTANCE.getSettings().get();
+        if (config.enabled()) {
+            return (float) config.height();
         } else {
             return super.maxUpStep();
         }

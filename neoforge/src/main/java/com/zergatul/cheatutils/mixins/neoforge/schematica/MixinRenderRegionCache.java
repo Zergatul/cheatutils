@@ -1,6 +1,5 @@
 package com.zergatul.cheatutils.mixins.neoforge.schematica;
 
-import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.extensions.RenderChunkRegionExtension;
 import com.zergatul.cheatutils.modules.automation.schematica.Schematica;
 import com.zergatul.cheatutils.modules.automation.schematica.render.SchematicaSectionCopy;
@@ -32,7 +31,7 @@ public abstract class MixinRenderRegionCache {
             cancellable = true)
     private void onCreateRegion(Level level, SectionPos sectionPos, boolean nullForEmpty, CallbackInfoReturnable<RenderChunkRegion> info) {
         RenderChunkRegion region = info.getReturnValue();
-        Schematica schematica = Schematica.instance;
+        Schematica schematica = Schematica.INSTANCE;
         if (!schematica.isBlockRenderingEnabled() || !schematica.hasBlocksAtSection(sectionPos.asLong())) {
             return;
         }
@@ -82,6 +81,6 @@ public abstract class MixinRenderRegionCache {
                 minSectionX,
                 minSectionY,
                 minSectionZ,
-                ConfigStore.instance.getConfig().schematicaConfig.shadeBlocks);
+                Schematica.INSTANCE.getSettings().get().shadeBlocks());
     }
 }

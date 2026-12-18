@@ -42,6 +42,11 @@ public class RegistriesWrapper {
         }
 
         @Override
+        public ResourceLocation getDefaultKey() {
+            return registry.getDefaultKey();
+        }
+
+        @Override
         public Collection<T> getValues() {
             return registry.getValues();
         }
