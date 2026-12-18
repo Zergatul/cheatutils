@@ -51,8 +51,13 @@ public class RenderBuffers {
             IntIterator iterator = texColor2d.keySet().iterator();
             while (iterator.hasNext()) {
                 int textureId = iterator.nextInt();
-                renderer.begin();
                 TextureColor2dRenderBuffer buffer = texColor2d.get(textureId);
+                if (buffer.getList().isEmpty()) {
+                    // texture can be already deleted, if font atlas was resized after previous render
+                    continue;
+                }
+
+                renderer.begin();
                 renderer.fill(buffer.getList());
                 renderer.end(matrix, textureId, true);
                 buffer.clear();
