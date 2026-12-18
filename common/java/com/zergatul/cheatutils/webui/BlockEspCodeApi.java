@@ -4,7 +4,7 @@ import com.zergatul.cheatutils.concurrent.TickEndExecutor;
 import com.zergatul.cheatutils.configs.BlockEspConfig;
 import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.controllers.ScriptsController;
-import com.zergatul.scripting.compiler.CompilationResult;
+import com.zergatul.scripting.compiler.InstanceCompilationResult;
 import net.minecraft.world.level.block.Block;
 
 public class BlockEspCodeApi extends ApiBase {
@@ -35,8 +35,8 @@ public class BlockEspCodeApi extends ApiBase {
             return "{ \"ok\": true }";
         }
 
-        CompilationResult result = ScriptsController.instance.compileBlockEsp(request.code);
-        if (result.getProgram() != null) {
+        InstanceCompilationResult result = ScriptsController.instance.compileBlockEsp(request.code);
+        if (result.isSuccess()) {
             TickEndExecutor.instance.execute(() -> {
                 config.code = request.code;
                 config.script = result.getProgram();

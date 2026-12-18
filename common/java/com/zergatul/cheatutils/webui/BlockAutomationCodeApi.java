@@ -4,7 +4,7 @@ import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.controllers.ScriptsController;
 import com.zergatul.cheatutils.modules.scripting.BlockAutomation;
 import com.zergatul.cheatutils.scripting.events.BlockPosConsumer;
-import com.zergatul.scripting.compiler.CompilationResult;
+import com.zergatul.scripting.compiler.InstanceCompilationResult;
 
 public class BlockAutomationCodeApi extends CodeApiBase<BlockPosConsumer> {
 
@@ -14,7 +14,7 @@ public class BlockAutomationCodeApi extends CodeApiBase<BlockPosConsumer> {
     }
 
     @Override
-    protected CompilationResult compile(String code) {
+    protected InstanceCompilationResult compile(String code) {
         return ScriptsController.instance.compileBlockAutomation(code);
     }
 

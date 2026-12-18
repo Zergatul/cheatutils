@@ -14,7 +14,7 @@ import com.zergatul.cheatutils.modules.scripting.BlockAutomation;
 import com.zergatul.cheatutils.modules.scripting.StatusOverlay;
 import com.zergatul.cheatutils.modules.visuals.WorldMarkers;
 import com.zergatul.cheatutils.webui.ConfigHttpServer;
-import com.zergatul.scripting.compiler.CompilationResult;
+import com.zergatul.scripting.compiler.InstanceCompilationResult;
 import net.minecraft.world.level.block.state.BlockState;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -175,8 +175,8 @@ public class ConfigStore {
 
         if (config.statusOverlayConfig.code != null) {
             try {
-                CompilationResult result = ScriptsController.instance.compileOverlay(config.statusOverlayConfig.code);
-                if (result.getProgram() != null) {
+                InstanceCompilationResult result = ScriptsController.instance.compileOverlay(config.statusOverlayConfig.code);
+                if (result.isSuccess()) {
                     StatusOverlay.instance.setScript(result.getProgram());
                 } else {
                     result.getDiagnostics().forEach(m -> logger.error("Status Overlay: {}", m.message));
@@ -188,8 +188,8 @@ public class ConfigStore {
 
         if (config.blockAutomationConfig.code != null) {
             try {
-                CompilationResult result = ScriptsController.instance.compileBlockAutomation(config.blockAutomationConfig.code);
-                if (result.getProgram() != null) {
+                InstanceCompilationResult result = ScriptsController.instance.compileBlockAutomation(config.blockAutomationConfig.code);
+                if (result.isSuccess()) {
                     BlockAutomation.instance.setScript(result.getProgram());
                 } else {
                     result.getDiagnostics().forEach(m -> logger.error("Block Automation: {}", m.message));
@@ -201,8 +201,8 @@ public class ConfigStore {
 
         if (config.villagerRollerConfig.code != null) {
             try {
-                CompilationResult result = ScriptsController.instance.compileVillagerRoller(config.villagerRollerConfig.code);
-                if (result.getProgram() != null) {
+                InstanceCompilationResult result = ScriptsController.instance.compileVillagerRoller(config.villagerRollerConfig.code);
+                if (result.isSuccess()) {
                     VillagerRoller.instance.setScript(result.getProgram());
                 } else {
                     result.getDiagnostics().forEach(m -> logger.error("Villager Roller: {}", m.message));
@@ -214,8 +214,8 @@ public class ConfigStore {
 
         if (config.eventsScriptingConfig.code != null) {
             try {
-                CompilationResult result = ScriptsController.instance.compileEvents(config.eventsScriptingConfig.code);
-                if (result.getProgram() != null) {
+                InstanceCompilationResult result = ScriptsController.instance.compileEvents(config.eventsScriptingConfig.code);
+                if (result.isSuccess()) {
                     EventsScripting.instance.setScript(result.getProgram());
                 } else {
                     result.getDiagnostics().forEach(m -> logger.error("Events Scripting: {}", m.message));
@@ -233,8 +233,8 @@ public class ConfigStore {
 
                 if (blockConfig.code != null) {
                     try {
-                        CompilationResult result = ScriptsController.instance.compileBlockEsp(blockConfig.code);
-                        if (result.getProgram() != null) {
+                        InstanceCompilationResult result = ScriptsController.instance.compileBlockEsp(blockConfig.code);
+                        if (result.isSuccess()) {
                             blockConfig.script = result.getProgram();
                         } else {
                             result.getDiagnostics().forEach(m -> logger.error("Block ESP for {}: {}", blockConfig.blocks.stream().findFirst().get().getName(), m.message));
@@ -254,8 +254,8 @@ public class ConfigStore {
 
                 if (entityConfig.code != null) {
                     try {
-                        CompilationResult result = ScriptsController.instance.compileEntityEsp(entityConfig.code);
-                        if (result.getProgram() != null) {
+                        InstanceCompilationResult result = ScriptsController.instance.compileEntityEsp(entityConfig.code);
+                        if (result.isSuccess()) {
                             entityConfig.script = result.getProgram();
                         } else {
                             result.getDiagnostics().forEach(m -> logger.error("Entity ESP for {}: {}", entityConfig.clazz.getName(), m.message));
@@ -269,8 +269,8 @@ public class ConfigStore {
 
         if (config.killAuraConfig.code != null) {
             try {
-                CompilationResult result = ScriptsController.instance.compileKillAura(config.killAuraConfig.code);
-                if (result.getProgram() != null) {
+                InstanceCompilationResult result = ScriptsController.instance.compileKillAura(config.killAuraConfig.code);
+                if (result.isSuccess()) {
                     KillAura.instance.setScript(result.getProgram());
                 } else {
                     result.getDiagnostics().forEach(m -> logger.error("Kill Aura: {}", m.message));

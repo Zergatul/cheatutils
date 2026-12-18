@@ -6,7 +6,7 @@ import com.zergatul.cheatutils.configs.KeyBindingScriptsConfig;
 import com.zergatul.cheatutils.scripting.AsyncRunnable;
 import com.zergatul.cheatutils.scripting.ScriptType;
 import com.zergatul.scripting.DiagnosticMessage;
-import com.zergatul.scripting.compiler.CompilationResult;
+import com.zergatul.scripting.compiler.InstanceCompilationResult;
 import com.zergatul.scripting.compiler.Compiler;
 
 import java.util.ArrayList;
@@ -52,8 +52,8 @@ public class ScriptsController {
             ConfigStore.instance.getConfig().keyBindingScriptsConfig.scripts.add(new KeyBindingScriptsConfig.ScriptEntry(name, code));
         }
 
-        CompilationResult result = handleKeybindingsCompiler.compile(code);
-        if (result.getProgram() != null) {
+        InstanceCompilationResult result = handleKeybindingsCompiler.compileInstance(code);
+        if (result.isSuccess()) {
             script.compiled = result.getProgram();
 
             if (!addIfCompilationFails) {
@@ -62,7 +62,7 @@ public class ScriptsController {
             }
         }
 
-        if (result.getDiagnostics() != null) {
+        if (!result.isSuccess()) {
             return result.getDiagnostics();
         } else {
             return List.of();
@@ -111,8 +111,8 @@ public class ScriptsController {
             if (bindingIndex >= 0) {
                 bindings[bindingIndex] = newName;
             }
-            CompilationResult result = handleKeybindingsCompiler.compile(code);
-            if (result.getProgram() != null) {
+            InstanceCompilationResult result = handleKeybindingsCompiler.compileInstance(code);
+            if (result.isSuccess()) {
                 script.compiled = result.getProgram();
                 if (bindingIndex >= 0) {
                     KeyBindingsController.instance.assign(bindingIndex, newName);
@@ -148,36 +148,36 @@ public class ScriptsController {
         ConfigStore.instance.getConfig().keyBindingScriptsConfig.scripts.removeIf(s -> s.name.equals(name));
     }
 
-    public CompilationResult compileOverlay(String code) {
-        return overlayCompiler.compile(code);
+    public InstanceCompilationResult compileOverlay(String code) {
+        return overlayCompiler.compileInstance(code);
     }
 
-    public CompilationResult compileKeys(String code) {
-        return handleKeybindingsCompiler.compile(code);
+    public InstanceCompilationResult compileKeys(String code) {
+        return handleKeybindingsCompiler.compileInstance(code);
     }
 
-    public CompilationResult compileBlockAutomation(String code) {
-        return blockAutomationCompiler.compile(code);
+    public InstanceCompilationResult compileBlockAutomation(String code) {
+        return blockAutomationCompiler.compileInstance(code);
     }
 
-    public CompilationResult compileVillagerRoller(String code) {
-        return villagerRollerCompiler.compile(code);
+    public InstanceCompilationResult compileVillagerRoller(String code) {
+        return villagerRollerCompiler.compileInstance(code);
     }
 
-    public CompilationResult compileEvents(String code) {
-        return eventsCompiler.compile(code);
+    public InstanceCompilationResult compileEvents(String code) {
+        return eventsCompiler.compileInstance(code);
     }
 
-    public CompilationResult compileBlockEsp(String code) {
-        return blockEspCompiler.compile(code);
+    public InstanceCompilationResult compileBlockEsp(String code) {
+        return blockEspCompiler.compileInstance(code);
     }
 
-    public CompilationResult compileEntityEsp(String code) {
-        return entityEspCompiler.compile(code);
+    public InstanceCompilationResult compileEntityEsp(String code) {
+        return entityEspCompiler.compileInstance(code);
     }
 
-    public CompilationResult compileKillAura(String code) {
-        return killAuraCompiler.compile(code);
+    public InstanceCompilationResult compileKillAura(String code) {
+        return killAuraCompiler.compileInstance(code);
     }
 
     public static class Script {

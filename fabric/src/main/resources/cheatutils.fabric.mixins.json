@@ -6,7 +6,6 @@
   "mixinPriority": 500,
   "client": [
     "fabric.MixinAbstractContainerScreen",
-    "fabric.MixinGameRenderer",
     "fabric.MixinGuiGraphics",
     "fabric.MixinKeyboardHandler",
     "fabric.MixinMultiPlayerGameMode",

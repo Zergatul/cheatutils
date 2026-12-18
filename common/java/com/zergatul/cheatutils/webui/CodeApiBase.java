@@ -1,7 +1,7 @@
 package com.zergatul.cheatutils.webui;
 
 import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.scripting.compiler.CompilationResult;
+import com.zergatul.scripting.compiler.InstanceCompilationResult;
 
 public abstract class CodeApiBase<T> extends ApiBase {
 
@@ -16,8 +16,8 @@ public abstract class CodeApiBase<T> extends ApiBase {
             return "{ \"ok\": true }";
         }
 
-        CompilationResult result = compile(code);
-        if (result.getProgram() != null) {
+        InstanceCompilationResult result = compile(code);
+        if (result.isSuccess()) {
             setCode(code);
             ConfigStore.instance.requestWrite();
             setProgram(result.getProgram());
@@ -27,7 +27,7 @@ public abstract class CodeApiBase<T> extends ApiBase {
         }
     }
 
-    protected abstract CompilationResult compile(String code);
+    protected abstract InstanceCompilationResult compile(String code);
     protected abstract void setCode(String code);
     protected abstract void setProgram(T program);
 }

@@ -5,6 +5,8 @@ import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.common.events.SetupFogEvent;
 import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.configs.FogConfig;
+import com.zergatul.cheatutils.modules.visuals.FullBright;
+import com.zergatul.mixin.ModifyInvocationResult;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.FogRenderer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -35,5 +37,12 @@ public abstract class MixinFogRenderer {
         if (end != event.getFogEnd()) {
             RenderSystem.setShaderFogEnd(event.getFogEnd());
         }
+    }
+
+    @ModifyInvocationResult(
+            method = "setupColor",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;hasEffect(Lnet/minecraft/core/Holder;)Z", ordinal = 0))
+    private static boolean onOverrideNightVisionEffect(boolean original) {
+        return FullBright.instance.shouldFakeNighVision() || original;
     }
 }

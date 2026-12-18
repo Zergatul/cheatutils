@@ -5,8 +5,9 @@ import com.zergatul.cheatutils.common.events.SendChatEvent;
 import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.controllers.ScriptsController;
 import com.zergatul.cheatutils.modules.Module;
+import com.zergatul.cheatutils.scripting.AsyncRunnable;
 import com.zergatul.scripting.DiagnosticMessage;
-import com.zergatul.scripting.compiler.CompilationResult;
+import com.zergatul.scripting.compiler.InstanceCompilationResult;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
@@ -26,9 +27,9 @@ public class Exec implements Module {
 
         if (event.getMessage().startsWith(".")) {
             try {
-                CompilationResult result = ScriptsController.instance.compileKeys(event.getMessage().substring(1));
-                if (result.getProgram() != null) {
-                    result.<Runnable>getProgram().run();
+                InstanceCompilationResult result = ScriptsController.instance.compileKeys(event.getMessage().substring(1));
+                if (result.isSuccess()) {
+                    result.<AsyncRunnable>getProgram().run();
                     systemMessage("OK", 0xFF80FF80);
                 } else {
                     for (DiagnosticMessage message : result.getDiagnostics()) {

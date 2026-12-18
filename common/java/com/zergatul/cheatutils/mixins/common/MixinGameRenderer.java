@@ -5,10 +5,12 @@ import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.common.events.GetFieldOfViewEvent;
 import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.modules.esp.FreeCam;
+import com.zergatul.cheatutils.modules.visuals.FullBright;
 import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -59,6 +61,13 @@ public abstract class MixinGameRenderer {
     private void onBobHurt(PoseStack poseStack, float partialTicks, CallbackInfo info) {
         if (ConfigStore.instance.getConfig().bobHurtConfig.enabled) {
             info.cancel();
+        }
+    }
+
+    @Inject(at = @At("HEAD"), method = "getNightVisionScale", cancellable = true)
+    private static void onBeforeNightVisionScale(LivingEntity camera, float a, CallbackInfoReturnable<Float> info) {
+        if (FullBright.instance.shouldFakeNighVision()) {
+            info.setReturnValue(1f);
         }
     }
 }

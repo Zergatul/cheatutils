@@ -4,7 +4,7 @@ import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.controllers.ScriptsController;
 import com.zergatul.cheatutils.modules.hacks.KillAura;
 import com.zergatul.cheatutils.scripting.KillAuraFunction;
-import com.zergatul.scripting.compiler.CompilationResult;
+import com.zergatul.scripting.compiler.InstanceCompilationResult;
 
 public class KillAuraCodeApi extends CodeApiBase<KillAuraFunction> {
 
@@ -14,7 +14,7 @@ public class KillAuraCodeApi extends CodeApiBase<KillAuraFunction> {
     }
 
     @Override
-    protected CompilationResult compile(String code) {
+    protected InstanceCompilationResult compile(String code) {
         return ScriptsController.instance.compileKillAura(code);
     }
 
