@@ -11,6 +11,7 @@
     ],
     "fabric-client-gametest": [
       "com.zergatul.cheatutils.gametest.AimAssistGameTest",
+      "com.zergatul.cheatutils.gametest.AutoToolContinueDestroyGameTest",
       "com.zergatul.cheatutils.gametest.BlockEspGameTest",
       "com.zergatul.cheatutils.gametest.EntityTitleItemScaleGameTest",
       "com.zergatul.cheatutils.gametest.FullBrightGameTest",
@@ -18,6 +19,7 @@
       "com.zergatul.cheatutils.gametest.InvMoveGameTest",
       "com.zergatul.cheatutils.gametest.McpServerGameTest",
       "com.zergatul.cheatutils.gametest.ScriptDelayGameTest",
+      "com.zergatul.cheatutils.gametest.ScriptFailureGameTest",
       "com.zergatul.cheatutils.gametest.TeleportHackGameTest"
     ]
   },

@@ -1,6 +1,9 @@
 package com.zergatul.cheatutils.modules.scripting;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.zergatul.cheatutils.Constants;
+import com.zergatul.cheatutils.collections.OneOf3;
+import com.zergatul.cheatutils.collections.SuccessfulResult;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.common.IKeyBindingRegistry;
 import com.zergatul.cheatutils.configs.ConfigStore;
@@ -8,8 +11,11 @@ import com.zergatul.cheatutils.configs.KeyBindingScriptsConfig;
 import com.zergatul.cheatutils.configs.KeyBindingsConfig;
 import com.zergatul.cheatutils.modules.Module;
 import com.zergatul.cheatutils.scripting.AsyncRunnable;
+import com.zergatul.cheatutils.scripting.ScriptExecutionManager;
+import com.zergatul.cheatutils.scripting.ScriptActivation;
 import com.zergatul.cheatutils.scripting.ScriptType;
 import com.zergatul.cheatutils.scripting.ScriptCompilerRegistry;
+import com.zergatul.cheatutils.scripting.workspace.ScriptRef;
 import com.zergatul.cheatutils.scripting.workspace.ScriptSaveResult;
 import com.zergatul.cheatutils.scripting.workspace.ScriptWorkspace;
 import com.zergatul.cheatutils.scripting.workspace.slots.KeyBindingScriptSlot;
@@ -21,7 +27,6 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
 
 @NullMarked
 public class KeyBindings implements Module {
@@ -30,9 +35,8 @@ public class KeyBindings implements Module {
 
     private final Minecraft mc = Minecraft.getInstance();
     private final KeyMapping[] keys;
-    private final Map<String, AsyncRunnable> scripts;
+    private final Map<String, ScriptActivation<AsyncRunnable>> scripts;
     private final Optional<AsyncRunnable>[] actions;
-    private final Optional<CompletableFuture<?>>[] futures;
 
     private KeyBindings() {
         this.scripts = new HashMap<>();
@@ -43,7 +47,6 @@ public class KeyBindings implements Module {
         }
 
         this.actions = createOptionalArray(KeyBindingsConfig.KeysCount);
-        this.futures = createOptionalArray(KeyBindingsConfig.KeysCount);
         clear();
 
         Events.RegisterKeyBindings.add(this::onRegisterKeyBindings);
@@ -55,16 +58,16 @@ public class KeyBindings implements Module {
     }
 
     public void clear() {
+        scripts.values().forEach(ScriptActivation::deactivate);
         scripts.clear();
         Arrays.setAll(actions, i -> Optional.empty());
-        Arrays.setAll(futures, i -> Optional.empty());
         slot().clear();
     }
 
     public List<Script> list() {
         return ConfigStore.instance.getConfig().keyBindingScriptsConfig.scripts
                 .stream()
-                .map(entry -> new Script(entry.name, entry.code, scripts.get(entry.name)))
+                .map(entry -> new Script(entry.name, entry.code, getAction(entry.name)))
                 .toList();
     }
 
@@ -73,7 +76,7 @@ public class KeyBindings implements Module {
                 .stream()
                 .filter(entry -> entry.name.equals(name))
                 .findFirst()
-                .map(entry -> new Script(entry.name, entry.code, scripts.get(entry.name)))
+                .map(entry -> new Script(entry.name, entry.code, getAction(entry.name)))
                 .orElse(null);
     }
 
@@ -83,13 +86,21 @@ public class KeyBindings implements Module {
                 .anyMatch(entry -> entry.name.equals(name));
     }
 
-    public List<DiagnosticMessage> add(@Nullable String name, @Nullable String code, boolean addIfCompilationFails) throws IllegalArgumentException {
-        validateNewScript(name, code);
+    public OneOf3<String, List<DiagnosticMessage>, SuccessfulResult> add(@Nullable String name, @Nullable String code, boolean addIfCompilationFails) throws IllegalArgumentException {
+        if (name == null) {
+            return OneOf3.from1("Name is required");
+        }
+        if (code == null || code.isEmpty()) {
+            return OneOf3.from1("Code is required.");
+        }
+        if (exists(name)) {
+            return OneOf3.from1("Script with the same name already exists.");
+        }
 
         if (!addIfCompilationFails) {
             InstanceCompilationResult result = ScriptCompilerRegistry.INSTANCE.compile(ScriptType.KEYBINDING, code);
             if (!result.isSuccess()) {
-                return result.getDiagnostics();
+                return OneOf3.from2(Objects.requireNonNull(result.getDiagnostics()));
             }
         }
 
@@ -100,10 +111,10 @@ public class KeyBindings implements Module {
                 ConfigStore.instance.getConfig().keyBindingScriptsConfig.scripts.removeIf(entry -> entry.name.equals(name));
                 slot().remove(name);
             }
-            return result.getDiagnostics();
+            return OneOf3.from2(result.getDiagnostics());
         }
 
-        return List.of();
+        return OneOf3.from3(SuccessfulResult.INSTANCE);
     }
 
     public List<DiagnosticMessage> update(String oldName, String newName, @Nullable String code) throws IllegalArgumentException {
@@ -147,7 +158,6 @@ public class KeyBindings implements Module {
             }
         }
 
-        scripts.remove(oldName);
         slot().remove(oldName);
         ScriptSaveResult result = slot().init(newName, code);
         if (!result.isSuccess()) {
@@ -159,7 +169,6 @@ public class KeyBindings implements Module {
 
     public void remove(String name) {
         assign(-1, name);
-        scripts.remove(name);
         slot().remove(name);
         ConfigStore.instance.getConfig().keyBindingScriptsConfig.scripts.removeIf(entry -> entry.name.equals(name));
     }
@@ -170,55 +179,46 @@ public class KeyBindings implements Module {
             String binding = bindings[i];
             if (binding != null && binding.equals(name)) {
                 actions[i] = Optional.empty();
-                futures[i] = Optional.empty();
                 bindings[i] = null;
             }
         }
 
         if (0 <= index && index < KeyBindingsConfig.KeysCount) {
-            AsyncRunnable compiled = scripts.get(name);
+            AsyncRunnable compiled = getAction(name);
             if (compiled == null) {
                 actions[index] = Optional.empty();
-                futures[index] = Optional.empty();
                 bindings[index] = null;
             } else {
                 actions[index] = Optional.of(compiled);
-                futures[index] = Optional.empty();
                 bindings[index] = name;
             }
         }
     }
 
     public void setScript(String name, @Nullable AsyncRunnable script) {
-        if (script == null) {
-            scripts.remove(name);
-        } else {
-            scripts.put(name, script);
+        ScriptActivation<AsyncRunnable> previous = scripts.remove(name);
+        if (previous != null) {
+            previous.deactivate();
+        }
+        if (script != null) {
+            scripts.put(name, new ScriptActivation<>(new ScriptRef(ScriptType.KEYBINDING, name), script));
         }
 
         refreshAssignments(name);
     }
 
-    private void validateNewScript(@Nullable String name, @Nullable String code) {
-        if (name == null) {
-            throw new IllegalArgumentException("Name is required.");
-        }
-        if (code == null || code.isEmpty()) {
-            throw new IllegalArgumentException("Code is required.");
-        }
-        if (exists(name)) {
-            throw new IllegalArgumentException("Script with the same name already exists.");
-        }
+    private @Nullable AsyncRunnable getAction(String name) {
+        ScriptActivation<AsyncRunnable> activation = scripts.get(name);
+        return activation == null ? null : () -> activation.execute(activation.program);
     }
 
     private void refreshAssignments(String name) {
-        AsyncRunnable script = scripts.get(name);
+        AsyncRunnable script = getAction(name);
         @Nullable String[] bindings = ConfigStore.instance.getConfig().keyBindingsConfig.bindings;
         for (int i = 0; i < bindings.length; i++) {
             String binding = bindings[i];
             if (binding != null && binding.equals(name)) {
                 actions[i] = script == null ? Optional.empty() : Optional.of(script);
-                futures[i] = Optional.empty();
             }
         }
     }
@@ -233,10 +233,9 @@ public class KeyBindings implements Module {
             Optional<AsyncRunnable> action = actions[i];
             while (key.consumeClick()) {
                 if (action.isPresent()) {
-                    Optional<CompletableFuture<?>> future = futures[i];
-                    if (future.isEmpty() || future.get().isDone()) {
-                        futures[i] = Optional.of(action.get().run());
-                    }
+                    @Nullable String name = ConfigStore.instance.getConfig().keyBindingsConfig.bindings[i];
+                    ScriptRef ref = new ScriptRef(ScriptType.KEYBINDING, Objects.requireNonNull(name));
+                    ScriptExecutionManager.instance.execute(ref, action.get());
                 }
             }
         }

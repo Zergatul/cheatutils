@@ -6,7 +6,6 @@ import com.zergatul.cheatutils.configs.KillAuraConfig;
 import com.zergatul.cheatutils.controllers.FakeRotation;
 import com.zergatul.cheatutils.controllers.NetworkPacketsController;
 import com.zergatul.cheatutils.modules.Module;
-import com.zergatul.cheatutils.scripting.KillAuraFunction;
 import com.zergatul.cheatutils.utils.MathUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -31,7 +30,7 @@ public class KillAura implements Module {
     private long lastAttackTick;
     private Entity target;
     private final List<Entity> targets = new ArrayList<>();
-    private KillAuraFunction script;
+    private TargetPredicate targetPredicate;
 
     private KillAura() {
         Events.AfterPlayerAiStep.add(this::onAfterPlayerAiStep);
@@ -45,8 +44,14 @@ public class KillAura implements Module {
         lastAttackTick = 0;
     }
 
-    public void setScript(KillAuraFunction script) {
-        this.script = script;
+    public void clearTargetPredicate() {
+        setTargetPredicate(null);
+    }
+
+    public void setTargetPredicate(TargetPredicate predicate) {
+        targetPredicate = predicate;
+        target = null;
+        targets.clear();
     }
 
     private void onClientTickStart() {
@@ -119,10 +124,12 @@ public class KillAura implements Module {
                 }
             }
 
-            if (config.scriptEnabled) {
-                if (script != null && !script.shouldAttack(entity.getId())) {
-                    continue;
-                }
+            TargetPredicate predicate = targetPredicate;
+            if (predicate != null && ConfigStore.instance.getConfig().eventsScriptingConfig.enabled) {
+                boolean matches = predicate.test(entity.getId());
+                // Failure replaces the predicate and clears pending attacks; abort this selection pass too.
+                if (targetPredicate != predicate) return;
+                if (!matches) continue;
             }
 
             if (config.attackAll) {
@@ -221,5 +228,10 @@ public class KillAura implements Module {
     // copied from Player.canInteractWithEntity(AABB p_329456_, double p_332906_)
     private double getEntityInteractionDistance2(LocalPlayer player, Entity entity) {
         return entity.getBoundingBox().distanceToSqr(player.getEyePosition());
+    }
+
+    @FunctionalInterface
+    public interface TargetPredicate {
+        boolean test(int entityId);
     }
 }

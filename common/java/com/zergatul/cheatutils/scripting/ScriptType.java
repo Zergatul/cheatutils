@@ -78,12 +78,6 @@ public enum ScriptType {
                     .setScriptClassName("EntityEspScript")
                     .setModuleName("Entity ESP")),
 
-    KILL_AURA(
-            new Builder()
-                    .setInterface(KillAuraFunction.class)
-                    .setScriptClassName("KillAuraScript")
-                    .setModuleName("Kill Aura")),
-
     EXPR_EVAL(
             new Builder()
                     .setApis(ApiType.ACTION, ApiType.UPDATE)

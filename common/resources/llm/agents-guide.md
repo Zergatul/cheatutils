@@ -20,8 +20,10 @@ Do not rely on `cheatutils-api.txt` when MCP resources are available. That file 
 - Blocking a script blocks the game.
 - There is no parallel script execution.
 - Per-frame and per-tick scripts must stay small and predictable.
-- Runtime exceptions are not wrapped and usually crash the game.
-- Do not blanket-wrap scripts in `try/catch`; in-game exception display is poor, and example scripts intentionally leave crashes visible.
+- An uncaught runtime exception disables only the script activation that failed. CheatUtils logs the exception and shows notifications in the game and Web UI.
+- A failed configured script does not run again until it is successfully compiled and saved.
+- Expected cancellation, level-unload, and controlled-stop exceptions end execution without being reported as crashes.
+- Do not blanket-wrap scripts in `try/catch`. Catch an exception only when the script can recover from it meaningfully; otherwise let CheatUtils report the failure with its full context.
 
 Avoid expensive work in callbacks that run for many objects. Iterating over visible entities in a Status Overlay script can be acceptable because the script runs once per frame. Iterating over all entities from an Entity ESP script is usually wrong because that script already runs once per relevant entity.
 
@@ -33,10 +35,9 @@ Each script type has its own signature, frequency, variables, return value, and 
 - `OVERLAY`: frame-based text display.
 - `BLOCK_AUTOMATION`: tick-based logic called once per candidate block.
 - `VILLAGER_ROLLER`: trade filtering for Villager Roller.
-- `EVENTS`: one-time event handler registration.
+- `EVENTS`: one-time event handler and module target-filter registration.
 - `BLOCK_ESP`: per-block ESP visual decisions.
 - `ENTITY_ESP`: per-entity ESP visual decisions.
-- `KILL_AURA`: target predicate for Kill Aura.
 
 Read the script-type documentation resource before writing code for a specific type.
 

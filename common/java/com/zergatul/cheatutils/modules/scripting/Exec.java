@@ -5,13 +5,19 @@ import com.zergatul.cheatutils.common.events.SendChatEvent;
 import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.modules.Module;
 import com.zergatul.cheatutils.scripting.AsyncRunnable;
+import com.zergatul.cheatutils.scripting.ScriptActivation;
+import com.zergatul.cheatutils.scripting.ScriptExecutionManager;
+import com.zergatul.cheatutils.scripting.ScriptRuntimeFailureHandler;
 import com.zergatul.cheatutils.scripting.ScriptType;
 import com.zergatul.cheatutils.scripting.ScriptCompilerRegistry;
+import com.zergatul.cheatutils.scripting.workspace.ScriptRef;
 import com.zergatul.scripting.DiagnosticMessage;
 import com.zergatul.scripting.compiler.InstanceCompilationResult;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
+
+import java.util.Objects;
 
 public class Exec implements Module {
 
@@ -26,25 +32,30 @@ public class Exec implements Module {
             return;
         }
 
-        if (event.getMessage().startsWith(".")) {
-            try {
-                String code = event.getMessage().substring(1);
-                InstanceCompilationResult result = ScriptCompilerRegistry.INSTANCE.compile(ScriptType.KEYBINDING, code);
-                if (result.isSuccess()) {
-                    result.<AsyncRunnable>getProgram().run();
-                    systemMessage("OK", 0xFF80FF80);
-                } else {
-                    for (DiagnosticMessage message : result.getDiagnostics()) {
-                        systemMessage(message.message, 0xFFFF8080);
-                    }
-                }
-            }
-            catch (Throwable e) {
-                systemMessage(e.getMessage(), 0xFFFF8080);
-            }
-
-            event.cancel();
+        if (!event.getMessage().startsWith(".")) {
+            return;
         }
+
+        event.cancel();
+
+        String code = event.getMessage().substring(1);
+        InstanceCompilationResult result = ScriptCompilerRegistry.INSTANCE.compile(ScriptType.KEYBINDING, code);
+        if (!result.isSuccess()) {
+            for (DiagnosticMessage message : Objects.requireNonNull(result.getDiagnostics())) {
+                systemMessage(message.message, 0xFFFF8080);
+            }
+            return;
+        }
+
+        try {
+            ScriptActivation<AsyncRunnable> activation = new ScriptActivation<>(new ScriptRef(ScriptType.EXEC_CODE), result.getProgram());
+            ScriptExecutionManager.instance.execute(() -> activation.execute(activation.program));
+        } catch (Throwable e) {
+            ScriptRuntimeFailureHandler.instance.reportSynchronous("Exec script failed.", e);
+            return;
+        }
+
+        systemMessage("OK", 0xFF80FF80);
     }
 
     private void systemMessage(String message, int color) {

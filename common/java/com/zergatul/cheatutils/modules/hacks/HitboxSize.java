@@ -13,9 +13,7 @@ public class HitboxSize implements Module {
 
     public static final HitboxSize instance = new HitboxSize();
 
-    private HitboxSize() {
-
-    }
+    private HitboxSize() {}
 
     public AABB get(Entity entity) {
         HitboxSizeConfig config = ConfigStore.instance.getConfig().hitboxSizeConfig;

@@ -61,6 +61,10 @@ dependencies {
     annotationProcessor files('../mixin-plugin/annotation-processor/build/libs/annotation-processor.jar')
 
     compileOnly("org.jspecify:jspecify:1.0.0")
+    // 1.21.1: Minecraft doesn't bring jspecify
+    testCompileOnly("org.jspecify:jspecify:1.0.0")
+    testImplementation "org.junit.jupiter:junit-jupiter:5.11.4"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
 sourceSets {
@@ -112,6 +116,10 @@ processResources {
 
 tasks.withType(JavaCompile).configureEach {
     it.options.release.set(21)
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
 }
 
 java {
