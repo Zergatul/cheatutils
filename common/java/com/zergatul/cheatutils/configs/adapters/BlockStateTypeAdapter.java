@@ -49,6 +49,7 @@ public class BlockStateTypeAdapter extends TypeAdapter<BlockState> {
     @Override
     public BlockState read(JsonReader in) throws IOException {
         if (in.peek() == JsonToken.NULL) {
+            in.nextNull();
             return null;
         }
 
