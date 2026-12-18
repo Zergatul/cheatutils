@@ -12,6 +12,7 @@
     "fabric-client-gametest": [
       "com.zergatul.cheatutils.gametest.AntiKnockbackGameTest",
       "com.zergatul.cheatutils.gametest.AntiPushGameTest",
+      "com.zergatul.cheatutils.gametest.AutoHotbarGameTest",
       "com.zergatul.cheatutils.gametest.AutoToolGameTest",
       "com.zergatul.cheatutils.gametest.BlockAutomationGameTest",
       "com.zergatul.cheatutils.gametest.CrystalAuraGameTest",
