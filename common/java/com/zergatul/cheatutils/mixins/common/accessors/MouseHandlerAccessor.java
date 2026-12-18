@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 public interface MouseHandlerAccessor {
 
     @Invoker("onMove")
-    void onMove_CU(long windowHandle, double x, double y);
+    void onMove_CU(long handle, double x, double y);
 
     @Invoker("onPress")
     void onPress_CU(long windowHandle, int button, int action, int mods);

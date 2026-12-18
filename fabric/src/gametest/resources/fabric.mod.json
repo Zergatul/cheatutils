@@ -15,6 +15,7 @@
       "com.zergatul.cheatutils.gametest.FullBrightGameTest",
       "com.zergatul.cheatutils.gametest.GlStateGuardGameTest",
       "com.zergatul.cheatutils.gametest.InvMoveGameTest",
+      "com.zergatul.cheatutils.gametest.McpServerGameTest",
       "com.zergatul.cheatutils.gametest.TeleportHackGameTest"
     ]
   },

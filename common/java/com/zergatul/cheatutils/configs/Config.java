@@ -76,6 +76,7 @@ public class Config implements Sanitizable {
     public AutoToolConfig autoTool = new AutoToolConfig();
     public BlockEntityDistanceConfig blockEntityDistance = new BlockEntityDistanceConfig();
     public AirPlaceConfig airPlaceConfig = new AirPlaceConfig();
+    public McpServerConfig mcpServerConfig = new McpServerConfig();
 
     @Override
     public void sanitize() {
