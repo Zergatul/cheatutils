@@ -47,7 +47,9 @@ class BlockRenderingCanvas {
         this.canvas.width = INTERNAL_CANVAS_SIZE;
         this.canvas.height = INTERNAL_CANVAS_SIZE;
 
-        const gl = this.canvas.getContext('webgl');
+        // quads are stacked together on atlas texture
+        // having antialias=true leaks pixels of surrounding quads during rendering
+        const gl = this.canvas.getContext('webgl', { antialias: false });
         this.gl = gl;
         this.buildProgram();
 
