@@ -24,6 +24,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.BackupConfirmScreen;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
+import net.minecraft.client.gui.screens.ReceivingLevelScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.contents.TranslatableContents;
 
@@ -69,6 +70,7 @@ public final class ClientGameTestImpl {
 
 	private static boolean isWorldLoadingFinished(Minecraft client) {
 		LOGGER.info("World loading finished: {} screen: {}", client.level, client.screen);
-		return client.level != null && !(client.screen instanceof LevelLoadingScreen);
+		// 1.21.1 backport: "Loading terrain" is a separate screen, 1.21.11 has it merged into LevelLoadingScreen
+		return client.level != null && !(client.screen instanceof LevelLoadingScreen) && !(client.screen instanceof ReceivingLevelScreen);
 	}
 }

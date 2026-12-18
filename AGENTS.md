@@ -27,9 +27,11 @@ Newer branches use MixinExtras in common mixins. When porting one:
 
 ## Testing Minecraft behavior on Fabric
 
-Run Gradle tasks from `fabric` with Java 21. Don't pass `--console=plain`: Loom then regenerates `launch.cfg` without ANSI colors, and IDE run configurations log without colors.
+Choose the smallest test that exercises the behavior. Run these Gradle tasks from `fabric` with Java 21. Don't pass `--console=plain`: Loom then regenerates `launch.cfg` without ANSI colors, and IDE run configurations log without colors.
 
-`runClientGameTest` launches Minecraft in an isolated directory with real rendering, input and an integrated server. Use it for behavior that depends on these systems. When a change would otherwise need an in-game check, try a game test before asking the user to verify it.
+- `test` runs ordinary JUnit tests for logic that can run without Fabric Loader.
+- `clientTest` runs JUnit with Fabric Loader and mixins. Use the stripped client and `ClientSession` for controlled ticks, joins, disconnects and dimension changes.
+- `runClientGameTest` launches Minecraft in an isolated directory with real rendering, input and an integrated server. Use it for behavior that depends on these systems. When a change would otherwise need an in-game check, try a game test before asking the user to verify it.
 
 Fabric API for 1.21.1 doesn't ship the client game test API. `fabric/src/gametestApi` backports version 4.3.5, which Fabric API for 1.21.11 ships. Its `README.md` lists the differences, such as missing dedicated server support. Write game tests against `com.zergatul.cheatutils.gametest.api`, which has the names and packages of API 6.x used on newer branches and adds the missing 6.x methods, such as `world.getConnection()`, `getServerPlayer()`, `waitForServerboundPackets()`, `getServer().waitFor(...)` and `getInput().lookAt(...)`. Implement its `FabricClientGameTest`. A game test from a newer branch ports by replacing the `net.fabricmc.fabric.api.client.gametest.v1` import prefix with `com.zergatul.cheatutils.gametest.api` and adapting Minecraft APIs to 1.21.1. Screenshot options still come from the Fabric package.
 
@@ -72,7 +74,7 @@ Check the loaded mod list in `logs/latest.log` to confirm the expected mods and 
 
 **Writing game tests**
 
-Use `context.runOnClient` or `computeOnClient` for client state and `world.getServer().computeOnServer` for server state. Wait for observable conditions with `waitFor`. `pressKey` releases the key before the next tick, so it only works for click-based keys such as attack; for jump, movement and sneak use `holdKeyFor(key, 1)`. For actions that need server confirmation, wait for serverbound packets and assert the server's state separately from client prediction. Restore temporary settings when the test ends.
+See `AutoToolGameTest` for world creation, input and rejoining, and `FreeCamGameTest` for diagnostics. Use `context.runOnClient` or `computeOnClient` for client state and `world.getServer().computeOnServer` for server state. Wait for observable conditions with `waitFor`. `pressKey` releases the key before the next tick, so it only works for click-based keys such as attack; for jump, movement and sneak use `holdKeyFor(key, 1)`. For actions that need server confirmation, wait for serverbound packets and assert the server's state separately from client prediction. Restore temporary settings when the test ends.
 
 Create `new GameTestDiagnostics(context, this)` on the game test thread. Wrap assertions and waits in `step(name, action)` **inside** the open world so failures can capture a snapshot and screenshot before disconnect. Use `log(message)`, `record(name, value)` for small JSON values, and `snapshot(name)` for player, camera, screen and crosshair state. Call `screenshot(name)` explicitly for visual checks. Wait for chunks to render first and take screenshots outside timing-sensitive measurements because capture can advance ticks.
 

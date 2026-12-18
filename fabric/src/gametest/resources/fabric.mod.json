@@ -12,8 +12,10 @@
     "fabric-client-gametest": [
       "com.zergatul.cheatutils.gametest.AimAssistGameTest",
       "com.zergatul.cheatutils.gametest.AutoToolContinueDestroyGameTest",
+      "com.zergatul.cheatutils.gametest.AutoToolGameTest",
       "com.zergatul.cheatutils.gametest.BlockEspGameTest",
       "com.zergatul.cheatutils.gametest.EntityTitleItemScaleGameTest",
+      "com.zergatul.cheatutils.gametest.FreeCamGameTest",
       "com.zergatul.cheatutils.gametest.FullBrightGameTest",
       "com.zergatul.cheatutils.gametest.GlStateGuardGameTest",
       "com.zergatul.cheatutils.gametest.InvMoveGameTest",

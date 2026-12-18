@@ -93,6 +93,12 @@ sourceSets {
 
         compileClasspath = configurations.compileClasspath
     }
+
+    // tests running inside Fabric Loader with mixins applied, see ClientTestEnvironment
+    clientTest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
 }
 
 sourceSets.main.compileClasspath += sourceSets.compatStubs.output
@@ -100,6 +106,16 @@ sourceSets.main.compileClasspath += sourceSets.compatStubs.output
 apply from: 'gametest.gradle'
 // Fabric API for 1.21.1 has no client game test module
 apply from: 'gametest-api.gradle'
+
+configurations {
+    // Loom adds Minecraft to test classpaths only
+    clientTestCompileClasspath.extendsFrom testCompileClasspath
+    clientTestRuntimeClasspath.extendsFrom testRuntimeClasspath
+}
+
+dependencies {
+    clientTestImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
+}
 
 dependencies {
     codegenImplementation "org.ow2.asm:asm:9.6"
@@ -120,6 +136,23 @@ tasks.withType(JavaCompile).configureEach {
 
 tasks.named('test', Test) {
     useJUnitPlatform()
+}
+
+// not part of check: meant for complex scenarios and benchmarks
+tasks.register('clientTest', Test) {
+    description = 'Runs tests inside Fabric Loader with mixins applied, without launching the game.'
+    group = 'verification'
+    testClassesDirs = sourceSets.clientTest.output.classesDirs
+    classpath = sourceSets.clientTest.runtimeClasspath
+    useJUnitPlatform()
+    // test class scanning would load mixin classes directly, Mixin rejects that
+    exclude 'com/zergatul/cheatutils/clienttest/mixins/**'
+
+    // Fabric Loader creates the mods folder when it is missing; this one exists and has no jars
+    systemProperty 'fabric.modsFolder', sourceSets.clientTest.output.resourcesDir.absolutePath
+
+    // benchmarks print timings
+    testLogging.showStandardStreams = true
 }
 
 java {

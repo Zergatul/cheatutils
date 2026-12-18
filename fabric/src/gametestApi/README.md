@@ -18,6 +18,7 @@ Changes for Minecraft 1.21.1:
 - `util.OptionsVisitor` replaces the `lifecycle.OptionsAccessor` invoker. `Options.FieldAccess` is package-private,
   and Loom applies only the main mod's access widener at compile time.
 - Screenshots render into the main render target explicitly and are taken synchronously.
+- Waiting for a world to load also waits for `ReceivingLevelScreen`. Later versions merge it into `LevelLoadingScreen`.
 - Waiting for chunks only covers chunks the server sends. Unlike 1.21.4 and later, 1.21.1's `ChunkTrackingView` never
   includes the corners of the view square.
 - Dedicated servers aren't supported: `TestWorldBuilder.createServer` throws `UnsupportedOperationException`. The
