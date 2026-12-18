@@ -124,22 +124,40 @@ public class BlockEspGameTest implements FabricClientGameTest {
             waitForExactly(context, goldConfig, gold);
         });
 
+        BlockPos otherGold = gold.above();
         diagnostics.step("removing a config forgets its blocks", () -> {
             context.runOnClient(mc -> blocksConfig.remove(goldConfig));
             context.waitFor(mc -> !BlockFinder.instance.blocks.containsKey(goldConfig), 100);
-            setBlock(world, feet.offset(-4, 0, 2), "gold_block");
+            setBlock(world, otherGold, "gold_block");
             setBlock(world, placed, "diamond_block");
             waitForExactly(context, diamondConfig, diamonds[0], diamonds[1], diamonds[2], placed);
             check(!BlockFinder.instance.blocks.containsKey(goldConfig), "gold config is back");
+        });
+
+        diagnostics.step("adding a config again respects the blacklist", () -> {
+            context.runOnClient(mc -> BlockFinder.instance.addBlackList(gold));
+            try {
+                context.runOnClient(mc -> blocksConfig.add(goldConfig));
+                // The scan visits the blacklisted block first in the same column.
+                context.waitFor(mc -> {
+                    Set<BlockPos> found = BlockFinder.instance.blocks.get(goldConfig);
+                    return found != null && found.contains(otherGold);
+                }, 200);
+                check(!BlockFinder.instance.blocks.get(goldConfig).contains(gold), "blacklisted gold is back");
+            } finally {
+                context.runOnClient(mc -> BlockFinder.instance.blackList.remove(gold));
+            }
         });
     }
 
     private static void waitForExactly(ClientGameTestContext context, BlockEspConfig config, BlockPos... expected) {
         Set<BlockPos> expectedSet = Set.of(expected);
+        // Unloading the original chunks after a long teleport can take more than 200 ticks.
+        int timeout = expected.length == 0 ? 400 : 200;
         context.waitFor(mc -> {
             Set<BlockPos> found = BlockFinder.instance.blocks.get(config);
             return found != null && found.equals(expectedSet);
-        }, 200);
+        }, timeout);
     }
 
     private static void setBlock(TestSingleplayerContext world, BlockPos pos, String block) {
