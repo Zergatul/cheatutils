@@ -1,7 +1,10 @@
 package com.zergatul.cheatutils.modules.utilities;
 
+import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.configs.PrivacyConfig;
 import com.zergatul.cheatutils.modules.Module;
+import com.zergatul.cheatutils.web.SimpleModuleConfigWebApi;
+import com.zergatul.cheatutils.web.WebApiRegistry;
 import com.zergatul.cheatutils.wrappers.ModEnvironment;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -22,7 +25,9 @@ public class Privacy implements Module {
 
     public static final String EXPLOIT_PREVENTER_MOD_ID = "exploitpreventer";
 
-    private Privacy() {}
+    private Privacy() {
+        WebApiRegistry.INSTANCE.register(new WebApi());
+    }
 
     public boolean shouldDisconnectOnTranslationExploit(PrivacyConfig config) {
         return config.disconnectOnTranslationExploit && !ModEnvironment.hasMod(EXPLOIT_PREVENTER_MOD_ID);
@@ -148,6 +153,23 @@ public class Privacy implements Module {
                 checked.add(key);
                 keybindConsumer.accept(keybind);
             }
+        }
+    }
+
+    private static final class WebApi extends SimpleModuleConfigWebApi<PrivacyConfig> {
+
+        public WebApi() {
+            super("privacy", PrivacyConfig.class);
+        }
+
+        @Override
+        protected PrivacyConfig getConfig() {
+            return ConfigStore.instance.getConfig().privacyConfig;
+        }
+
+        @Override
+        protected void setConfig(PrivacyConfig config) {
+            ConfigStore.instance.getConfig().privacyConfig = config;
         }
     }
 }

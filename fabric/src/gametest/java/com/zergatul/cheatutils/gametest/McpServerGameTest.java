@@ -14,7 +14,7 @@ import com.zergatul.cheatutils.gametest.api.context.TestSingleplayerContext;
 import com.zergatul.cheatutils.gametest.utility.GameTestDiagnostics;
 import com.zergatul.cheatutils.scripting.ScriptType;
 import com.zergatul.cheatutils.scripting.workspace.ScriptWorkspace;
-import com.zergatul.cheatutils.webui.ConfigHttpServer;
+import com.zergatul.cheatutils.web.WebServer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -327,7 +327,7 @@ public class McpServerGameTest implements FabricClientGameTest {
     }
 
     private static URI getEndpoint() {
-        HttpServer server = (HttpServer) read(ConfigHttpServer.class, "server", ConfigHttpServer.instance);
+        HttpServer server = (HttpServer) read(WebServer.class, "server", WebServer.instance);
         check(server != null, "HTTP server is not running");
         InetAddress loopback = InetAddress.getLoopbackAddress();
         String host = loopback.getHostAddress().contains(":") ? "[" + loopback.getHostAddress() + "]" : loopback.getHostAddress();

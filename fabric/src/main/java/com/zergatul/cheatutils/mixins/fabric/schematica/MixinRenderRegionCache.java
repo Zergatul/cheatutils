@@ -2,9 +2,9 @@ package com.zergatul.cheatutils.mixins.fabric.schematica;
 
 import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.extensions.RenderChunkRegionExtension;
-import com.zergatul.cheatutils.modules.automation.Schematica;
-import com.zergatul.cheatutils.schematics.SchematicaSectionCopy;
-import com.zergatul.cheatutils.schematics.WrapperRenderChunkRegion;
+import com.zergatul.cheatutils.modules.automation.schematica.Schematica;
+import com.zergatul.cheatutils.modules.automation.schematica.render.SchematicaSectionCopy;
+import com.zergatul.cheatutils.modules.automation.schematica.render.WrapperRenderChunkRegion;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.renderer.chunk.RenderChunkRegion;

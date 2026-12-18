@@ -1,10 +1,11 @@
 package com.zergatul.cheatutils;
 
 import com.zergatul.cheatutils.common.Events;
+import com.zergatul.cheatutils.features.Features;
 import com.zergatul.cheatutils.font.SystemFonts;
 import com.zergatul.cheatutils.modules.Modules;
 import com.zergatul.cheatutils.modules.utilities.Profiles;
-import com.zergatul.cheatutils.webui.ConfigHttpServer;
+import com.zergatul.cheatutils.web.WebServer;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.common.Mod;
@@ -26,6 +27,7 @@ public final class ModMain {
         context.getModEventBus().addListener(this::onRegisterKeyMappings);
         Modules.registerKeyBindings();
         Modules.register();
+        Features.register();
     }
 
     private void onCommonSetup(final FMLCommonSetupEvent event) {
@@ -35,7 +37,7 @@ public final class ModMain {
     private void onLoadComplete(final FMLLoadCompleteEvent event) {
         SystemFonts.initAsync();
         Profiles.instance.init();
-        ConfigHttpServer.instance.start();
+        WebServer.instance.start();
     }
 
     private void onRegisterKeyMappings(final RegisterKeyMappingsEvent event) {

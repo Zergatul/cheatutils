@@ -33,8 +33,8 @@ public abstract class MixinBoat extends Entity {
     @Shadow
     private boolean inputDown;
 
-    public MixinBoat(EntityType<?> p_19870_, Level p_19871_) {
-        super(p_19870_, p_19871_);
+    private MixinBoat(EntityType<?> type, Level level) {
+        super(type, level);
     }
 
     @ModifyArg(

@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import com.zergatul.cheatutils.utils.UnsafeUtil;
-import com.zergatul.cheatutils.webui.BlockModelApi;
+import com.zergatul.cheatutils.modules.esp.block.web.BlockModelWebApi;
 import net.caffeinemc.mods.sodium.api.vertex.buffer.VertexBufferWriter;
 import org.lwjgl.system.MemoryStack;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import sun.misc.Unsafe;
 
-@Mixin(value = BlockModelApi.MemoryVertexConsumer.class, remap = false)
+@Mixin(value = BlockModelWebApi.MemoryVertexConsumer.class, remap = false)
 public abstract class MixinBlockModelApiMemoryVertexConsumer implements VertexBufferWriter {
 
     @Unique

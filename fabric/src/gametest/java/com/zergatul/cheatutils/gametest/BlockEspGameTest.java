@@ -8,7 +8,7 @@ import com.zergatul.cheatutils.gametest.api.FabricClientGameTest;
 import com.zergatul.cheatutils.gametest.api.context.ClientGameTestContext;
 import com.zergatul.cheatutils.gametest.api.context.TestSingleplayerContext;
 import com.zergatul.cheatutils.gametest.utility.GameTestDiagnostics;
-import com.zergatul.cheatutils.modules.esp.BlockFinder;
+import com.zergatul.cheatutils.modules.esp.block.BlockFinder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 

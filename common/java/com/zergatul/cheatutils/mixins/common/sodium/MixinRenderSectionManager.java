@@ -1,6 +1,6 @@
 package com.zergatul.cheatutils.mixins.common.sodium;
 
-import com.zergatul.cheatutils.modules.automation.Schematica;
+import com.zergatul.cheatutils.modules.automation.schematica.Schematica;
 import net.caffeinemc.mods.sodium.client.render.chunk.RenderSectionManager;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import org.spongepowered.asm.mixin.Mixin;

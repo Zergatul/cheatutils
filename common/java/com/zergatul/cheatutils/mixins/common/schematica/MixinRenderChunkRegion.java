@@ -1,8 +1,8 @@
 package com.zergatul.cheatutils.mixins.common.schematica;
 
 import com.zergatul.cheatutils.extensions.RenderChunkRegionExtension;
-import com.zergatul.cheatutils.schematics.SchematicaSectionCopy;
-import com.zergatul.cheatutils.schematics.WrapperRenderChunkRegion;
+import com.zergatul.cheatutils.modules.automation.schematica.render.SchematicaSectionCopy;
+import com.zergatul.cheatutils.modules.automation.schematica.render.WrapperRenderChunkRegion;
 import net.minecraft.client.renderer.chunk.RenderChunkRegion;
 import net.minecraft.world.level.BlockAndTintGetter;
 import org.spongepowered.asm.mixin.Mixin;

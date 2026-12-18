@@ -1,10 +1,11 @@
 package com.zergatul.cheatutils;
 
 import com.zergatul.cheatutils.common.Events;
+import com.zergatul.cheatutils.features.Features;
 import com.zergatul.cheatutils.font.SystemFonts;
 import com.zergatul.cheatutils.modules.Modules;
 import com.zergatul.cheatutils.modules.utilities.Profiles;
-import com.zergatul.cheatutils.webui.ConfigHttpServer;
+import com.zergatul.cheatutils.web.WebServer;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import org.apache.logging.log4j.LogManager;
@@ -21,9 +22,10 @@ public class ModMain implements ClientModInitializer {
 
         SystemFonts.initAsync();
         Profiles.instance.init();
-        ConfigHttpServer.instance.start();
+        WebServer.instance.start();
         Modules.registerKeyBindings();
         Modules.register();
+        Features.register();
         Events.RegisterKeyBindings.trigger(KeyBindingHelper::registerKeyBinding);
     }
 }
