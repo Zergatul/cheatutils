@@ -116,6 +116,16 @@ public abstract class MixinMinecraft {
         }
     }
 
+    @Inject(method = "runTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runAllTasks()V"))
+    public void onBeforeProcessQueuedPackets(boolean advanceGameTime, CallbackInfo info) {
+        Events.BeforeProcessQueuedPackets.trigger();
+    }
+
+    @Inject(method = "runTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;runAllTasks()V", shift = At.Shift.AFTER))
+    public void onAfterProcessQueuedPackets(boolean advanceGameTime, CallbackInfo info) {
+        Events.AfterProcessQueuedPackets.trigger();
+    }
+
     @Inject(at = @At("TAIL"), method = "runTick")
     private void onRunTickEnd(boolean advanceGameTime, CallbackInfo info) {
         Events.MainLoopFrameEnd.trigger();

@@ -65,7 +65,9 @@ public final class ClientSession implements AutoCloseable {
      */
     public void receive(Packet<? super ClientPacketListener> packet) {
         // 1.21.1: no PacketProcessor
+        Events.BeforeProcessQueuedPackets.trigger();
         PacketUtils.receive(currentWorld().listener(), List.of(packet));
+        Events.AfterProcessQueuedPackets.trigger();
     }
 
     /** Mirror Minecraft.disconnect without the renderer, HUD and screen transitions. */

@@ -3,13 +3,17 @@ package com.zergatul.cheatutils.mixins.common;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.common.events.SendChatEvent;
 import com.zergatul.cheatutils.configs.modules.ChunksConfig;
+import com.zergatul.cheatutils.modules.hacks.Movement;
 import com.zergatul.cheatutils.modules.visuals.Chunks;
+import com.zergatul.mixin.WrapInvocationInsideIfCondition;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
 import net.minecraft.network.protocol.game.ClientboundLoginPacket;
 import net.minecraft.network.protocol.game.ClientboundSetChunkCacheRadiusPacket;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -83,5 +87,13 @@ public abstract class MixinClientPacketListener {
         if (Events.SendChat.trigger(new SendChatEvent(content))) {
             info.cancel();
         }
+    }
+
+    // before 26.x explosion knockback of local player comes inside explosion packet, not as entity motion packet
+    @WrapInvocationInsideIfCondition(
+            method = "handleExplosion",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;setDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V"))
+    private static boolean onHandleExplosionApplyPlayerKnockback(LocalPlayer player, Vec3 movement) {
+        return !Movement.INSTANCE.getSettings().get().antiKnockback();
     }
 }

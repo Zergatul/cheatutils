@@ -19,6 +19,8 @@ public class Root {
     public static AutoTotemApi autoTotem = new AutoTotemApi();
     public static AutoStunnerApi autoStunner = new AutoStunnerApi();
     public static BreachSwapApi breachSwap = new BreachSwapApi();
+    public static ElytraBounceApi elytraBounce = new ElytraBounceApi();
+    public static ParkourAssistApi parkourAssist = new ParkourAssistApi();
     public static AutoFishApi autoFish = new AutoFishApi();
 
     // ESP
@@ -49,6 +51,7 @@ public class Root {
     public static StepUpApi stepUp = new StepUpApi();
     public static AimAssistApi aimAssist = new AimAssistApi();
     public static AirPlaceApi airPlace = new AirPlaceApi();
+    public static CrystalAuraApi crystalAura = new CrystalAuraApi();
 
     // visuals
     public static ArmorOverlayApi armorOverlay = new ArmorOverlayApi();

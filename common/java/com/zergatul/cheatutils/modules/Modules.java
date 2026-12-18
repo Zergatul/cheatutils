@@ -39,6 +39,8 @@ public class Modules {
         register(AutoEat.INSTANCE);
         register(NoFall.INSTANCE);
         register(Scaffold.INSTANCE);
+        register(ElytraBounce.INSTANCE);
+        register(ParkourAssist.INSTANCE);
 
         register(AutoCraft.INSTANCE);
         register(BlockEsp.INSTANCE);
@@ -84,6 +86,7 @@ public class Modules {
         register(AutoTool.INSTANCE);
         register(AirPlace.INSTANCE);
         register(ContainerSummary.INSTANCE);
+        register(CrystalAura.INSTANCE);
         register(FullBright.INSTANCE);
         register(InvMove.INSTANCE);
         register(HitboxSize.INSTANCE);
@@ -101,6 +104,7 @@ public class Modules {
         register(McpServer.INSTANCE);
         register(StepUp.INSTANCE);
         register(BlockEntityDistance.INSTANCE);
+        register(HandsView.INSTANCE);
         register(Core.INSTANCE);
         register(ChatUtilities.INSTANCE);
         register(ContainerButtons.INSTANCE);
@@ -112,6 +116,7 @@ public class Modules {
         register(ElytraTunnel.INSTANCE);
         register(Movement.INSTANCE);
         register(Debugging.INSTANCE);
+        register(TridentHack.INSTANCE);
         register(FakeWeather.INSTANCE);
         register(NoWeather.INSTANCE);
 

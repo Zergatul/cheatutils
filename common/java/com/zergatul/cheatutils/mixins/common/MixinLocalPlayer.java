@@ -59,6 +59,11 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
         Events.BeforePlayerAiStep.trigger();
     }
 
+    @Inject(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/tutorial/Tutorial;onInput(Lnet/minecraft/client/player/Input;)V"))
+    private void onModifyPlayerInput(CallbackInfo info) {
+        Events.ModifyPlayerInput.trigger();
+    }
+
     @Inject(at = @At("TAIL"), method = "aiStep()V")
     private void onAfterAiStep(CallbackInfo info) {
         Events.AfterPlayerAiStep.trigger();
@@ -99,12 +104,13 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
     }
 
     @Override
-    public void push(double dx, double dy, double dz) {
+    public boolean isPushable() {
         MovementHackConfig config = Movement.INSTANCE.getSettings().get();
         if (config.antiPush()) {
-            return;
+            // entity collisions check this before pushing, other pushes like riptide launch don't
+            return false;
         }
-        super.push(dx, dy, dz);
+        return super.isPushable();
     }
 
     @Override

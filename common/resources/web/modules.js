@@ -125,6 +125,20 @@ module({
     path: 'auto-stunner',
     tags: ['stun', 'shield', 'break', 'auto']
 });
+module({
+    group: 'automation',
+    name: 'Elytra Bounce',
+    component: 'ElytraBounce',
+    path: 'elytra-bounce',
+    tags: ['elytra', 'bounce', 'fly']
+});
+module({
+    group: 'automation',
+    name: 'Parkour Assist',
+    component: 'ParkourAssist',
+    path: 'parkour-assist',
+    tags: ['parkour', 'parkour', 'jump', 'edge', 'auto']
+});
 
 // ESP modules ======================
 
@@ -362,6 +376,20 @@ module({
     path: 'air-place',
     tags: ['air', 'place', 'airplace', 'scaffold']
 });
+module({
+    group: 'hacks',
+    name: 'Crystal Aura',
+    component: 'CrystalAura',
+    path: 'crystal-aura',
+    tags: ['kill', 'crystal', 'aura', 'auto', 'attack', 'blow', 'explode']
+});
+module({
+    group: 'hacks',
+    name: 'Trident Hack',
+    component: 'TridentHack',
+    path: 'trident-hack',
+    tags: ['trident', 'rip', 'tide', 'riptide']
+});
 
 // Visuals Modules ============================
 
@@ -483,6 +511,13 @@ module({
     component: 'BlockEntityDistance',
     path: 'block-entity',
     tags: ['block', 'entity', 'chest', 'render']
+});
+module({
+    group: 'visuals',
+    name: 'Hands View',
+    component: 'HandsView',
+    path: 'hands-view',
+    tags: ['hands', 'view', 'render']
 });
 
 // Scripting Modules ======================

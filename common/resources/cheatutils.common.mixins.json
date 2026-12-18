@@ -66,6 +66,8 @@
     "common.MixinGui",
     "common.MixinGuiFreeCam",
     "common.MixinGuiGraphics",
+    "common.MixinIntegratedServer",
+    "common.MixinItemInHandRenderer",
     "common.MixinKeyBindingListKeyEntry",
     "common.MixinLevelChunk",
     "common.MixinLevelRenderer",
@@ -87,6 +89,7 @@
     "common.MixinServerboundMovePlayerPacket",
     "common.MixinSoundBufferLibrary",
     "common.MixinSoundManager",
+    "common.MixinTridentItem",
     "common.MixinUser"
   ]
 }

@@ -46,7 +46,9 @@ public final class Settings {
         registry.register(ContainerButtonsConfig::defaults);
         registry.register(ContainerSummaryConfig::defaults);
         registry.register(CoreConfig::defaults);
+        registry.register(CrystalAuraConfig::defaults);
         registry.register(DeathCoordinatesConfig::defaults);
+        registry.register(ElytraBounceConfig::defaults);
         registry.register(ElytraHackConfig::defaults);
         registry.register(ElytraTunnelConfig::defaults);
         registry.register(EndCityChunksConfig::defaults);
@@ -61,6 +63,7 @@ public final class Settings {
         registry.register(FogConfig::defaults);
         registry.register(FreeCamConfig::defaults);
         registry.register(FullBrightConfig::defaults);
+        registry.register(HandsViewConfig::defaults);
         registry.register(HitboxSizeConfig::defaults);
         registry.register(InvMoveConfig::defaults);
         registry.register(KeyBindingsConfig::defaults);
@@ -74,6 +77,7 @@ public final class Settings {
         registry.register(NewChunksConfig::defaults);
         registry.register(NoFallConfig::defaults);
         registry.register(NoWeatherConfig::defaults);
+        registry.register(ParkourAssistConfig::defaults);
         registry.register(PerformanceConfig::defaults);
         registry.register(PigHackConfig::defaults);
         registry.register(PrivacyConfig::defaults);
@@ -86,6 +90,7 @@ public final class Settings {
         registry.register(StatusEffectsConfig::defaults);
         registry.register(StatusOverlayConfig::defaults);
         registry.register(StepUpConfig::defaults);
+        registry.register(TridentHackConfig::defaults);
         registry.register(UserNameConfig::defaults);
         registry.register(VillagerRollerConfig::defaults);
         registry.register(WorldMarkersConfig::defaults);

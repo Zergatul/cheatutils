@@ -6,6 +6,7 @@ import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.concurrent.ClientThread;
 import com.zergatul.cheatutils.configs.adapters.*;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -32,6 +33,7 @@ public class ConfigStore {
             .registerTypeAdapter(BlockState.class, new BlockStateTypeAdapter())
             .registerTypeAdapter(Color.class, new ColorTypeAdapter())
             .registerTypeAdapter(ImmutableList.class, new ImmutableListSerializer())
+            .registerTypeAdapter(Vec3.class, new Vec3TypeAdapter())
             .setPrettyPrinting()
             .create();
 
