@@ -13,17 +13,22 @@
       "com.zergatul.cheatutils.gametest.AimAssistGameTest",
       "com.zergatul.cheatutils.gametest.AutoToolContinueDestroyGameTest",
       "com.zergatul.cheatutils.gametest.AutoToolGameTest",
+      "com.zergatul.cheatutils.gametest.BlockAutomationGameTest",
       "com.zergatul.cheatutils.gametest.BlockEspGameTest",
+      "com.zergatul.cheatutils.gametest.BlockPlacementGameTest",
+      "com.zergatul.cheatutils.gametest.EntityActionGameTest",
       "com.zergatul.cheatutils.gametest.EntityTitleItemScaleGameTest",
       "com.zergatul.cheatutils.gametest.FreeCamGameTest",
       "com.zergatul.cheatutils.gametest.FullBrightGameTest",
       "com.zergatul.cheatutils.gametest.GlStateGuardGameTest",
       "com.zergatul.cheatutils.gametest.InvMoveGameTest",
+      "com.zergatul.cheatutils.gametest.KillAuraGameTest",
       "com.zergatul.cheatutils.gametest.McpServerGameTest",
       "com.zergatul.cheatutils.gametest.PacketEventsGameTest",
       "com.zergatul.cheatutils.gametest.ScriptDelayGameTest",
       "com.zergatul.cheatutils.gametest.ScriptFailureGameTest",
-      "com.zergatul.cheatutils.gametest.TeleportHackGameTest"
+      "com.zergatul.cheatutils.gametest.TeleportHackGameTest",
+      "com.zergatul.cheatutils.gametest.VillagerRollerGameTest"
     ]
   },
   "mixins": [

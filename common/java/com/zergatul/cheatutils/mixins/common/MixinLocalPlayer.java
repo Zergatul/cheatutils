@@ -13,12 +13,16 @@ import com.zergatul.cheatutils.modules.hacks.StepUp;
 import com.zergatul.cheatutils.modules.scripting.Debugging;
 import com.zergatul.cheatutils.modules.utilities.Privacy;
 import com.zergatul.mixin.ExecuteAfterIfElseCondition;
+import com.zergatul.mixin.InvokeReceiver;
+import com.zergatul.mixin.MethodArgument;
+import com.zergatul.mixin.ModifyInvocationResult;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.TagKey;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.material.Fluid;
@@ -196,5 +200,19 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
         } else {
             return super.maxUpStep();
         }
+    }
+
+    // Since 26.3 vanilla interpolates local player view rotation with partial ticks. Before that view rotation is
+    // current rotation, so rotation changed in tick (continuous visible aim) jumps every tick. Vanilla keeps old and
+    // current rotation equal between ticks (mouse turns change both by the same delta), so this changes nothing unless
+    // rotation was set during the tick. Passenger branch of getViewYRot already interpolates.
+    @ModifyInvocationResult(method = "getViewXRot", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getXRot()F"))
+    private static float onGetViewXRot(float original, @InvokeReceiver LocalPlayer player, @MethodArgument float partialTicks) {
+        return partialTicks == 1 ? original : Mth.lerp(partialTicks, player.xRotO, original);
+    }
+
+    @ModifyInvocationResult(method = "getViewYRot", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getYRot()F"))
+    private static float onGetViewYRot(float original, @InvokeReceiver LocalPlayer player, @MethodArgument float partialTicks) {
+        return partialTicks == 1 ? original : Mth.rotLerp(partialTicks, player.yRotO, original);
     }
 }

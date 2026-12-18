@@ -3,6 +3,7 @@ package com.zergatul.cheatutils.configs.modules;
 import com.zergatul.cheatutils.collections.ImmutableList;
 import com.zergatul.cheatutils.configs.ImmutableConfig;
 import com.zergatul.cheatutils.configs.ToggleableConfig;
+import com.zergatul.cheatutils.configs.utility.InteractionConfig;
 import com.zergatul.cheatutils.utils.MathUtils;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.world.entity.projectile.ShulkerBullet;
@@ -12,32 +13,24 @@ import java.util.Objects;
 
 public record KillAuraConfig(
         boolean enabled,
-        boolean overrideAttackRange,
-        double maxRange,
-        String delayMode,
+        InteractionConfig attack,
+        KillAuraDelayMode delayMode,
         int attackTickInterval,
         double extraTicks,
-        Double maxHorizontalAngle,
-        Double maxVerticalAngle,
         ImmutableList<KillAuraPriorityEntry> priorities,
-        boolean attackAll,
-        boolean autoRotate,
         boolean doNotAttackOnItemUse
 ) implements ImmutableConfig, ToggleableConfig<KillAuraConfig> {
 
-    public static final String ConstDelay = "ConstDelay";
-    public static final String Cooldown = "Cooldown";
-
     public KillAuraConfig {
-        maxRange = MathUtils.clamp(maxRange, 1, 100);
+        if (attack == null) {
+            attack = InteractionConfig.defaults();
+        }
+        if (delayMode == null) {
+            delayMode = KillAuraDelayMode.COOLDOWN;
+        }
+
         attackTickInterval = MathUtils.clamp(attackTickInterval, 1, 100);
         extraTicks = MathUtils.clamp(extraTicks, -10, 1000);
-        if (maxHorizontalAngle != null) {
-            maxHorizontalAngle = MathUtils.clamp(maxHorizontalAngle, 1, 180);
-        }
-        if (maxVerticalAngle != null) {
-            maxVerticalAngle = MathUtils.clamp(maxVerticalAngle, 1, 180);
-        }
 
         if (priorities == null) {
             priorities = ImmutableList.empty();
@@ -51,21 +44,16 @@ public record KillAuraConfig(
     public static KillAuraConfig defaults() {
         return new Builder()
                 .enabled(false)
-                .overrideAttackRange(false)
-                .maxRange(6)
-                .delayMode(ConstDelay)
+                .attack(InteractionConfig.defaults())
+                .delayMode(KillAuraDelayMode.COOLDOWN)
                 .attackTickInterval(5)
                 .extraTicks(0)
-                .maxHorizontalAngle(null)
-                .maxVerticalAngle(null)
                 .priorities(ImmutableList.<KillAuraPriorityEntry>empty()
                         .add(new KillAuraPredefinedPriorityEntry(KillAuraPredefinedPriority.ENEMIES, true))
                         .add(new KillAuraPredefinedPriorityEntry(KillAuraPredefinedPriority.ENEMIES_WO_PIGLINS, false))
                         .add(new KillAuraClassPriorityEntry("Players", null, RemotePlayer.class, false))
                         .add(new KillAuraClassPriorityEntry("Shulker Bullets", null, ShulkerBullet.class, false))
                         .add(new KillAuraClassPriorityEntry("Fireballs", null, Fireball.class, false)))
-                .attackAll(false)
-                .autoRotate(true)
                 .doNotAttackOnItemUse(false)
                 .build();
     }
@@ -84,15 +72,11 @@ public record KillAuraConfig(
         return Builder.from(this).enabled(enabled).build();
     }
 
-    public KillAuraConfig withOverrideAttackRange(boolean overrideAttackRange) {
-        return Builder.from(this).overrideAttackRange(overrideAttackRange).build();
+    public KillAuraConfig withAttack(InteractionConfig attack) {
+        return Builder.from(this).attack(attack).build();
     }
 
-    public KillAuraConfig withMaxRange(double maxRange) {
-        return Builder.from(this).maxRange(maxRange).build();
-    }
-
-    public KillAuraConfig withDelayMode(String delayMode) {
+    public KillAuraConfig withDelayMode(KillAuraDelayMode delayMode) {
         return Builder.from(this).delayMode(delayMode).build();
     }
 
@@ -104,24 +88,8 @@ public record KillAuraConfig(
         return Builder.from(this).extraTicks(extraTicks).build();
     }
 
-    public KillAuraConfig withMaxHorizontalAngle(Double maxHorizontalAngle) {
-        return Builder.from(this).maxHorizontalAngle(maxHorizontalAngle).build();
-    }
-
-    public KillAuraConfig withMaxVerticalAngle(Double maxVerticalAngle) {
-        return Builder.from(this).maxVerticalAngle(maxVerticalAngle).build();
-    }
-
     public KillAuraConfig withPriorities(ImmutableList<KillAuraPriorityEntry> priorities) {
         return Builder.from(this).priorities(priorities).build();
-    }
-
-    public KillAuraConfig withAttackAll(boolean attackAll) {
-        return Builder.from(this).attackAll(attackAll).build();
-    }
-
-    public KillAuraConfig withAutoRotate(boolean autoRotate) {
-        return Builder.from(this).autoRotate(autoRotate).build();
     }
 
     public KillAuraConfig withDoNotAttackOnItemUse(boolean doNotAttackOnItemUse) {
@@ -131,16 +99,11 @@ public record KillAuraConfig(
     public static class Builder {
 
         private boolean enabled;
-        private boolean overrideAttackRange;
-        private double maxRange;
-        private String delayMode;
+        private InteractionConfig attack;
+        private KillAuraDelayMode delayMode;
         private int attackTickInterval;
         private double extraTicks;
-        private Double maxHorizontalAngle;
-        private Double maxVerticalAngle;
         private ImmutableList<KillAuraPriorityEntry> priorities;
-        private boolean attackAll;
-        private boolean autoRotate;
         private boolean doNotAttackOnItemUse;
 
         private Builder() {}
@@ -148,16 +111,11 @@ public record KillAuraConfig(
         public static Builder from(KillAuraConfig config) {
             return new Builder()
                     .enabled(config.enabled)
-                    .overrideAttackRange(config.overrideAttackRange)
-                    .maxRange(config.maxRange)
+                    .attack(config.attack)
                     .delayMode(config.delayMode)
                     .attackTickInterval(config.attackTickInterval)
                     .extraTicks(config.extraTicks)
-                    .maxHorizontalAngle(config.maxHorizontalAngle)
-                    .maxVerticalAngle(config.maxVerticalAngle)
                     .priorities(config.priorities)
-                    .attackAll(config.attackAll)
-                    .autoRotate(config.autoRotate)
                     .doNotAttackOnItemUse(config.doNotAttackOnItemUse);
         }
 
@@ -166,17 +124,12 @@ public record KillAuraConfig(
             return this;
         }
 
-        public Builder overrideAttackRange(boolean overrideAttackRange) {
-            this.overrideAttackRange = overrideAttackRange;
+        public Builder attack(InteractionConfig attack) {
+            this.attack = attack;
             return this;
         }
 
-        public Builder maxRange(double maxRange) {
-            this.maxRange = maxRange;
-            return this;
-        }
-
-        public Builder delayMode(String delayMode) {
+        public Builder delayMode(KillAuraDelayMode delayMode) {
             this.delayMode = delayMode;
             return this;
         }
@@ -191,28 +144,8 @@ public record KillAuraConfig(
             return this;
         }
 
-        public Builder maxHorizontalAngle(Double maxHorizontalAngle) {
-            this.maxHorizontalAngle = maxHorizontalAngle;
-            return this;
-        }
-
-        public Builder maxVerticalAngle(Double maxVerticalAngle) {
-            this.maxVerticalAngle = maxVerticalAngle;
-            return this;
-        }
-
         public Builder priorities(ImmutableList<KillAuraPriorityEntry> priorities) {
             this.priorities = priorities;
-            return this;
-        }
-
-        public Builder attackAll(boolean attackAll) {
-            this.attackAll = attackAll;
-            return this;
-        }
-
-        public Builder autoRotate(boolean autoRotate) {
-            this.autoRotate = autoRotate;
             return this;
         }
 
@@ -222,7 +155,7 @@ public record KillAuraConfig(
         }
 
         public KillAuraConfig build() {
-            return new KillAuraConfig(enabled, overrideAttackRange, maxRange, delayMode, attackTickInterval, extraTicks, maxHorizontalAngle, maxVerticalAngle, priorities, attackAll, autoRotate, doNotAttackOnItemUse);
+            return new KillAuraConfig(enabled, attack, delayMode, attackTickInterval, extraTicks, priorities, doNotAttackOnItemUse);
         }
     }
 

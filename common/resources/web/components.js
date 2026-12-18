@@ -17,7 +17,10 @@ const components = {
     SwitchCheckbox: getComponent('common/SwitchCheckbox'),
     AutoComplete: getComponent('common/AutoComplete'),
     CodeBlock: getComponent('common/CodeBlock'),
-    FontPicker: getComponent('common/FontPicker')
+    FontPicker: getComponent('common/FontPicker'),
+    Description: getComponent('common/Description'),
+    InteractionEditor: getComponent('common/InteractionEditor'),
+    HotbarSlotSelector: getComponent('common/HotbarSlotSelector'),
 };
 
 export { components }

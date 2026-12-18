@@ -1,6 +1,7 @@
 div.switch {
     display: inline-flex;
     align-items: center;
+    vertical-align: middle;
 
     --delay: 0.3s;
     --padding: 0.2em;
