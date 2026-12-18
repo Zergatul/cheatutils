@@ -178,7 +178,8 @@ public class StatusOverlay implements Module, FontBackendHolder {
         Matrix4f matrix = new Matrix4f();
         matrix.ortho(0, scrWidth, scrHeight, 0, -1, 1);
 
-        RenderingContext context = new RenderingContext(event.graphics(), matrix, halfScrWidth, halfScrHeight, 0, () -> {});
+        // font atlas texture resize may change framebuffer to default, so we have re-setup framebuffer again
+        RenderingContext context = new RenderingContext(event.graphics(), matrix, halfScrWidth, halfScrHeight, 0, FrameBuffers.get1()::bind);
 
         for (Align align : Align.values()) {
             List<AlignedText> list = texts.get(align);
