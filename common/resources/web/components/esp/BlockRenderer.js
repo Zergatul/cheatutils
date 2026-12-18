@@ -47,6 +47,8 @@ class BlockRenderingCanvas {
         this.canvas.width = INTERNAL_CANVAS_SIZE;
         this.canvas.height = INTERNAL_CANVAS_SIZE;
 
+        // quads are stacked together on atlas texture
+        // having antialias=true leaks pixels of surrounding quads during rendering
         const gl = this.canvas.getContext('webgl', { antialias: false });
         this.gl = gl;
         this.buildProgram();
@@ -70,6 +72,7 @@ class BlockRenderingCanvas {
 
     buildProgram() {
         const gl = this.gl;
+
         const vertexShader = createShader(gl, vertexShaderSource, gl.VERTEX_SHADER);
         const fragmentShader = createShader(gl, fragmentShaderSource, gl.FRAGMENT_SHADER);
 
@@ -92,6 +95,7 @@ class BlockRenderingCanvas {
 
         gl.deleteShader(vertexShader);
         gl.deleteShader(fragmentShader);
+
         gl.useProgram(program);
 
         this.positionAttributeLocation = gl.getAttribLocation(program, 'aPosition');
@@ -104,9 +108,10 @@ class BlockRenderingCanvas {
         gl.enableVertexAttribArray(this.colorAttributeLocation);
     }
 
-    draw(id, context) {
+    draw(id, ctx2d) {
         const gl = this.gl;
-        gl.clearColor(0, 0, 0, 0);
+
+        gl.clearColor(0.0, 0.0, 0.0, 0.0);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
         const blockData = this.blocks.get(id);
@@ -123,12 +128,13 @@ class BlockRenderingCanvas {
                 gl.vertexAttribPointer(this.positionAttributeLocation, 3, gl.FLOAT, false, 36, 0);
                 gl.vertexAttribPointer(this.texCoordAttributeLocation, 2, gl.FLOAT, false, 36, 12);
                 gl.vertexAttribPointer(this.colorAttributeLocation, 4, gl.FLOAT, false, 36, 20);
+
                 gl.drawArrays(gl.TRIANGLES, 0, blockData.vertices);
             }
         }
 
-        context.clearRect(0, 0, INTERNAL_CANVAS_SIZE, INTERNAL_CANVAS_SIZE);
-        context.drawImage(this.canvas, 0, 0, INTERNAL_CANVAS_SIZE, INTERNAL_CANVAS_SIZE);
+        ctx2d.clearRect(0, 0, INTERNAL_CANVAS_SIZE, INTERNAL_CANVAS_SIZE);
+        ctx2d.drawImage(this.canvas, 0, 0, INTERNAL_CANVAS_SIZE, INTERNAL_CANVAS_SIZE);
     }
 
     drawAll() {
@@ -136,6 +142,7 @@ class BlockRenderingCanvas {
         for (let item of this.canvases) {
             this.draw(item.id, item.context);
         }
+
         if (!this.disposed) {
             requestAnimationFrame(() => this.drawAll());
         }
@@ -164,27 +171,31 @@ class BlockRenderingCanvas {
 
         const processImage = () => {
             const gl = this.gl;
-            const texture = gl.createTexture();
-            gl.bindTexture(gl.TEXTURE_2D, texture);
+            const glTexture = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, glTexture);
+
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, data.image);
+
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-            data.glTexture = texture;
+
+            data.glTexture = glTexture;
         };
 
         if (data.image.complete) {
             processImage();
         } else {
-            data.image.addEventListener('load', processImage);
+            data.image.addEventListener('load', () => processImage());
         }
     }
 
     setupMatrix() {
+        const time = performance.now();
         const cameraDistance = 5;
-        const angle = performance.now() / 1000 % (2 * Math.PI);
-        const x = cameraDistance * Math.sin(angle) + 0.5;
-        const z = cameraDistance * Math.cos(angle) + 0.5;
-        mat4.lookAt(this.modelViewMatrix, [x, cameraDistance / 2 + 0.5, z], [0.5, 0.5, 0.5], [0, 1, 0]);
+        let angle = time / 1000 % (2 * Math.PI);
+        let x = cameraDistance * Math.sin(angle);
+        let z = cameraDistance * Math.cos(angle);
+        mat4.lookAt(this.modelViewMatrix, [x, cameraDistance / 2, z], [0, 0, 0], [0, 1, 0]);
         mat4.multiply(this.modelViewProjectionMatrix, this.projectionMatrix, this.modelViewMatrix);
     }
 
@@ -197,10 +208,11 @@ class BlockRenderingCanvas {
         canvas.style.height = '100%';
         canvas.width = INTERNAL_CANVAS_SIZE;
         canvas.height = INTERNAL_CANVAS_SIZE;
+        const context = canvas.getContext('2d');
 
         this.canvases.push({
             canvas: canvas,
-            context: canvas.getContext('2d'),
+            context: context,
             id: id
         });
 
@@ -210,9 +222,10 @@ class BlockRenderingCanvas {
     deleteCanvas(div) {
         while (div.firstChild) {
             if (div.firstChild instanceof HTMLCanvasElement) {
-                const index = this.canvases.findIndex(item => item.canvas == div.firstChild);
-                if (index >= 0) {
-                    this.canvases.splice(index, 1);
+                for (let i = 0; i < this.canvases.length; i++) {
+                    if (this.canvases[i].canvas == div.firstChild) {
+                        this.canvases.splice(i, 1);
+                    }
                 }
             }
             div.removeChild(div.firstChild);
@@ -236,8 +249,15 @@ class BlockData {
             const buffer = [];
 
             const addVertex = vertex => {
-                buffer.push(vertex.x, vertex.y, vertex.z, vertex.u, vertex.v);
-                buffer.push(vertex.r / 255, vertex.g / 255, vertex.b / 255, vertex.a / 255);
+                buffer.push(vertex.x);
+                buffer.push(vertex.y);
+                buffer.push(vertex.z);
+                buffer.push(vertex.u);
+                buffer.push(vertex.v);
+                buffer.push(vertex.r / 255);
+                buffer.push(vertex.g / 255);
+                buffer.push(vertex.b / 255);
+                buffer.push(vertex.a / 255);
             };
 
             const addQuad = quad => {
@@ -245,22 +265,25 @@ class BlockData {
                     console.error('Invalid quad');
                     return;
                 }
+
                 addVertex(quad.vertices[0]);
                 addVertex(quad.vertices[1]);
                 addVertex(quad.vertices[2]);
+
                 addVertex(quad.vertices[0]);
                 addVertex(quad.vertices[2]);
                 addVertex(quad.vertices[3]);
             };
 
-            response.forEach(addQuad);
+            response.forEach(quad => addQuad(quad));
 
             this.vertices = buffer.length / 9;
+
             this.vertexBuffer = gl.createBuffer();
             gl.bindBuffer(gl.ARRAY_BUFFER, this.vertexBuffer);
             gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(buffer), gl.STATIC_DRAW);
 
-            const texture = response[0].location;
+            let texture = response[0].location;
             if (!response.every(quad => quad.location == texture)) {
                 throw 'Not all quads use the same texture';
             }

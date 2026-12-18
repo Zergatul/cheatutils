@@ -5,7 +5,6 @@ import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.common.events.RenderWorldLastEvent;
 import com.zergatul.cheatutils.entities.FakePlayer;
 import com.zergatul.cheatutils.helpers.MixinLevelRendererHelper;
-import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
 import com.zergatul.cheatutils.modules.esp.FreeCam;
 import com.zergatul.cheatutils.modules.visuals.NoWeather;
 import com.zergatul.cheatutils.render.MainFrameBuffer;

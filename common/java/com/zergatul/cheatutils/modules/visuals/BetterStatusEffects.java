@@ -53,9 +53,9 @@ public class BetterStatusEffects implements Module {
             MobEffectInstance effectInstance = sorted.get(i);
 
             if (effectInstance.isAmbient()) {
-                graphics.blitSprite(GuiAccessor.getEffectBackgroundAmbientSprite(), left, y, 24, 24);
+                graphics.blitSprite(GuiAccessor.getEffectBackgroundAmbientSprite_CU(), left, y, 24, 24);
             } else {
-                graphics.blitSprite(GuiAccessor.getEffectBackgroundSprite(), left, y, 24, 24);
+                graphics.blitSprite(GuiAccessor.getEffectBackgroundSprite_CU(), left, y, 24, 24);
             }
 
             TextureAtlasSprite textureatlassprite = manager.get(effectInstance.getEffect());
@@ -79,7 +79,7 @@ public class BetterStatusEffects implements Module {
                     textLeft - 1 + width + 2,
                     textTop + mc.font.lineHeight,
                     -1873784752);
-            graphics.drawString(mc.font, duration, textLeft, textTop, 16777215);
+            graphics.drawString(mc.font, duration, textLeft, textTop, -1);
 
             left += 25;
         }

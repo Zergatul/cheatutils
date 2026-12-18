@@ -84,6 +84,7 @@ div.module-group > button.faded {
         grid-template-columns: minmax(8em, 12em);
     }
 }
+
 div.information {
     color: #404040;
     position: absolute;

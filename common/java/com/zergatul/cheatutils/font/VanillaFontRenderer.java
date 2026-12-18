@@ -16,6 +16,7 @@ import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.ResourceLocation;
+import org.jetbrains.annotations.NotNull;
 import org.joml.Matrix4f;
 
 import java.util.HashMap;
@@ -196,7 +197,7 @@ public class VanillaFontRenderer extends FontRenderer {
         }
 
         @Override
-        public VertexConsumer getBuffer(RenderType renderType) {
+        public @NotNull VertexConsumer getBuffer(@NotNull RenderType renderType) {
             if (map.containsKey(renderType)) {
                 return map.get(renderType);
             } else {
@@ -222,7 +223,7 @@ public class VanillaFontRenderer extends FontRenderer {
         }
 
         @Override
-        public VertexConsumer addVertex(float x, float y, float z) {
+        public @NotNull VertexConsumer addVertex(float x, float y, float z) {
             index = list.size();
             for (int i = 0; i < 8; i++) {
                 list.add(0);
@@ -233,7 +234,7 @@ public class VanillaFontRenderer extends FontRenderer {
         }
 
         @Override
-        public VertexConsumer setColor(int r, int g, int b, int a) {
+        public @NotNull VertexConsumer setColor(int r, int g, int b, int a) {
             list.set(index + 4, r / 255f);
             list.set(index + 5, g / 255f);
             list.set(index + 6, b / 255f);
@@ -242,24 +243,24 @@ public class VanillaFontRenderer extends FontRenderer {
         }
 
         @Override
-        public VertexConsumer setUv(float u, float v) {
+        public @NotNull VertexConsumer setUv(float u, float v) {
             list.set(index + 2, u);
             list.set(index + 3, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv1(int i, int j) {
+        public @NotNull VertexConsumer setUv1(int i, int j) {
             return this;
         }
 
         @Override
-        public VertexConsumer setUv2(int i, int j) {
+        public @NotNull VertexConsumer setUv2(int i, int j) {
             return this;
         }
 
         @Override
-        public VertexConsumer setNormal(float f, float g, float h) {
+        public @NotNull VertexConsumer setNormal(float f, float g, float h) {
             return this;
         }
     }

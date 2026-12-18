@@ -11,7 +11,6 @@ import com.zergatul.cheatutils.gametest.api.FabricClientGameTest;
 import com.zergatul.cheatutils.gametest.api.context.ClientGameTestContext;
 import com.zergatul.cheatutils.gametest.api.context.TestSingleplayerContext;
 import com.zergatul.cheatutils.gametest.utility.GameTestDiagnostics;
-import com.zergatul.cheatutils.mixins.common.accessors.AbstractContainerScreenAccessor;
 import com.zergatul.cheatutils.modules.esp.LightLevel;
 import com.zergatul.cheatutils.modules.esp.block.BlockEsp;
 import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
@@ -251,9 +250,8 @@ public class GlStateGuardGameTest implements FabricClientGameTest {
         diagnostics.step("shulker tooltip", () -> {
             double[] cursor = context.computeOnClient(mc -> {
                 ContainerScreen screen = (ContainerScreen) mc.screen;
-                AbstractContainerScreenAccessor accessor = (AbstractContainerScreenAccessor) screen;
-                int left = (screen.width - accessor.getWidth_CU()) / 2;
-                int top = (screen.height - accessor.getHeight_CU()) / 2;
+                int left = (screen.width - 176) / 2;
+                int top = (screen.height - 114 - 18 * screen.getMenu().getRowCount()) / 2;
                 Slot slot = screen.getMenu().slots.get(0);
                 double scale = mc.getWindow().getGuiScale();
                 return new double[] { (left + slot.x + 8) * scale, (top + slot.y + 8) * scale };

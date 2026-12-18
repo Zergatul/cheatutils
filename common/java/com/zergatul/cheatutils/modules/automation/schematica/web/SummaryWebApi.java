@@ -16,7 +16,7 @@ public class SummaryWebApi extends WebApiBase {
     }
 
     @Override
-    public String post(String body) {
+    public String post(String body) throws Throwable {
         PostRequest request = gson.fromJson(body, PostRequest.class);
         if (request.action.equals("rescan")) {
             Schematica.INSTANCE.rescan(request.index);
@@ -28,7 +28,7 @@ public class SummaryWebApi extends WebApiBase {
     }
 
     @Override
-    public String delete(String id) {
+    public String delete(String id) throws Throwable {
         if (id.equals("all")) {
             Schematica.INSTANCE.clear();
             return "{}";

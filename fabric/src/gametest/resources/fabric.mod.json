@@ -18,6 +18,7 @@
       "com.zergatul.cheatutils.gametest.BlockAutomationGameTest",
       "com.zergatul.cheatutils.gametest.BlockEspGameTest",
       "com.zergatul.cheatutils.gametest.BlockPlacementGameTest",
+      "com.zergatul.cheatutils.gametest.ChatUtilitiesGameTest",
       "com.zergatul.cheatutils.gametest.CrystalAuraGameTest",
       "com.zergatul.cheatutils.gametest.ElytraBounceGameTest",
       "com.zergatul.cheatutils.gametest.EntityActionGameTest",

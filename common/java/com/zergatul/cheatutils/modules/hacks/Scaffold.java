@@ -118,6 +118,8 @@ public class Scaffold implements Module {
     }
 
     private void placeBlock(BlockPos destination, Direction direction, BlockPos neighbour, ScaffoldConfig config) {
+        assert mc.player != null;
+
         int selectedSlot = mc.player.getInventory().selected;
         Optional<InteractionHand> optional = selectItem(config);
         if (optional.isEmpty()) {
@@ -159,7 +161,9 @@ public class Scaffold implements Module {
     }
 
     private Optional<InteractionHand> selectItem(ScaffoldConfig config) {
-        Item mainHandItem = mc.player.getItemInHand(InteractionHand.MAIN_HAND).getItem();
+        assert mc.player != null;
+
+        Item mainHandItem = mc.player.getMainHandItem().getItem();
         if (mainHandItem instanceof BlockItem blockItem && isValidBlock(blockItem.getBlock(), config)) {
             return Optional.of(InteractionHand.MAIN_HAND);
         }

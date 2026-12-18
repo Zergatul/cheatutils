@@ -48,7 +48,7 @@ public class AutoFish implements Module {
     }
 
     private void onClientTickEnd() {
-        if (mc.player == null) {
+        if (mc.level == null || mc.player == null) {
             state = State.NONE;
             return;
         }

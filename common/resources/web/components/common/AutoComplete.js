@@ -43,7 +43,7 @@ export function createComponent(template) {
             let maxItems = DefaultMaxItems;
 
             const onDocumentClick = event => {
-                if (getComputedStyle(ul.value).display == 'none') {
+                if (!ul.value.checkVisibility()) {
                     return;
                 }
 

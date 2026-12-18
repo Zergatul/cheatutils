@@ -3,7 +3,6 @@ package com.zergatul.cheatutils.mixins.common.sodium;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
-import com.zergatul.cheatutils.collections.FloatList;
 import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
 import com.zergatul.cheatutils.utils.UnsafeUtil;
 import net.caffeinemc.mods.sodium.api.vertex.buffer.VertexBufferWriter;
@@ -23,10 +22,10 @@ public abstract class MixinEntityEspVertexConsumerWrapper implements VertexBuffe
     private VertexConsumer consumer;
 
     @Shadow(remap = false)
-    private FloatList overlayList;
+    private VertexConsumer outline;
 
     @Shadow(remap = false)
-    private FloatList outlineList;
+    private VertexConsumer overlay;
 
     public void push(MemoryStack stack, long ptr, int count, VertexFormat format) {
         int length = count * format.getVertexSize();
@@ -47,19 +46,11 @@ public abstract class MixinEntityEspVertexConsumerWrapper implements VertexBuffe
             float z = UNSAFE.getFloat(offset + positionOffset + 8);
             float u = UNSAFE.getFloat(offset + uvOffset);
             float v = UNSAFE.getFloat(offset + uvOffset + 4);
-            if (overlayList != null) {
-                overlayList.add(x);
-                overlayList.add(y);
-                overlayList.add(z);
-                overlayList.add(u);
-                overlayList.add(v);
+            if (outline != null) {
+                outline.addVertex(x, y, z).setUv(u, v);
             }
-            if (outlineList != null) {
-                outlineList.add(x);
-                outlineList.add(y);
-                outlineList.add(z);
-                outlineList.add(u);
-                outlineList.add(v);
+            if (overlay != null) {
+                overlay.addVertex(x, y, z).setUv(u, v);
             }
         }
     }

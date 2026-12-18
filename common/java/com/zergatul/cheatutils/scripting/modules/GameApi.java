@@ -663,7 +663,7 @@ public class GameApi {
             return getIntegerValue(entityId, entity -> {
                 if (entity instanceof LivingEntity living) {
                     CompoundTag compound = new CompoundTag();
-                    living.addAdditionalSaveData(compound);
+                    living.saveWithoutId(compound);
                     Tag item = compound.get(tag);
                     if (item instanceof NumericTag numeric) {
                         return numeric.getAsInt();

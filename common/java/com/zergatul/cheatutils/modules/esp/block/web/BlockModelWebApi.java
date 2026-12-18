@@ -5,9 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.zergatul.cheatutils.common.RegistryExtensions;
-import com.zergatul.cheatutils.mixins.common.accessors.CompositeRenderTypeAccessor;
-import com.zergatul.cheatutils.mixins.common.accessors.CompositeStateAccessor;
-import com.zergatul.cheatutils.mixins.common.accessors.TextureStateShardAccessor;
+import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
 import com.zergatul.cheatutils.utils.JavaRandom;
 import com.zergatul.cheatutils.wrappers.BakedModelWrapper;
 import net.minecraft.client.Minecraft;
@@ -15,7 +13,6 @@ import com.zergatul.cheatutils.web.ApiException;
 import com.zergatul.cheatutils.web.HttpResponseCodes;
 import com.zergatul.cheatutils.web.WebApiBase;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -32,7 +29,8 @@ import java.util.*;
 
 public class BlockModelWebApi extends WebApiBase {
 
-    private static final JavaRandom random = new JavaRandom(0);
+    private final Minecraft mc = Minecraft.getInstance();
+    private final JavaRandom random = new JavaRandom(0);
 
     @Override
     public String getRoute() {
@@ -54,11 +52,11 @@ public class BlockModelWebApi extends WebApiBase {
         return gson.toJson(quads);
     }
 
-    private static List<Quad> getFromBlockModel(Block block) {
+    private List<Quad> getFromBlockModel(Block block) {
         List<Quad> result = new ArrayList<>();
 
         BlockState state = block.defaultBlockState();
-        BakedModel model = Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
+        BakedModel model = mc.getBlockRenderer().getBlockModel(state);
         for (Direction direction : Direction.values()) {
             List<BakedQuad> quads = BakedModelWrapper.getQuads(model, state, direction, random);
             for (BakedQuad quad : quads) {
@@ -74,17 +72,17 @@ public class BlockModelWebApi extends WebApiBase {
         return result;
     }
 
-    private static List<Quad> getFromItemRenderer(Block block) {
+    private List<Quad> getFromItemRenderer(Block block) {
         List<Quad> result = new ArrayList<>();
 
-        PoseStack pose = new PoseStack();
+        PoseStack poseStack = new PoseStack();
         ItemStack stack = new ItemStack(block);
         MemoryMultiBufferSource bufferSources = new MemoryMultiBufferSource();
-        Minecraft.getInstance().getItemRenderer().renderStatic(
+        mc.getItemRenderer().renderStatic(
                 stack,
                 ItemDisplayContext.GROUND,
                 0, OverlayTexture.NO_OVERLAY,
-                pose,
+                poseStack,
                 bufferSources,
                 null,
                 0);
@@ -94,19 +92,7 @@ public class BlockModelWebApi extends WebApiBase {
                 continue;
             }
 
-            // TODO: extract method
-            ResourceLocation texture = null;
-            if (renderType instanceof CompositeRenderTypeAccessor accessor) {
-                RenderType.CompositeState state = accessor.getState_CU();
-                RenderStateShard.EmptyTextureStateShard shard = ((CompositeStateAccessor) (Object) state).getTextureState_CU();
-                if (shard instanceof RenderStateShard.TextureStateShard textureStateShard) {
-                    Optional<ResourceLocation> location = ((TextureStateShardAccessor) textureStateShard).getTexture_CU();
-                    if (location.isPresent()) {
-                        texture = location.get();
-                    }
-                }
-            }
-
+            ResourceLocation texture = EntityEsp.INSTANCE.getTextureFromRenderType(renderType).orElse(null);
             if (texture == null) {
                 continue;
             }
@@ -114,13 +100,13 @@ public class BlockModelWebApi extends WebApiBase {
             MemoryVertexConsumer consumer = bufferSources.buffers.get(renderType);
             consumer.vertices.forEach(v -> {
                 // [-0.125 .. +0.125]
-                v.x = (v.x + 0.125f) * 4;
+                v.x = v.x * 4;
 
                 // [0.0625 .. 0.3125]
-                v.y = (v.y - 0.0625f) * 4;
+                v.y = (v.y - 0.1875f) * 4;
 
                 // [-0.125 .. +0.125]
-                v.z = (v.z + 0.125f) * 4;
+                v.z = v.z * 4;
             });
 
             int i = 0;
@@ -213,9 +199,9 @@ public class BlockModelWebApi extends WebApiBase {
             for (int i = 0; i < 4; i++) {
                 int offset = i * 8;
                 this.vertices[i] = new Vertex();
-                this.vertices[i].x = Float.intBitsToFloat(values[offset]);
-                this.vertices[i].y = Float.intBitsToFloat(values[offset + 1]);
-                this.vertices[i].z = Float.intBitsToFloat(values[offset + 2]);
+                this.vertices[i].x = Float.intBitsToFloat(values[offset]) - 0.5f;
+                this.vertices[i].y = Float.intBitsToFloat(values[offset + 1]) - 0.5f;
+                this.vertices[i].z = Float.intBitsToFloat(values[offset + 2]) - 0.5f;
 
                 int color = quad.isTinted() ?
                         Minecraft.getInstance().getBlockColors().getColor(state, null, null, 0) :

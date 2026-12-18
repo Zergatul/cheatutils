@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.utils;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 
@@ -18,18 +19,24 @@ public class InventorySlot {
     }
 
     public ItemStack get() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        assert player != null;
+
         if (slot >= 0) {
-            return Minecraft.getInstance().player.getInventory().items.get(slot);
+            return player.getInventory().getItem(slot);
         } else {
-            return Minecraft.getInstance().player.getItemBySlot(equipmentSlot);
+            return player.getItemBySlot(equipmentSlot);
         }
     }
 
     public void set(ItemStack itemStack) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        assert player != null;
+
         if (slot >= 0) {
-            Minecraft.getInstance().player.getInventory().items.set(slot, itemStack.copy());
+            player.getInventory().setItem(slot, itemStack.copy());
         }else {
-            Minecraft.getInstance().player.setItemSlot(equipmentSlot, itemStack.copy());
+            player.setItemSlot(equipmentSlot, itemStack.copy());
         }
     }
 

@@ -358,12 +358,12 @@ public class Schematica implements Module {
             }
 
             ClientChunkCache source = mc.level.getChunkSource();
-            int chunkX1 = SectionPos.blockToSectionCoord(x1);
-            int chunkX2 = SectionPos.blockToSectionCoord(x2);
-            int chunkZ1 = SectionPos.blockToSectionCoord(z1);
-            int chunkZ2 = SectionPos.blockToSectionCoord(z2);
-            for (int chunkX = chunkX1; chunkX <= chunkX2; chunkX++) {
-                for (int chunkZ = chunkZ1; chunkZ <= chunkZ2; chunkZ++) {
+            int minChunkX = SectionPos.blockToSectionCoord(x1);
+            int maxChunkX = SectionPos.blockToSectionCoord(x2);
+            int minChunkZ = SectionPos.blockToSectionCoord(z1);
+            int maxChunkZ = SectionPos.blockToSectionCoord(z2);
+            for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+                for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
                     if (!source.hasChunk(chunkX, chunkZ)) {
                         future.complete(DownloadInfo.of(String.format("Chunk [%d; %d] is not loaded", chunkX, chunkZ)));
                         return;

@@ -29,13 +29,19 @@ public class BlockStateTypeAdapter extends TypeAdapter<BlockState> {
             out.value(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
 
             if (!state.getValues().isEmpty()) {
-                out.name(PROPERTIES_PROPERTY).beginObject();
+                out.name(PROPERTIES_PROPERTY);
+                out.beginObject();
+
                 for (var entry : state.getValues().entrySet()) {
                     Property<?> property = entry.getKey();
-                    out.name(property.getName()).value(getName(property, entry.getValue()));
+                    Comparable<?> value = entry.getValue();
+                    out.name(property.getName());
+                    out.value(getName(property, value));
                 }
+
                 out.endObject();
             }
+
             out.endObject();
         }
     }
@@ -49,25 +55,35 @@ public class BlockStateTypeAdapter extends TypeAdapter<BlockState> {
 
         String id = null;
         Map<String, String> properties = new HashMap<>();
+
         in.beginObject();
-        while (in.peek() != JsonToken.END_OBJECT) {
+        while (true) {
+            if (in.peek() == JsonToken.END_OBJECT) {
+                in.endObject();
+                break;
+            }
+
             String name = in.nextName();
             if (name.equals(BLOCK_PROPERTY)) {
                 id = in.nextString();
             } else if (name.equals(PROPERTIES_PROPERTY)) {
                 in.beginObject();
-                while (in.peek() != JsonToken.END_OBJECT) {
+                while (true) {
+                    if (in.peek() == JsonToken.END_OBJECT) {
+                        in.endObject();
+                        break;
+                    }
                     properties.put(in.nextName(), in.nextString());
                 }
-                in.endObject();
             } else {
                 in.skipValue();
             }
         }
-        in.endObject();
+
         if (id == null) {
             throw new IOException("Block id not found.");
         }
+
         return BlockStateMapper.map(id, properties);
     }
 

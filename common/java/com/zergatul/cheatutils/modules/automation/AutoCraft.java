@@ -40,7 +40,7 @@ public class AutoCraft {
     }
 
     private void onClientTickEnd() {
-        if (mc.player == null || mc.level == null) {
+        if (mc.player == null || mc.level == null || mc.gameMode == null) {
             state = State.NONE;
             return;
         }
@@ -63,10 +63,10 @@ public class AutoCraft {
         try {
             switch (state) {
                 case START:
-                    RecipeHolder<CraftingRecipe> holder = findRecipe(config);
-                    if (holder != null) {
-                        boolean shift = holder.value().getResultItem(mc.level.registryAccess()).getItem().getDefaultMaxStackSize() > 1;
-                        mc.gameMode.handlePlaceRecipe(craftingScreen.getMenu().containerId, holder, shift);
+                    RecipeHolder<CraftingRecipe> recipe = findRecipe(config);
+                    if (recipe != null) {
+                        boolean shift = recipe.value().getResultItem(mc.level.registryAccess()).getItem().getDefaultMaxStackSize() > 1;
+                        mc.gameMode.handlePlaceRecipe(craftingScreen.getMenu().containerId, recipe, shift);
                         state = State.RECIPE_CLICKED;
                     }
                     break;
@@ -93,10 +93,13 @@ public class AutoCraft {
     }
 
     private RecipeHolder<CraftingRecipe> findRecipe(AutoCraftConfig config) {
+        assert mc.level != null;
+        assert mc.player != null;
+
         ImmutableList<ItemStack> inventory = new ImmutableList<>(mc.player.getInventory().items.stream().map(ItemStack::copy).toList());
 
         @SuppressWarnings("unchecked")
-        List<RecipeHolder<CraftingRecipe>> holders = mc.player.getRecipeBook().getCollections().stream()
+        List<RecipeHolder<CraftingRecipe>> recipes = mc.player.getRecipeBook().getCollections().stream()
                 .flatMap(c -> c.getRecipes().stream())
                 .filter(r -> r.value() instanceof CraftingRecipe)
                 .map(r -> (RecipeHolder<CraftingRecipe>) r)
@@ -107,38 +110,38 @@ public class AutoCraft {
             Queue<CraftingTreeEntry> queue = new LinkedList<>();
 
             // add base recipes to queue
-            for (RecipeHolder<CraftingRecipe> holder : holders) {
-                if (!holder.value().getResultItem(mc.level.registryAccess()).is(baseItem)) {
+            for (RecipeHolder<CraftingRecipe> recipe : recipes) {
+                if (!recipe.value().getResultItem(mc.level.registryAccess()).is(baseItem)) {
                     continue;
                 }
 
-                queue.add(new CraftingTreeEntry(holder, null));
+                queue.add(new CraftingTreeEntry(recipe, null));
             }
 
-            while (queue.size() > 0) {
+            while (!queue.isEmpty()) {
                 CraftingTreeEntry entry = queue.poll();
                 List<Item> missing = getMissingIngredients(entry, inventory);
-                if (missing.size() == 0) {
+                if (missing.isEmpty()) {
                     // found recipe we can craft
-                    return entry.holder;
+                    return entry.recipe;
                 }
 
                 // add missing items to queue
                 for (Item item : missing) {
                     // find recipes
                     recipesLoop:
-                    for (RecipeHolder<CraftingRecipe> holder : holders) {
-                        if (!holder.value().getResultItem(mc.level.registryAccess()).is(item)) {
+                    for (RecipeHolder<CraftingRecipe> recipe : recipes) {
+                        if (!recipe.value().getResultItem(mc.level.registryAccess()).is(item)) {
                             continue;
                         }
 
                         // don't use the same recipe to prevent loops
-                        if (entry.has(holder)) {
+                        if (entry.has(recipe)) {
                             continue;
                         }
 
                         // don't use the same items to prevent loops
-                        for (Ingredient ingredient : holder.value().getIngredients()) {
+                        for (Ingredient ingredient : recipe.value().getIngredients()) {
                             for (ItemStack itemStack : ingredient.getItems()) {
                                 if (entry.has(itemStack.getItem())) {
                                     continue recipesLoop;
@@ -146,7 +149,7 @@ public class AutoCraft {
                             }
                         }
 
-                        queue.add(new CraftingTreeEntry(holder, entry));
+                        queue.add(new CraftingTreeEntry(recipe, entry));
                     }
                 }
             }
@@ -157,7 +160,7 @@ public class AutoCraft {
 
     private List<Item> getMissingIngredients(CraftingTreeEntry entry, ImmutableList<ItemStack> inventory) {
         List<Item> list = new ArrayList<>();
-        for (Ingredient ingredient : entry.holder.value().getIngredients()) {
+        for (Ingredient ingredient : entry.recipe.value().getIngredients()) {
             boolean has = false;
             for (int i = 0; i < inventory.size(); i++) {
                 ItemStack itemStack = inventory.get(i);
@@ -189,11 +192,11 @@ public class AutoCraft {
         INVALID
     }
 
-    private record CraftingTreeEntry(RecipeHolder<CraftingRecipe> holder, AutoCraft.CraftingTreeEntry parent) {
+    private record CraftingTreeEntry(RecipeHolder<CraftingRecipe> recipe, AutoCraft.CraftingTreeEntry parent) {
 
-        public boolean has(RecipeHolder<CraftingRecipe> holder) {
+        public boolean has(RecipeHolder<CraftingRecipe> recipe) {
             for (CraftingTreeEntry current = this; current != null; current = current.parent) {
-                if (current.holder == holder) {
+                if (current.recipe == recipe) {
                     return true;
                 }
             }
@@ -203,7 +206,7 @@ public class AutoCraft {
 
         public boolean has(Item item) {
             for (CraftingTreeEntry current = this; current != null; current = current.parent) {
-                if (current.holder.value().getResultItem(Minecraft.getInstance().level.registryAccess()).is(item)) {
+                if (current.recipe.value().getResultItem(Minecraft.getInstance().level.registryAccess()).is(item)) {
                     return true;
                 }
             }

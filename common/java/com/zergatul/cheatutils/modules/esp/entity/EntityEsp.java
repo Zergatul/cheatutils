@@ -33,6 +33,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
@@ -42,8 +44,8 @@ public class EntityEsp implements Module {
 
     private final Minecraft mc = Minecraft.getInstance();
     private final SettingHandle<EntityEspConfig> settings = Settings.get(EntityEspConfig.class);
-    private final Map<EntityEspEntry, List<BufferedVerticesEntry>> overlayBufferedVertices = new IdentityHashMap<>();
-    private final Map<EntityEspEntry, List<BufferedVerticesEntry>> outlineBufferedVertices = new IdentityHashMap<>();
+    private final Map<EntityEspEntry, List<EntityTypeVertexConsumerEntry>> outlineVertexConsumers = new IdentityHashMap<>();
+    private final Map<EntityEspEntry, List<EntityTypeVertexConsumerEntry>> overlayVertexConsumers = new IdentityHashMap<>();
     private final EntityEspScriptRuntime scriptRuntime;
     private boolean enabled = true;
 
@@ -75,33 +77,114 @@ public class EntityEsp implements Module {
         scriptRuntime.clearScriptResults();
     }
 
-    public MultiBufferSource onRenderEntityModifyBufferSource(Entity entity, MultiBufferSource bufferSource) {
-        if (mc.player != null && EspGlobal.enabled) {
-            for (EntityEspEntry config : settings.get().entries()) {
-                if (!config.enabled()) {
-                    continue;
-                }
+    public EntityRenderParameters getEntityRenderParameters(Entity entity) {
+        if (mc.player == null || !EspGlobal.enabled) {
+            return EntityRenderParameters.EMPTY;
+        }
 
-                if (!config.isValidEntity(entity)) {
-                    continue;
-                }
+        EntityEspEntry outlineConfig = null;
+        EntityEspEntry overlayConfig = null;
 
-                boolean drawOverlay =
-                        config.drawOverlay() &&
-                        entity.distanceToSqr(mc.player) < config.getOverlayMaxDistanceSqr() &&
-                        !isOverlayDisabledFromScript(config, entity);
-                boolean drawOutline =
-                        config.useModOutline() &&
+        for (EntityEspEntry config : settings.get().entries()) {
+            if (!config.enabled()) {
+                continue;
+            }
+
+            if (!config.isValidEntity(entity)) {
+                continue;
+            }
+
+            if (outlineConfig == null) {
+                boolean drawOutline = config.useModOutline() &&
                         entity.distanceToSqr(mc.player) < config.getOutlineMaxDistanceSqr() &&
                         !isOutlineDisabledFromScript(config, entity);
-                if (drawOverlay || drawOutline) {
-                    // TODO: cache wrappers? each entity = new wrapper!
-                    return new EntityEsp.MultiBufferSourceWrapper(config, bufferSource, drawOverlay, drawOutline);
+                if (drawOutline) {
+                    outlineConfig = config;
+                }
+            }
+
+            if (overlayConfig == null) {
+                boolean drawOverlay = config.drawOverlay() &&
+                        entity.distanceToSqr(mc.player) < config.getOverlayMaxDistanceSqr() &&
+                        !isOverlayDisabledFromScript(config, entity);
+                if (drawOverlay) {
+                    overlayConfig = config;
                 }
             }
         }
 
-        return bufferSource;
+        if (outlineConfig != null || overlayConfig != null) {
+            return new EntityRenderParameters(outlineConfig, overlayConfig);
+        } else {
+            return EntityRenderParameters.EMPTY;
+        }
+    }
+
+    // 1.21.1: no render states and submits, record vertices of the entity while it is being rendered
+    public MultiBufferSource onRenderEntityModifyBufferSource(Entity entity, MultiBufferSource bufferSource) {
+        EntityRenderParameters parameters = getEntityRenderParameters(entity);
+        if (parameters == EntityRenderParameters.EMPTY) {
+            return bufferSource;
+        }
+
+        // TODO: cache wrappers? each entity = new wrapper!
+        return new MultiBufferSourceWrapper(parameters, bufferSource);
+    }
+
+    public Optional<ResourceLocation> getTextureFromRenderType(RenderType renderType) {
+        if (!(renderType instanceof CompositeRenderTypeAccessor accessor)) {
+            return Optional.empty();
+        }
+
+        RenderType.CompositeState state = accessor.getState_CU();
+        RenderStateShard.EmptyTextureStateShard shard = ((CompositeStateAccessor) (Object) state).getTextureState_CU();
+        if (!(shard instanceof RenderStateShard.TextureStateShard textureStateShard)) {
+            return Optional.empty();
+        }
+
+        return ((TextureStateShardAccessor) textureStateShard).getTexture_CU();
+    }
+
+    public boolean isGoodRenderTypeForOverlays(RenderType renderType) {
+        if (renderType.outline().isEmpty()) {
+            return false;
+        }
+        if (renderType.mode() != VertexFormat.Mode.QUADS) {
+            return false;
+        }
+        if (renderType.format().getElements().stream().noneMatch(e -> e.usage() == VertexFormatElement.Usage.POSITION)) {
+            return false;
+        }
+        if (renderType.format().getElements().stream().noneMatch(e -> e.usage() == VertexFormatElement.Usage.UV)) {
+            return false;
+        }
+        return true;
+    }
+
+    public VertexConsumer getOutlineVertexConsumer(EntityEspEntry config, ResourceLocation texture, boolean cull) {
+        List<EntityTypeVertexConsumerEntry> entries = outlineVertexConsumers.computeIfAbsent(config, c -> new ArrayList<>());
+        for (EntityTypeVertexConsumerEntry entry : entries) {
+            if (entry.texture.equals(texture) && entry.cull == cull) {
+                return entry.consumer;
+            }
+        }
+
+        BufferVertexConsumer consumer = new BufferVertexConsumer();
+        entries.add(new EntityTypeVertexConsumerEntry(texture, cull, consumer));
+        return consumer;
+    }
+
+    public VertexConsumer getOverlayVertexConsumer(EntityEspEntry config, ResourceLocation texture, boolean cull) {
+        List<EntityTypeVertexConsumerEntry> entries = overlayVertexConsumers.computeIfAbsent(config, c -> new ArrayList<>());
+        for (EntityTypeVertexConsumerEntry entry : entries) {
+            if (entry.texture.equals(texture) && entry.cull == cull) {
+                return entry.consumer;
+            }
+        }
+
+        BufferVertexConsumer consumer = new BufferVertexConsumer();
+        entries.add(new EntityTypeVertexConsumerEntry(texture, cull, consumer));
+        return consumer;
     }
 
     public boolean shouldEntityHaveOutline(Entity entity) {
@@ -132,7 +215,7 @@ public class EntityEsp implements Module {
     }
 
     private void render(RenderWorldLastEvent event) {
-        assert mc.player != null;
+        assert mc.level != null && mc.player != null;
 
         if (!enabled || !EspGlobal.enabled) {
             return;
@@ -245,12 +328,12 @@ public class EntityEsp implements Module {
 
     private void drawOverlays(RenderWorldLastEvent event) {
         EntityOverlayRenderer renderer = RenderUtilities.INSTANCE.getEntityOverlayRenderer();
-        for (EntityEspEntry config : overlayBufferedVertices.keySet()) {
+        for (EntityEspEntry config : overlayVertexConsumers.keySet()) {
             renderer.begin();
 
-            List<BufferedVerticesEntry> entries = overlayBufferedVertices.get(config);
-            for (BufferedVerticesEntry entry: entries) {
-                FloatList list = entry.list;
+            List<EntityTypeVertexConsumerEntry> entries = overlayVertexConsumers.get(config);
+            for (EntityTypeVertexConsumerEntry entry: entries) {
+                FloatList list = entry.consumer.list;
                 if (list.size() == 0) {
                     continue;
                 }
@@ -300,16 +383,16 @@ public class EntityEsp implements Module {
                     config.overlayColor().getAlpha() / 255f);
         }
 
-        overlayBufferedVertices.clear();
+        overlayVertexConsumers.clear();
     }
 
     private void drawOutlines(RenderWorldLastEvent event) {
         EntityOutlineRenderer renderer = RenderUtilities.INSTANCE.getEntityOutlineRenderer();
-        for (EntityEspEntry config : outlineBufferedVertices.keySet()) {
+        for (EntityEspEntry config : outlineVertexConsumers.keySet()) {
             renderer.begin();
 
-            for (BufferedVerticesEntry entry : outlineBufferedVertices.get(config)) {
-                FloatList list = entry.list;
+            for (EntityTypeVertexConsumerEntry entry : outlineVertexConsumers.get(config)) {
+                FloatList list = entry.consumer.list;
                 if (list.size() == 0) {
                     continue;
                 }
@@ -355,7 +438,7 @@ public class EntityEsp implements Module {
                     config.outlineColor().getAlpha() / 255f);
         }
 
-        outlineBufferedVertices.clear();
+        outlineVertexConsumers.clear();
     }
 
     private boolean isCollisionBoxDisabledFromScript(EntityEspEntry config, Entity entity) {
@@ -374,168 +457,164 @@ public class EntityEsp implements Module {
         return scriptRuntime.getBooleanFromScript(config, entity, result -> result.outlineDisabled);
     }
 
+    // 1.21.1: passes vertices to the original buffer and records them for outline and overlay
     public static class MultiBufferSourceWrapper implements MultiBufferSource {
 
-        private final EntityEspEntry config;
+        private final EntityRenderParameters parameters;
         private final MultiBufferSource source;
-        private final boolean overlay;
-        private final boolean outline;
 
-        public MultiBufferSourceWrapper(EntityEspEntry config, MultiBufferSource source, boolean overlay, boolean outline) {
-            this.config = config;
+        public MultiBufferSourceWrapper(EntityRenderParameters parameters, MultiBufferSource source) {
+            this.parameters = parameters;
             this.source = source;
-            this.overlay = overlay;
-            this.outline = outline;
         }
 
         @Override
-        public VertexConsumer getBuffer(RenderType renderType) {
-            if (isGoodRenderType(renderType)) {
-                // for Iris compatibility
-                if (renderType instanceof WrappedRenderType wrapped) {
-                    renderType = wrapped.unwrap();
-                }
-                if (renderType instanceof CompositeRenderTypeAccessor accessor) {
-                    RenderType.CompositeState state = accessor.getState_CU();
-                    RenderStateShard.EmptyTextureStateShard shard = ((CompositeStateAccessor) (Object) state).getTextureState_CU();
-                    if (shard instanceof RenderStateShard.TextureStateShard textureStateShard) {
-                        Optional<ResourceLocation> texture = ((TextureStateShardAccessor) textureStateShard).getTexture_CU();
-                        if (texture.isPresent()) {
-                            boolean cull = ((BooleanStateShardAccessor) ((CompositeStateAccessor) (Object) state).getCullState_CU()).isEnabled_CU();
-                            VertexConsumer inner = source.getBuffer(renderType);
-                            if (inner instanceof VertexConsumerWrapper) {
-                                return inner;
-                            } else {
-                                return new VertexConsumerWrapper(config, texture.get(), cull, source.getBuffer(renderType), overlay, outline);
-                            }
-                        }
-                    }
-                }
+        public @NotNull VertexConsumer getBuffer(RenderType renderType) {
+            if (!EntityEsp.INSTANCE.isGoodRenderTypeForOverlays(renderType)) {
+                return source.getBuffer(renderType);
             }
 
-            return source.getBuffer(renderType);
+            // for Iris compatibility
+            if (renderType instanceof WrappedRenderType wrapped) {
+                renderType = wrapped.unwrap();
+            }
+
+            VertexConsumer inner = source.getBuffer(renderType);
+            if (inner instanceof VertexConsumerWrapper) {
+                return inner;
+            }
+
+            ResourceLocation texture = EntityEsp.INSTANCE.getTextureFromRenderType(renderType).orElse(null);
+            if (texture == null) {
+                return inner;
+            }
+
+            boolean cull = isCull(renderType);
+            return new VertexConsumerWrapper(
+                    inner,
+                    parameters.outlineConfig() != null ? EntityEsp.INSTANCE.getOutlineVertexConsumer(parameters.outlineConfig(), texture, cull) : null,
+                    parameters.overlayConfig() != null ? EntityEsp.INSTANCE.getOverlayVertexConsumer(parameters.overlayConfig(), texture, cull) : null);
         }
 
-        private static boolean isGoodRenderType(RenderType renderType) {
-            if (renderType.outline().isEmpty()) {
-                return false;
-            }
-            if (renderType.mode() != VertexFormat.Mode.QUADS) {
-                return false;
-            }
-            if (renderType.format().getElements().stream().noneMatch(e -> e.usage() == VertexFormatElement.Usage.POSITION)) {
-                return false;
-            }
-            if (renderType.format().getElements().stream().noneMatch(e -> e.usage() == VertexFormatElement.Usage.UV)) {
-                return false;
-            }
-            return true;
+        private static boolean isCull(RenderType renderType) {
+            RenderType.CompositeState state = ((CompositeRenderTypeAccessor) renderType).getState_CU();
+            return ((BooleanStateShardAccessor) ((CompositeStateAccessor) (Object) state).getCullState_CU()).isEnabled_CU();
         }
     }
 
     public static class VertexConsumerWrapper implements VertexConsumer {
 
         private final VertexConsumer consumer;
-        private FloatList overlayList;
-        private FloatList outlineList;
+        private final @Nullable VertexConsumer outline;
+        private final @Nullable VertexConsumer overlay;
 
-        public VertexConsumerWrapper(
-                EntityEspEntry config,
-                ResourceLocation texture,
-                boolean cull,
-                VertexConsumer consumer,
-                boolean overlay,
-                boolean outline
-        ) {
+        public VertexConsumerWrapper(VertexConsumer consumer, @Nullable VertexConsumer outline, @Nullable VertexConsumer overlay) {
             this.consumer = consumer;
-
-            if (overlay) {
-                List<BufferedVerticesEntry> entries = EntityEsp.INSTANCE.overlayBufferedVertices.computeIfAbsent(config, c -> new ArrayList<>());
-                for (BufferedVerticesEntry entry : entries) {
-                    if (entry.texture.equals(texture) && entry.cull == cull) {
-                        overlayList = entry.list;
-                        break;
-                    }
-                }
-
-                if (overlayList == null) {
-                    BufferedVerticesEntry entry = new BufferedVerticesEntry(texture, cull, new FloatList());
-                    entries.add(entry);
-                    overlayList = entry.list;
-                }
-            }
-
-            if (outline) {
-                List<BufferedVerticesEntry> entries = EntityEsp.INSTANCE.outlineBufferedVertices.computeIfAbsent(config, c -> new ArrayList<>());
-                for (BufferedVerticesEntry entry : entries) {
-                    if (entry.texture.equals(texture) && entry.cull == cull) {
-                        outlineList = entry.list;
-                        break;
-                    }
-                }
-
-                if (outlineList == null) {
-                    BufferedVerticesEntry entry = new BufferedVerticesEntry(texture, cull, new FloatList());
-                    entries.add(entry);
-                    outlineList = entry.list;
-                }
-            }
+            this.outline = outline;
+            this.overlay = overlay;
         }
 
         @Override
-        public VertexConsumer addVertex(float x, float y, float z) {
-            if (overlayList != null) {
-                overlayList.add(x);
-                overlayList.add(y);
-                overlayList.add(z);
+        public @NotNull VertexConsumer addVertex(float x, float y, float z) {
+            if (outline != null) {
+                outline.addVertex(x, y, z);
             }
-            if (outlineList != null) {
-                outlineList.add(x);
-                outlineList.add(y);
-                outlineList.add(z);
+            if (overlay != null) {
+                overlay.addVertex(x, y, z);
             }
             consumer.addVertex(x, y, z);
             return this;
         }
 
         @Override
-        public VertexConsumer setColor(int r, int g, int b, int a) {
+        public @NotNull VertexConsumer setColor(int r, int g, int b, int a) {
             consumer.setColor(r, g, b, a);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv(float x, float y) {
-            if (overlayList != null) {
-                overlayList.add(x);
-                overlayList.add(y);
+        public @NotNull VertexConsumer setUv(float u, float v) {
+            if (outline != null) {
+                outline.setUv(u, v);
             }
-            if (outlineList != null) {
-                outlineList.add(x);
-                outlineList.add(y);
+            if (overlay != null) {
+                overlay.setUv(u, v);
             }
-            consumer.setUv(x, y);
+            consumer.setUv(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv1(int x, int y) {
-            consumer.setUv1(x, y);
+        public @NotNull VertexConsumer setUv1(int u, int v) {
+            consumer.setUv1(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv2(int x, int y) {
-            consumer.setUv2(x, y);
+        public @NotNull VertexConsumer setUv2(int u, int v) {
+            consumer.setUv2(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setNormal(float x, float y, float z) {
+        public @NotNull VertexConsumer setNormal(float x, float y, float z) {
             consumer.setNormal(x, y, z);
             return this;
         }
     }
 
-    private record BufferedVerticesEntry(ResourceLocation texture, boolean cull, FloatList list) {}
+    private static class BufferVertexConsumer implements VertexConsumer {
+
+        private final FloatList list;
+
+        public BufferVertexConsumer() {
+            this.list = new FloatList();
+        }
+
+        @Override
+        public @NotNull VertexConsumer addVertex(float x, float y, float z) {
+            list.add(x);
+            list.add(y);
+            list.add(z);
+            return this;
+        }
+
+        @Override
+        public @NotNull VertexConsumer setColor(int i) {
+            return this;
+        }
+
+        @Override
+        public @NotNull VertexConsumer setColor(int i, int j, int k, int l) {
+            return this;
+        }
+
+        @Override
+        public @NotNull VertexConsumer setUv(float u, float v) {
+            list.add(u);
+            list.add(v);
+            return this;
+        }
+
+        @Override
+        public @NotNull VertexConsumer setUv1(int i, int j) {
+            return this;
+        }
+
+        @Override
+        public @NotNull VertexConsumer setUv2(int i, int j) {
+            return this;
+        }
+
+        @Override
+        public @NotNull VertexConsumer setNormal(float f, float g, float h) {
+            return this;
+        }
+    }
+
+    public record EntityRenderParameters(EntityEspEntry outlineConfig, EntityEspEntry overlayConfig) {
+        public static final EntityRenderParameters EMPTY = new EntityRenderParameters(null, null);
+    }
+
+    public record EntityTypeVertexConsumerEntry(ResourceLocation texture, boolean cull, BufferVertexConsumer consumer) {}
 }

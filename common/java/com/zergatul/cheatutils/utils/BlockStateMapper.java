@@ -8,8 +8,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.*;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -20,24 +19,26 @@ public class BlockStateMapper {
 
     public static BlockState map(String value) {
         Matcher matcher = pattern.matcher(value);
-        if (!matcher.find()) {
+        if (matcher.find()) {
+            MatchResult result = matcher.toMatchResult();
+            String id = result.group("block");
+
+            Map<String, String> properties = new HashMap<>();
+            String propertiesStr = result.group("properties");
+            if (propertiesStr != null && !propertiesStr.isEmpty()) {
+                for (String propertyStr : propertiesStr.split(",")) {
+                    String[] parts = propertyStr.split("=");
+                    if (parts.length != 2) {
+                        throw new RuntimeException();
+                    }
+                    properties.put(parts[0], parts[1]);
+                }
+            }
+
+            return map(id, properties);
+        } else {
             return Blocks.AIR.defaultBlockState();
         }
-
-        MatchResult result = matcher.toMatchResult();
-        Map<String, String> properties = new HashMap<>();
-        String propertiesStr = result.group("properties");
-        if (propertiesStr != null && !propertiesStr.isEmpty()) {
-            for (String propertyStr : propertiesStr.split(",")) {
-                String[] parts = propertyStr.split("=");
-                if (parts.length != 2) {
-                    throw new IllegalArgumentException("Invalid block-state property: " + propertyStr);
-                }
-                properties.put(parts[0], parts[1]);
-            }
-        }
-
-        return map(result.group("block"), properties);
     }
 
     public static BlockState map(CompoundTag compound) {
@@ -62,12 +63,18 @@ public class BlockStateMapper {
 
         return block.getStateDefinition().getPossibleStates().stream().filter(state -> {
             Map<Property<?>, Comparable<?>> currentProperties = state.getValues();
-            return properties.entrySet().stream().allMatch(entry -> currentProperties.entrySet().stream().anyMatch(current -> {
-                if (!entry.getKey().equals(current.getKey().getName())) {
-                    return false;
-                }
-                return entry.getValue().equals(getPropertyValueName(current.getKey(), current.getValue()));
-            }));
+            return properties.entrySet().stream().allMatch(entry -> {
+                String propertyName = entry.getKey();
+                String value = entry.getValue();
+                return currentProperties.entrySet().stream().anyMatch(e -> {
+                    String currentPropertyName = e.getKey().getName();
+                    if (!propertyName.equals(currentPropertyName)) {
+                        return false;
+                    }
+                    String currentValue = getPropertyValueName(e.getKey(), e.getValue());
+                    return value.equals(currentValue);
+                });
+            });
         }).findFirst().orElse(block.defaultBlockState());
     }
 
@@ -91,7 +98,7 @@ public class BlockStateMapper {
                     .append('=')
                     .append(properties.get(key))
                     .append(','));
-            builder.deleteCharAt(builder.length() - 1);
+            builder.delete(builder.length() - 1, builder.length());
             builder.append(']');
         }
         return builder.toString();
@@ -112,6 +119,7 @@ public class BlockStateMapper {
         for (Map.Entry<Property<?>, Comparable<?>> entry : state.getValues().entrySet()) {
             map.put(entry.getKey().getName(), getPropertyValueName(entry.getKey(), entry.getValue()));
         }
+
         return map;
     }
 

@@ -29,8 +29,9 @@ public class UploadWebApi extends WebApiBase {
 
         BlockState[] states = schema.getPalette();
         String[] raw = schema.getRawPalette();
-        PaletteEntry[] palette = new PaletteEntry[states.length];
-        for (int i = 0; i < states.length; i++) {
+        int size = states.length;
+        PaletteEntry[] palette = new PaletteEntry[size];
+        for (int i = 0; i < size; i++) {
             palette[i] = new PaletteEntry(raw[i], states[i]);
         }
 
@@ -43,6 +44,8 @@ public class UploadWebApi extends WebApiBase {
     }
 
     public record Request(String file, String name) {}
+
     public record ErrorResponse(String error) {}
+
     public record SuccessResponse(int[] summary, PaletteEntry[] palette, int width, int height, int length) {}
 }

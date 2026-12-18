@@ -18,7 +18,7 @@ public class BlockStateWebApi extends WebApiBase {
     public String get() {
         List<BlockState> states = RegistryExtensions.getValues(BuiltInRegistries.BLOCK)
                 .stream()
-                .flatMap(block -> block.getStateDefinition().getPossibleStates().stream())
+                .flatMap(b -> b.getStateDefinition().getPossibleStates().stream())
                 .toList();
         return gson.toJson(states);
     }
