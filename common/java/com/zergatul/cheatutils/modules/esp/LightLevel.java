@@ -2,7 +2,7 @@ package com.zergatul.cheatutils.modules.esp;
 
 import com.zergatul.cheatutils.ModMain;
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.concurrent.TickEndExecutor;
+import com.zergatul.cheatutils.concurrent.ClientTickEndExecutor;
 import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.configs.LightLevelConfig;
 import com.zergatul.cheatutils.controllers.BlockEventsProcessor;
@@ -79,7 +79,7 @@ public class LightLevel implements Module {
     }
 
     public void onChanged() {
-        TickEndExecutor.instance.execute(() -> {
+        ClientTickEndExecutor.instance.execute(() -> {
             boolean value = ConfigStore.instance.getConfig().lightLevelConfig.enabled;
             if (active != value) {
                 active = value;
