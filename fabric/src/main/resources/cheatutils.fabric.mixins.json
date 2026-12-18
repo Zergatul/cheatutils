@@ -5,6 +5,8 @@
   "compatibilityLevel": "JAVA_21",
   "mixinPriority": 500,
   "client": [
+    "fabric.MixinLoaderBridge",
+
     "fabric.MixinAbstractContainerScreen",
     "fabric.MixinGuiGraphics",
     "fabric.MixinKeyboardHandler",

@@ -4,7 +4,7 @@ package com.zergatul.cheatutils.modules.esp.block.web;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import com.zergatul.cheatutils.common.Registries;
+import com.zergatul.cheatutils.common.RegistryExtensions;
 import com.zergatul.cheatutils.mixins.common.accessors.CompositeRenderTypeAccessor;
 import com.zergatul.cheatutils.mixins.common.accessors.CompositeStateAccessor;
 import com.zergatul.cheatutils.mixins.common.accessors.TextureStateShardAccessor;
@@ -21,6 +21,7 @@ import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -40,7 +41,7 @@ public class BlockModelWebApi extends WebApiBase {
 
     @Override
     public String get(String id) throws ApiException {
-        Block block = Registries.BLOCKS.safeParse(id);
+        Block block = RegistryExtensions.safeParse(BuiltInRegistries.BLOCK, id);
         if (block == null) {
             throw new ApiException("Cannot find block by id.", HttpResponseCodes.NOT_FOUND);
         }

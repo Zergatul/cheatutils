@@ -79,8 +79,8 @@ public abstract class MixinClientPacketListener {
     }
 
     @Inject(method = "sendChat", at = @At("HEAD"), cancellable = true)
-    private void onSendChat(String message, CallbackInfo info) {
-        if (Events.SendChat.trigger(new SendChatEvent(message))) {
+    private void onSendChat(String content, CallbackInfo info) {
+        if (Events.SendChat.trigger(new SendChatEvent(content))) {
             info.cancel();
         }
     }

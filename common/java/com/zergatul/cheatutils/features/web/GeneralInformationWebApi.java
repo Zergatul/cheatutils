@@ -1,9 +1,10 @@
 package com.zergatul.cheatutils.features.web;
 
 import com.zergatul.cheatutils.Constants;
+import com.zergatul.cheatutils.common.LoaderBridge;
+import com.zergatul.cheatutils.common.LoaderEnvironment;
 import com.zergatul.cheatutils.web.WebApiBase;
 import com.zergatul.cheatutils.web.WebApiRegistry;
-import com.zergatul.cheatutils.wrappers.ModEnvironment;
 import net.minecraft.SharedConstants;
 
 public class GeneralInformationWebApi extends WebApiBase {
@@ -21,10 +22,11 @@ public class GeneralInformationWebApi extends WebApiBase {
 
     @Override
     public String get() throws Throwable {
+        LoaderEnvironment environment = LoaderBridge.INSTANCE.getEnvironment();
         String gameVersion = "Minecraft: " + SharedConstants.getCurrentVersion().getName();
-        String modLoaderVersion = ModEnvironment.getModLoader() + ": " + ModEnvironment.getModLoaderVersion();
-        String modVersion = Constants.MOD_ID + ": " + ModEnvironment.getModVersion();
-        String modCount = "Mods: " + ModEnvironment.getModCount();
+        String modLoaderVersion = environment.getLoaderName() + ": " + environment.getLoaderVersion();
+        String modVersion = Constants.MOD_ID + ": " + environment.getModVersion();
+        String modCount = "Mods: " + environment.getModCount();
         Response response = new Response(gameVersion, modLoaderVersion, modVersion, modCount);
         return gson.toJson(response);
     }

@@ -8,6 +8,7 @@
   "client": [
     "common.accessors.AbstractContainerScreenAccessor",
     "common.accessors.BlockBehaviourAccessor",
+    "common.accessors.BooleanStateShardAccessor",
     "common.accessors.ChunkAccessAccessor",
     "common.accessors.ChunkSerializerAccessor",
     "common.accessors.ClientChunkCacheAccessor",
@@ -72,7 +73,7 @@
     "common.MixinLocalPlayer",
     "common.MixinMinecraft",
     "common.MixinMouseHandler",
-    "common.MixinMouseHandlerFreeCam",
+    "common.MixinMouseHandlerTurnPlayer",
     "common.MixinMouseHandlerZoom",
     "common.MixinMultiPlayerGameMode",
     "common.MixinOptions",
@@ -84,7 +85,6 @@
     "common.MixinScreen",
     "common.MixinServerboundMovePlayerPacket",
     "common.MixinSoundBufferLibrary",
-    "common.MixinSlimeBlock",
     "common.MixinSoundManager",
     "common.MixinUser"
   ]

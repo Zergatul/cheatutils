@@ -2,7 +2,6 @@ package com.zergatul.cheatutils.modules.hacks;
 
 import com.mojang.datafixers.util.Pair;
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.common.Registries;
 import com.zergatul.cheatutils.configs.SettingHandle;
 import com.zergatul.cheatutils.configs.Settings;
 import com.zergatul.cheatutils.configs.modules.BedrockBreakerConfig;
@@ -17,6 +16,7 @@ import net.minecraft.client.multiplayer.prediction.BlockStatePredictionHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
@@ -343,12 +343,12 @@ public class BedrockBreaker implements Module {
             BedrockBreakerConfig config = settings.get();
             if (config.replace()) {
                 ResourceLocation id = ResourceLocation.tryParse(config.replaceBlockId());
-                if (id == null || id.equals(Registries.ITEMS.getDefaultKey())) {
+                if (id == null || id.equals(BuiltInRegistries.ITEM.getDefaultKey())) {
                     reset(config.replaceBlockId() + " is not valid block ID");
                     return;
                 }
 
-                Item item = Registries.ITEMS.getValue(id);
+                Item item = BuiltInRegistries.ITEM.get(id);
 
                 int replaceBlockSlot = findItem(item);
                 if (replaceBlockSlot < 0) {

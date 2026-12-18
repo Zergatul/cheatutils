@@ -165,7 +165,7 @@ public class LineOfSightRotationCalculator {
             cols = 1;
             rows = count;
         } else {
-            cols = Mth.clamp((int) Math.round(Math.sqrt(count * lu / lv)), 1, count);
+            cols = Math.clamp((int) Math.round(Math.sqrt(count * lu / lv)), 1, count);
             rows = Math.max(1, count / cols);
         }
 

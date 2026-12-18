@@ -17,6 +17,7 @@
       "com.zergatul.cheatutils.gametest.BlockEspGameTest",
       "com.zergatul.cheatutils.gametest.BlockPlacementGameTest",
       "com.zergatul.cheatutils.gametest.EntityActionGameTest",
+      "com.zergatul.cheatutils.gametest.EntityEspOverlayGameTest",
       "com.zergatul.cheatutils.gametest.EntityEspTracerGameTest",
       "com.zergatul.cheatutils.gametest.EntityTitleItemScaleGameTest",
       "com.zergatul.cheatutils.gametest.FreeCamGameTest",

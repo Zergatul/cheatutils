@@ -13,8 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinSoundManager {
 
     @Inject(at = @At("HEAD"), method = "play", cancellable = true)
-    private void onPlay(SoundInstance sound, CallbackInfo info) {
-        if (sound instanceof ElytraOnPlayerSoundInstance) {
+    private void onPlay(SoundInstance instance, CallbackInfo info) {
+        if (instance instanceof ElytraOnPlayerSoundInstance) {
             if (!ElytraFly.INSTANCE.shouldPlaySound()) {
                 info.cancel();
             }

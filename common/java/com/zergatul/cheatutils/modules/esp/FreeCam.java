@@ -1,7 +1,6 @@
 package com.zergatul.cheatutils.modules.esp;
 
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.common.Registries;
 import com.zergatul.cheatutils.common.events.PlayerTurnByMouseEvent;
 import com.zergatul.cheatutils.configs.SettingHandle;
 import com.zergatul.cheatutils.configs.Settings;
@@ -21,6 +20,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.Input;
 import net.minecraft.client.player.KeyboardInput;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -273,7 +273,7 @@ public class FreeCam implements Module {
             if (!eyeLock && !moveAlongPath) {
                 this.xRot += (float) event.getXRot() * 0.15F;
                 this.yRot += (float) event.getYRot() * 0.15F;
-                this.xRot = Mth.clamp(this.xRot, -90, 90);
+                this.xRot = Math.clamp(this.xRot, -90, 90);
                 calculateVectors();
             }
             event.cancel();
@@ -449,7 +449,7 @@ public class FreeCam implements Module {
             BlockState state = mc.level.getBlockState(pos);
             list.add("");
             list.add(ChatFormatting.UNDERLINE + "Free Cam Targeted Block: " + pos.getX() + ", " + pos.getY() + ", " + pos.getZ());
-            list.add(String.valueOf(Registries.BLOCKS.getKey(state.getBlock())));
+            list.add(String.valueOf(BuiltInRegistries.BLOCK.getKey(state.getBlock())));
 
             for (var entry : state.getValues().entrySet()) {
                 list.add(getPropertyValueString(entry));
@@ -491,7 +491,7 @@ public class FreeCam implements Module {
         double dz = z - pos.z;
         this.xRot = (float) (Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)) / Math.PI * 180);
         this.yRot = (float) (Math.atan2(dz, dx) / Math.PI * 180 + 90);
-        this.xRot = Mth.clamp(this.xRot, -90, 90);
+        this.xRot = Math.clamp(this.xRot, -90, 90);
         calculateVectors();
     }
 

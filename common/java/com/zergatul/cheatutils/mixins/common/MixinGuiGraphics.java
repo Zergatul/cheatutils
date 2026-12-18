@@ -1,7 +1,6 @@
 package com.zergatul.cheatutils.mixins.common;
 
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.common.events.PostRenderTooltipEvent;
 import com.zergatul.cheatutils.common.events.PreRenderTooltipEvent;
 import com.zergatul.cheatutils.wrappers.Tooltip;
 import net.minecraft.client.gui.Font;

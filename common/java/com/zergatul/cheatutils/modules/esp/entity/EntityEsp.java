@@ -11,6 +11,7 @@ import com.zergatul.cheatutils.configs.SettingHandle;
 import com.zergatul.cheatutils.configs.Settings;
 import com.zergatul.cheatutils.configs.modules.EntityEspConfig;
 import com.zergatul.cheatutils.configs.modules.EntityEspEntry;
+import com.zergatul.cheatutils.mixins.common.accessors.BooleanStateShardAccessor;
 import com.zergatul.cheatutils.mixins.common.accessors.CompositeRenderTypeAccessor;
 import com.zergatul.cheatutils.mixins.common.accessors.CompositeStateAccessor;
 import com.zergatul.cheatutils.mixins.common.accessors.TextureStateShardAccessor;
@@ -289,7 +290,7 @@ public class EntityEsp implements Module {
                 }
 
                 AbstractTexture texture = mc.getTextureManager().getTexture(entry.texture);
-                renderer.renderBuffer(event.getMvp(), texture.getId());
+                renderer.renderBuffer(event.getMvp(), texture.getId(), entry.cull);
             }
 
             renderer.end(
@@ -344,7 +345,7 @@ public class EntityEsp implements Module {
                 }
 
                 AbstractTexture texture = mc.getTextureManager().getTexture(entry.texture);
-                renderer.renderBuffer(event.getMvp(), texture.getId());
+                renderer.renderBuffer(event.getMvp(), texture.getId(), entry.cull);
             }
 
             renderer.end(
@@ -400,11 +401,12 @@ public class EntityEsp implements Module {
                     if (shard instanceof RenderStateShard.TextureStateShard textureStateShard) {
                         Optional<ResourceLocation> texture = ((TextureStateShardAccessor) textureStateShard).getTexture_CU();
                         if (texture.isPresent()) {
+                            boolean cull = ((BooleanStateShardAccessor) ((CompositeStateAccessor) (Object) state).getCullState_CU()).isEnabled_CU();
                             VertexConsumer inner = source.getBuffer(renderType);
                             if (inner instanceof VertexConsumerWrapper) {
                                 return inner;
                             } else {
-                                return new VertexConsumerWrapper(config, texture.get(), source.getBuffer(renderType), overlay, outline);
+                                return new VertexConsumerWrapper(config, texture.get(), cull, source.getBuffer(renderType), overlay, outline);
                             }
                         }
                     }
@@ -440,6 +442,7 @@ public class EntityEsp implements Module {
         public VertexConsumerWrapper(
                 EntityEspEntry config,
                 ResourceLocation texture,
+                boolean cull,
                 VertexConsumer consumer,
                 boolean overlay,
                 boolean outline
@@ -449,14 +452,14 @@ public class EntityEsp implements Module {
             if (overlay) {
                 List<BufferedVerticesEntry> entries = EntityEsp.INSTANCE.overlayBufferedVertices.computeIfAbsent(config, c -> new ArrayList<>());
                 for (BufferedVerticesEntry entry : entries) {
-                    if (entry.texture.equals(texture)) {
+                    if (entry.texture.equals(texture) && entry.cull == cull) {
                         overlayList = entry.list;
                         break;
                     }
                 }
 
                 if (overlayList == null) {
-                    BufferedVerticesEntry entry = new BufferedVerticesEntry(texture, new FloatList());
+                    BufferedVerticesEntry entry = new BufferedVerticesEntry(texture, cull, new FloatList());
                     entries.add(entry);
                     overlayList = entry.list;
                 }
@@ -465,14 +468,14 @@ public class EntityEsp implements Module {
             if (outline) {
                 List<BufferedVerticesEntry> entries = EntityEsp.INSTANCE.outlineBufferedVertices.computeIfAbsent(config, c -> new ArrayList<>());
                 for (BufferedVerticesEntry entry : entries) {
-                    if (entry.texture.equals(texture)) {
+                    if (entry.texture.equals(texture) && entry.cull == cull) {
                         outlineList = entry.list;
                         break;
                     }
                 }
 
                 if (outlineList == null) {
-                    BufferedVerticesEntry entry = new BufferedVerticesEntry(texture, new FloatList());
+                    BufferedVerticesEntry entry = new BufferedVerticesEntry(texture, cull, new FloatList());
                     entries.add(entry);
                     outlineList = entry.list;
                 }
@@ -534,5 +537,5 @@ public class EntityEsp implements Module {
         }
     }
 
-    private record BufferedVerticesEntry(ResourceLocation texture, FloatList list) {}
+    private record BufferedVerticesEntry(ResourceLocation texture, boolean cull, FloatList list) {}
 }

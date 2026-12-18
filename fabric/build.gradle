@@ -148,6 +148,8 @@ tasks.register('clientTest', Test) {
     // test class scanning would load mixin classes directly, Mixin rejects that
     exclude 'com/zergatul/cheatutils/clienttest/mixins/**'
 
+    // failed cheatutils mixins are fatal, same as in runClient
+    systemProperty 'cheatutils.strictMixins', 'true'
     // Fabric Loader creates the mods folder when it is missing; this one exists and has no jars
     systemProperty 'fabric.modsFolder', sourceSets.clientTest.output.resourcesDir.absolutePath
 

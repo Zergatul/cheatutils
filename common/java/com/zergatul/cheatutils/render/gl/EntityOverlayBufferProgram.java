@@ -24,10 +24,19 @@ public class EntityOverlayBufferProgram extends Program {
         }
     }
 
-    public void draw(Matrix4f mvp, int textureId) {
+    public void draw(Matrix4f mvp, int textureId, boolean cull) {
         buffer.upload();
 
         GL30.glUseProgram(id);
+
+        // mask is written as is, blend state may be left over from previous rendering
+        GlStateManager._disableBlend();
+        // same face culling as the entity render type, for example elytra and capes are double-sided
+        if (cull) {
+            GlStateManager._enableCull();
+        } else {
+            GlStateManager._disableCull();
+        }
 
         GlStateManager._activeTexture(GL30.GL_TEXTURE0 + unit);
         GlStateManager._bindTexture(textureId);

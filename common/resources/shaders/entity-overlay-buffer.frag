@@ -8,5 +8,10 @@ out vec4 FragColor;
 
 void main() {
     vec4 texColor = texture(EntityTexture, TexCoords);
-    FragColor = vec4(1.0, 1.0, 1.0, 1.0) * sign(texColor.a);
+    if (texColor.a == 0.0) {
+        // transparent texels must not clear the mask under layers drawn earlier
+        discard;
+    }
+
+    FragColor = vec4(1.0, 1.0, 1.0, 1.0);
 }

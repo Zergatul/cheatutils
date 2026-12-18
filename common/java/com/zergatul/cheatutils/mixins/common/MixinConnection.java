@@ -20,8 +20,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Connection.class)
 public abstract class MixinConnection implements ConnectionExtension {
 
-    @Shadow
     @Final
+    @Shadow
     private PacketFlow receiving;
 
     @Shadow

@@ -4,8 +4,8 @@ import com.google.gson.TypeAdapter;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import com.google.gson.stream.JsonWriter;
-import com.zergatul.cheatutils.common.Registries;
 import com.zergatul.cheatutils.utils.BlockStateMapper;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 
@@ -24,7 +24,10 @@ public class BlockStateTypeAdapter extends TypeAdapter<BlockState> {
             out.nullValue();
         } else {
             out.beginObject();
-            out.name(BLOCK_PROPERTY).value(Registries.BLOCKS.getKey(state.getBlock()).toString());
+
+            out.name(BLOCK_PROPERTY);
+            out.value(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
+
             if (!state.getValues().isEmpty()) {
                 out.name(PROPERTIES_PROPERTY).beginObject();
                 for (var entry : state.getValues().entrySet()) {

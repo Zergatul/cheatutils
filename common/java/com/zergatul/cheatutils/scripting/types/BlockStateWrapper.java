@@ -1,7 +1,7 @@
 package com.zergatul.cheatutils.scripting.types;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import com.zergatul.cheatutils.common.Registries;
+import com.zergatul.cheatutils.common.RegistryExtensions;
 import com.zergatul.cheatutils.scripting.HiddenMethod;
 import com.zergatul.scripting.Getter;
 import com.zergatul.scripting.MethodDescription;
@@ -31,7 +31,7 @@ public class BlockStateWrapper {
             Returns air when block id is unknown.
             """)
     public static BlockStateWrapper fromBlock(String blockId) {
-        Block block = Registries.BLOCKS.safeParse(blockId);
+        Block block = RegistryExtensions.safeParse(BuiltInRegistries.BLOCK, blockId);
         return new BlockStateWrapper(block != null ? block.defaultBlockState() : Blocks.AIR.defaultBlockState());
     }
 

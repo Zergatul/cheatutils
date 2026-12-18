@@ -9,6 +9,7 @@ import com.zergatul.cheatutils.modules.utilities.Profiles;
 import com.zergatul.cheatutils.web.WebServer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.spongepowered.asm.mixin.MixinEnvironment;
 
 /**
  * The startup order of the mod. Loaders only decide where each step is called from.
@@ -55,6 +56,10 @@ public final class ModLifecycle {
         WebServer.INSTANCE.start();
 
         stage = Stage.STARTED;
+
+        if (MixinPlugin.isStrictMixinsEnabled()) {
+            MixinEnvironment.getCurrentEnvironment().audit();
+        }
     }
 
     private static void expect(Stage expected) {

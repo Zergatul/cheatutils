@@ -1,10 +1,9 @@
 package com.zergatul.cheatutils.features.web;
 
-import com.zergatul.cheatutils.common.Registries;
+import com.zergatul.cheatutils.common.RegistryExtensions;
 import com.zergatul.cheatutils.web.WebApiBase;
 import com.zergatul.cheatutils.web.WebApiRegistry;
-
-import java.util.Objects;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 public class ItemInfoWebApi extends WebApiBase {
 
@@ -21,6 +20,6 @@ public class ItemInfoWebApi extends WebApiBase {
 
     @Override
     public String get() {
-        return gson.toJson(Registries.ITEMS.getValues().stream().filter(Objects::nonNull).toArray());
+        return gson.toJson(RegistryExtensions.getValues(BuiltInRegistries.ITEM));
     }
 }

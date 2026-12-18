@@ -1,6 +1,7 @@
-package com.zergatul.cheatutils;
+package com.zergatul.cheatutils.forge;
 
 import com.mojang.datafixers.util.Either;
+import com.zergatul.cheatutils.Constants;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.common.ModLifecycle;
 import com.zergatul.cheatutils.common.events.GatherTooltipComponentsEvent;

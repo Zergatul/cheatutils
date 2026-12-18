@@ -1,7 +1,7 @@
 package com.zergatul.cheatutils.configs.modules;
 
 import com.zergatul.cheatutils.collections.ImmutableList;
-import com.zergatul.cheatutils.common.Registries;
+import com.zergatul.cheatutils.common.RegistryExtensions;
 import com.zergatul.cheatutils.configs.ImmutableConfigWithUpdateOptions;
 import com.zergatul.cheatutils.utils.MathUtils;
 import net.minecraft.world.level.block.Block;
@@ -35,7 +35,7 @@ public record BlockEspEntry(
 
         blocks = blocks
                 .removeAll(Objects::isNull)
-                .removeAll(b -> b == Registries.DEFAULT_BLOCK)
+                .removeAll(b -> b == RegistryExtensions.DEFAULT_BLOCK)
                 .distinct();
 
         tracerWidth = MathUtils.clamp(tracerWidth, 0.5, 100);
