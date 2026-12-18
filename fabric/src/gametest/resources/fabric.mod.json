@@ -7,6 +7,7 @@
   "environment": "client",
   "entrypoints": {
     "fabric-client-gametest": [
+      "com.zergatul.cheatutils.gametest.AutoHotbarGameTest",
       "com.zergatul.cheatutils.gametest.AutoToolGameTest",
       "com.zergatul.cheatutils.gametest.FreeCamGameTest",
       "com.zergatul.cheatutils.gametest.PrivacyGameTest"

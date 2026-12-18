@@ -133,7 +133,7 @@ public class InventoryUtils {
             toSlot.set(newDestItemStack);
 
             // click on source
-            sendPacket(toSlot, air, fromSlot, remainderItemStack);
+            sendPacket(fromSlot, air, fromSlot, remainderItemStack);
             fromSlot.set(remainderItemStack);
         }
     }
