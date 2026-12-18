@@ -3,6 +3,8 @@ package com.zergatul.cheatutils.mixins.common;
 import com.zergatul.cheatutils.helpers.MixinLevelRendererHelper;
 import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
 import com.zergatul.cheatutils.modules.hacks.HitboxSize;
+import com.zergatul.mixin.InvokeReceiver;
+import com.zergatul.mixin.ModifyInvocationResult;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.world.entity.Entity;
@@ -10,16 +12,15 @@ import net.minecraft.world.phys.AABB;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
-import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(EntityRenderDispatcher.class)
 public abstract class MixinEntityRendererDispatcher {
 
-    @Redirect(
+    @ModifyInvocationResult(
             method = "renderHitbox",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getBoundingBox()Lnet/minecraft/world/phys/AABB;", ordinal = 0))
-    private static AABB onGetTargetEntityBoundingBox(Entity target) {
-        return HitboxSize.INSTANCE.get(target);
+    private static AABB onModifyRenderedHitbox(AABB original, @InvokeReceiver Entity entity) {
+        return HitboxSize.INSTANCE.get(entity, original);
     }
 
     @ModifyVariable(

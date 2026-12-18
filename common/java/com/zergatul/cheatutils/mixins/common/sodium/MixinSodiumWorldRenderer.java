@@ -6,6 +6,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
+// Sodium classes are not in Minecraft mappings, Minecraft members are remapped explicitly
 @Mixin(value = SodiumWorldRenderer.class, remap = false)
 public abstract class MixinSodiumWorldRenderer {
 
@@ -13,9 +14,13 @@ public abstract class MixinSodiumWorldRenderer {
             method = "setupTerrain",
             at = @At("HEAD"),
             argsOnly = true,
-            ordinal = 0,
-            remap = false)
-    private boolean onOverrideSpectator(boolean spectator) {
-        return FreeCam.INSTANCE.isActive() || spectator;
+            ordinal = 0)
+    // Sodium 0.8 decides occlusion culling itself, and disables it for spectator inside solid block, like vanilla
+    private boolean onOverrideIsSpectator(boolean spectator) {
+        if (FreeCam.INSTANCE.isActive()) {
+            return true;
+        } else {
+            return spectator;
+        }
     }
 }

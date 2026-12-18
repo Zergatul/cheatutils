@@ -3,12 +3,12 @@ package com.zergatul.cheatutils.compatibility;
 public class SodiumMixinPlugin extends OptionalMixinPlugin {
 
     @Override
-    protected String getDetectionClassName() {
-        return "net.caffeinemc.mods.sodium.client.SodiumClientMod";
+    protected String getModName() {
+        return "Sodium";
     }
 
     @Override
-    protected String getModName() {
-        return "Sodium";
+    protected String getDetectionClassName() {
+        return "net.caffeinemc.mods.sodium.client.SodiumClientMod";
     }
 }

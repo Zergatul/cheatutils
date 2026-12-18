@@ -4,14 +4,19 @@ import net.caffeinemc.mods.sodium.client.world.cloned.ChunkRenderContext;
 import net.caffeinemc.mods.sodium.client.world.cloned.ClonedChunkSectionCache;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 
-public class LevelSlice {
-    private final BlockState[][] blockArrays = new BlockState[27][];
+/**
+ * Compile-time stub for optional Sodium integration. This class is excluded from produced jars.
+ */
+public final class LevelSlice {
+
+    private final BlockState[][] blockArrays = null;
     private int originBlockX;
     private int originBlockY;
     private int originBlockZ;
@@ -20,10 +25,8 @@ public class LevelSlice {
     public LevelSlice(ClientLevel level) {}
 
     public static ChunkRenderContext prepare(Level level, SectionPos pos, ClonedChunkSectionCache cache) {
-        LevelChunkSection section = null;
-        if (section == null || section.hasOnlyAir()) {
-            return null;
-        }
+        var section = new LevelChunkSection(level.registryAccess().registryOrThrow(Registries.BIOME));
+        section.hasOnlyAir();
         return null;
     }
 

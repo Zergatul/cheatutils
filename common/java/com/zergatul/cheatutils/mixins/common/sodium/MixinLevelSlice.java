@@ -3,13 +3,12 @@ package com.zergatul.cheatutils.mixins.common.sodium;
 import com.zergatul.cheatutils.extensions.SodiumLevelSliceExtension;
 import com.zergatul.cheatutils.modules.automation.schematica.Schematica;
 import com.zergatul.cheatutils.modules.automation.schematica.render.SchematicaSectionCopy;
+import com.zergatul.mixin.MethodArgument;
+import com.zergatul.mixin.ModifyInvocationResult;
 import net.caffeinemc.mods.sodium.client.world.LevelSlice;
-import net.caffeinemc.mods.sodium.client.world.cloned.ClonedChunkSectionCache;
 import net.minecraft.core.SectionPos;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,24 +17,24 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Desc;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+// Sodium classes are not in Minecraft mappings, Minecraft members are remapped explicitly
 @Mixin(value = LevelSlice.class, remap = false)
 public abstract class MixinLevelSlice implements SodiumLevelSliceExtension {
 
-    @Shadow(remap = false)
+    @Shadow
     @Final
     private BlockState[][] blockArrays;
 
-    @Shadow(remap = false)
+    @Shadow
     private int originBlockX;
 
-    @Shadow(remap = false)
+    @Shadow
     private int originBlockY;
 
-    @Shadow(remap = false)
+    @Shadow
     private int originBlockZ;
 
     @Shadow
@@ -53,23 +52,20 @@ public abstract class MixinLevelSlice implements SodiumLevelSliceExtension {
     @Unique
     private boolean schematicaShadeBlocks_CU;
 
-    @Redirect(
+    @ModifyInvocationResult(
             method = "prepare",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/LevelChunkSection;hasOnlyAir()Z", remap = true),
-            remap = false)
-    private static boolean onCheckSectionEmpty(
-            LevelChunkSection section,
-            Level level,
-            SectionPos pos,
-            ClonedChunkSectionCache cache
-    ) {
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/LevelChunkSection;hasOnlyAir()Z", remap = true))
+    private static boolean onCheckSectionEmpty(boolean original, @MethodArgument SectionPos pos) {
         Schematica schematica = Schematica.INSTANCE;
-        return section.hasOnlyAir() && (!schematica.isBlockRenderingEnabled() || !schematica.hasBlocksAtSection(pos.asLong()));
+        return original && (!schematica.isBlockRenderingEnabled() || !schematica.hasBlocksAtSection(pos.asLong()));
     }
 
-    @Inject(method = "copyData", at = @At("TAIL"), remap = false)
+    @Inject(method = "copyData", at = @At("TAIL"))
     private void onCopyData(CallbackInfo info) {
-        this.clearSchematicaData_CU();
+        this.schematicaSections_CU = null;
+        this.schematicaSectionArrayLength_CU = 0;
+        this.schematicaView_CU = false;
+        this.schematicaShadeBlocks_CU = false;
 
         Schematica schematica = Schematica.INSTANCE;
         if (!schematica.isBlockRenderingEnabled()) {
@@ -82,6 +78,7 @@ public abstract class MixinLevelSlice implements SodiumLevelSliceExtension {
         }
 
         SchematicaSectionCopy[] sections = null;
+
         int originSectionX = SectionPos.blockToSectionCoord(this.originBlockX);
         int originSectionY = SectionPos.blockToSectionCoord(this.originBlockY);
         int originSectionZ = SectionPos.blockToSectionCoord(this.originBlockZ);
@@ -97,25 +94,26 @@ public abstract class MixinLevelSlice implements SodiumLevelSliceExtension {
                         continue;
                     }
 
+                    int sectionIndex = (sectionY * sectionArrayLength * sectionArrayLength) +
+                            (sectionZ * sectionArrayLength) + sectionX;
                     if (sections == null) {
                         sections = new SchematicaSectionCopy[this.blockArrays.length];
                     }
-                    int index = sectionY * sectionArrayLength * sectionArrayLength + sectionZ * sectionArrayLength + sectionX;
-                    sections[index] = schematica.createSectionCopy(sectionPos);
+                    sections[sectionIndex] = schematica.createSectionCopy(sectionPos);
                 }
             }
         }
 
         this.schematicaSections_CU = sections;
         this.schematicaSectionArrayLength_CU = sectionArrayLength;
-        this.schematicaShadeBlocks_CU = Schematica.INSTANCE.getSettings().get().shadeBlocks();
+        this.schematicaShadeBlocks_CU = schematica.getSettings().get().shadeBlocks();
     }
 
+    // descriptor string would not be remapped, class literals are
     @Inject(
             target = @Desc(value = "getBlockState", args = { int.class, int.class, int.class }, ret = BlockState.class),
             at = @At("RETURN"),
-            cancellable = true,
-            remap = false)
+            cancellable = true)
     private void onGetBlockState(int x, int y, int z, CallbackInfoReturnable<BlockState> info) {
         if (this.schematicaView_CU && info.getReturnValue().isAir()) {
             BlockState state = this.getSchematicaBlockState_CU(x, y, z);
@@ -125,13 +123,8 @@ public abstract class MixinLevelSlice implements SodiumLevelSliceExtension {
         }
     }
 
-    @Inject(method = "reset", at = @At("TAIL"), remap = false)
+    @Inject(method = "reset", at = @At("TAIL"))
     private void onReset(CallbackInfo info) {
-        this.clearSchematicaData_CU();
-    }
-
-    @Unique
-    private void clearSchematicaData_CU() {
         this.schematicaSections_CU = null;
         this.schematicaSectionArrayLength_CU = 0;
         this.schematicaView_CU = false;
@@ -160,9 +153,18 @@ public abstract class MixinLevelSlice implements SodiumLevelSliceExtension {
             return Blocks.AIR.defaultBlockState();
         }
 
-        int index = sectionY * length * length + sectionZ * length + sectionX;
+        int index = (sectionY * length * length) + (sectionZ * length) + sectionX;
         SchematicaSectionCopy section = this.schematicaSections_CU[index];
-        return section == null ? Blocks.AIR.defaultBlockState() : section.getBlockState(relativeX, relativeY, relativeZ);
+        if (section == null) {
+            return Blocks.AIR.defaultBlockState();
+        }
+
+        return section.getBlockState(relativeX, relativeY, relativeZ);
+    }
+
+    @Override
+    public boolean isSchematicaView_CU() {
+        return this.schematicaView_CU;
     }
 
     @Override

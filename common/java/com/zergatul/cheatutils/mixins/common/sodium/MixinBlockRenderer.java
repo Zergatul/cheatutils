@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+// Sodium classes are not in Minecraft mappings, Minecraft members are remapped explicitly
 @Mixin(value = BlockRenderer.class, remap = false)
 public abstract class MixinBlockRenderer implements SodiumBlockRendererExtension {
 
@@ -25,8 +26,7 @@ public abstract class MixinBlockRenderer implements SodiumBlockRendererExtension
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/pipeline/BlockRenderer;colorizeQuad(Lnet/caffeinemc/mods/sodium/client/render/frapi/mesh/MutableQuadViewImpl;I)V",
-                    shift = At.Shift.AFTER),
-            remap = false)
+                    shift = At.Shift.AFTER))
     private void onAfterColorizeQuad(MutableQuadViewImpl quad, CallbackInfo info) {
         if (!isShaded_CU) {
             return;

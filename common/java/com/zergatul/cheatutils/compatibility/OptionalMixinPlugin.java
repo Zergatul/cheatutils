@@ -19,26 +19,17 @@ public abstract class OptionalMixinPlugin implements IMixinConfigPlugin {
     private final Lazy<Boolean> isEnabled = Lazy.pure(this::isEnabled);
 
     @Override
+    public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        return isEnabled.get();
+    }
+
+    // below overrides are still required for Forge/NeoForge
+    @Override
     public void onLoad(String mixinPackage) {}
 
     @Override
     public String getRefMapperConfig() {
         return null;
-    }
-
-    @Override
-    public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        return isEnabled.get();
-    }
-
-    private boolean isEnabled() {
-        try {
-            MixinService.getService().getBytecodeProvider().getClassNode(getDetectionClassName());
-            logger.info("{} detected, applying {} mixins", getModName(), Constants.MOD_ID);
-            return true;
-        } catch (ClassNotFoundException | IOException e) {
-            return false;
-        }
     }
 
     @Override
@@ -55,7 +46,16 @@ public abstract class OptionalMixinPlugin implements IMixinConfigPlugin {
     @Override
     public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {}
 
+    protected abstract String getModName();
     protected abstract String getDetectionClassName();
 
-    protected abstract String getModName();
+    private boolean isEnabled() {
+        try {
+            MixinService.getService().getBytecodeProvider().getClassNode(getDetectionClassName());
+            logger.info("{} detected, applying {} mixins", getModName(), Constants.MOD_ID);
+            return true;
+        } catch (ClassNotFoundException | IOException e) {
+            return false;
+        }
+    }
 }

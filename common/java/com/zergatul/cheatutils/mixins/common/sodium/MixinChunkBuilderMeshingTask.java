@@ -25,19 +25,19 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
+// Sodium classes are not in Minecraft mappings, Minecraft members are remapped explicitly
 @Mixin(value = ChunkBuilderMeshingTask.class, remap = false)
 public abstract class MixinChunkBuilderMeshingTask {
 
-    @Shadow(remap = false)
+    @Shadow
     @Final
     private ChunkRenderContext renderContext;
 
     @LiteInject(
-            method = "execute",
+            method = "execute(Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/ChunkBuildContext;Lnet/caffeinemc/mods/sodium/client/util/task/CancellationToken;)Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/ChunkBuildOutput;",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/caffeinemc/mods/sodium/client/services/PlatformLevelRenderHooks;runChunkMeshAppenders(Ljava/util/List;Ljava/util/function/Function;Lnet/caffeinemc/mods/sodium/client/world/LevelSlice;)V",
-                    remap = false))
+                    target = "Lnet/caffeinemc/mods/sodium/client/services/PlatformLevelRenderHooks;runChunkMeshAppenders(Ljava/util/List;Ljava/util/function/Function;Lnet/caffeinemc/mods/sodium/client/world/LevelSlice;)V"))
     private void onBeforeMeshAppenders(
             @LocalVariable(ordinal = 0) ChunkBuildContext buildContext,
             @LocalVariable(ordinal = 0) CancellationToken cancellationToken,
@@ -69,6 +69,7 @@ public abstract class MixinChunkBuilderMeshingTask {
         try {
             for (int y = minY; y < maxY; y++) {
                 if (cancellationToken.isCancelled()) {
+                    // Sodium checks for cancellation again after mesh appenders
                     return;
                 }
 
@@ -85,6 +86,7 @@ public abstract class MixinChunkBuilderMeshingTask {
 
                         blockPos.set(x, y, z);
                         modelOffset.set(x & 15, y & 15, z & 15);
+
                         sliceExtension.setSchematicaView_CU(true);
                         try {
                             if (state.getRenderShape() == RenderShape.MODEL) {

@@ -7,13 +7,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 
+/**
+ * Compile-time stub for optional Sodium integration. This class is excluded from produced jars.
+ */
 public abstract class FluidRenderer {
-    public abstract void render(
-            LevelSlice slice,
-            BlockState blockState,
-            FluidState fluidState,
-            BlockPos blockPos,
-            BlockPos modelOffset,
-            TranslucentGeometryCollector collector,
-            ChunkBuildBuffers buffers);
+    public abstract void render(LevelSlice level, BlockState blockState, FluidState fluidState, BlockPos blockPos, BlockPos offset, TranslucentGeometryCollector collector, ChunkBuildBuffers buffers);
 }

@@ -1,10 +1,8 @@
 package net.caffeinemc.mods.sodium.client.render.chunk;
 
-import net.minecraft.world.level.chunk.LevelChunkSection;
-
+/**
+ * Compile-time stub for optional Sodium integration. This class is excluded from produced jars.
+ */
 public class RenderSectionManager {
-    public void onSectionAdded(int x, int y, int z) {
-        LevelChunkSection section = null;
-        section.hasOnlyAir();
-    }
+    public void onSectionAdded(int x, int y, int z) {}
 }

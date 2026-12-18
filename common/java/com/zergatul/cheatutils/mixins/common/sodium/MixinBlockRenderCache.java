@@ -8,10 +8,11 @@ import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 
+// Sodium classes are not in Minecraft mappings, Minecraft members are remapped explicitly
 @Mixin(value = BlockRenderCache.class, remap = false)
 public abstract class MixinBlockRenderCache implements SodiumBlockRenderCacheExtension {
 
-    @Shadow(remap = false)
+    @Shadow
     @Final
     private ArrayLightDataCache lightDataCache;
 

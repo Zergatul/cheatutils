@@ -4,18 +4,21 @@ import net.caffeinemc.mods.sodium.client.model.light.data.ArrayLightDataCache;
 import net.caffeinemc.mods.sodium.client.world.LevelSlice;
 import net.minecraft.client.renderer.block.BlockModelShaper;
 
+/**
+ * Compile-time stub for optional Sodium integration. This class is excluded from produced jars.
+ */
 public class BlockRenderCache {
     private final ArrayLightDataCache lightDataCache = null;
-
-    public BlockModelShaper getBlockModels() {
-        return null;
-    }
 
     public BlockRenderer getBlockRenderer() {
         return null;
     }
 
     public FluidRenderer getFluidRenderer() {
+        return null;
+    }
+
+    public BlockModelShaper getBlockModels() {
         return null;
     }
 
