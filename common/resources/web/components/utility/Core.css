@@ -1,0 +1,6 @@
+div.core table {
+    display: inline;
+}
+div.core table > tr > td:first-child {
+    padding-right: 1em;
+}

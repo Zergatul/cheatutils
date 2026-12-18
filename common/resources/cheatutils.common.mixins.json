@@ -41,6 +41,7 @@
     "common.schematica.MixinRenderChunkRegion",
     "common.MixinAbstractContainerMenu",
     "common.MixinAbstractContainerScreen",
+    "common.MixinAnvilScreen",
     "common.MixinBlockBehaviourBlockStateBase",
     "common.MixinBlockEntityRenderer",
     "common.MixinBoat",

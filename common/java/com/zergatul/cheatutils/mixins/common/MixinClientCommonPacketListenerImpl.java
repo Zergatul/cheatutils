@@ -4,10 +4,13 @@ import com.zergatul.cheatutils.configs.modules.PrivacyConfig;
 import com.zergatul.cheatutils.helpers.MixinClientPacketListenerHelper;
 import com.zergatul.cheatutils.modules.scripting.Debugging;
 import com.zergatul.cheatutils.modules.utilities.Privacy;
+import com.zergatul.cheatutils.modules.utilities.privacy.ResourcePackUrl;
 import com.zergatul.mixin.CancellableLiteInject;
 import com.zergatul.mixin.LocalVariable;
 import com.zergatul.mixin.ModifyInvocationResult;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
@@ -15,16 +18,15 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.common.ClientboundResourcePackPushPacket;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.net.InetAddress;
+import java.io.IOException;
 import java.net.URL;
-import java.net.UnknownHostException;
 
 @Mixin(ClientCommonPacketListenerImpl.class)
 public class MixinClientCommonPacketListenerImpl {
@@ -85,52 +87,37 @@ public class MixinClientCommonPacketListenerImpl {
         info.cancel();
     }
 
-    @CancellableLiteInject(
+    // 1.21.1: no MixinExtras in common, injector that changes local variable cannot cancel, so null is passed to the next injector
+    @ModifyVariable(
             method = "handleResourcePackPush",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/common/ClientboundResourcePackPushPacket;hash()Ljava/lang/String;"))
-    private boolean onPushResourcePackValidUrl(@LocalVariable(ordinal = 0) URL url) {
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/common/ClientboundResourcePackPushPacket;hash()Ljava/lang/String;"),
+            ordinal = 0)
+    private URL onPushResourcePackValidUrl(URL url) {
         PrivacyConfig config = Privacy.INSTANCE.getSettings().get();
         Privacy privacy = Privacy.INSTANCE;
 
         if (!privacy.shouldDisconnectOnMaliciousResourcePack(config)) {
-            return false;
+            return url;
         }
 
-        InetAddress[] addresses;
+        Connection source = this.connection;
         try {
-            addresses = InetAddress.getAllByName(url.getHost());
-        } catch (UnknownHostException e) {
-            Component message = Component.literal("")
-                    .append(Component.literal("Server sent resource pack URL with unresolvable host: ").withStyle(ChatFormatting.WHITE))
-                    .append(Component.literal(url.getHost()).withStyle(ChatFormatting.GREEN))
-                    .append("\n")
-                    .append(Component.literal(url.toString()).withStyle(ChatFormatting.BLUE));
-            this.connection.disconnect(Privacy.INSTANCE.createDisconnectMessage(message));
-            return true;
+            return ResourcePackUrl.protect(url, reason -> Minecraft.getInstance().execute(() -> {
+                if (source.isConnected()) {
+                    source.disconnect(privacy.createDisconnectMessage(Component.literal(reason)));
+                }
+            }));
+        } catch (IOException e) {
+            source.disconnect(privacy.createDisconnectMessage(Component.literal(e.getMessage())));
+            return null;
         }
+    }
 
-        for (InetAddress address : addresses) {
-            if (address.isLoopbackAddress()) {
-                Component message = Component.literal("")
-                        .append(Component.literal("Server sent resource pack URL with loopback host: ").withStyle(ChatFormatting.WHITE))
-                        .append(Component.literal(address.toString()).withStyle(ChatFormatting.GREEN))
-                        .append("\n")
-                        .append(Component.literal(url.toString()).withStyle(ChatFormatting.BLUE));
-                this.connection.disconnect(Privacy.INSTANCE.createDisconnectMessage(message));
-                return true;
-            }
-            if (address.isSiteLocalAddress() || address.isLinkLocalAddress()) {
-                Component message = Component.literal("")
-                        .append(Component.literal("Server sent resource pack URL with LAN host: ").withStyle(ChatFormatting.WHITE))
-                        .append(Component.literal(address.toString()).withStyle(ChatFormatting.GREEN))
-                        .append("\n")
-                        .append(Component.literal(url.toString()).withStyle(ChatFormatting.BLUE));
-                this.connection.disconnect(Privacy.INSTANCE.createDisconnectMessage(message));
-                return true;
-            }
-        }
-
-        return false;
+    @CancellableLiteInject(
+            method = "handleResourcePackPush",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/common/ClientboundResourcePackPushPacket;required()Z"))
+    private boolean onPushResourcePackBlockedUrl(@LocalVariable(ordinal = 0) URL url) {
+        return url == null;
     }
 
     @ModifyInvocationResult(

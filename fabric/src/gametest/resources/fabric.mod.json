@@ -28,6 +28,7 @@
       "com.zergatul.cheatutils.gametest.KillAuraGameTest",
       "com.zergatul.cheatutils.gametest.McpServerGameTest",
       "com.zergatul.cheatutils.gametest.PacketEventsGameTest",
+      "com.zergatul.cheatutils.gametest.PrivacyGameTest",
       "com.zergatul.cheatutils.gametest.SchematicaRenderGameTest",
       "com.zergatul.cheatutils.gametest.ScriptDelayGameTest",
       "com.zergatul.cheatutils.gametest.ScriptFailureGameTest",

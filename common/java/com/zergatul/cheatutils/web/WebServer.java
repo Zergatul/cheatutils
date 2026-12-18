@@ -10,8 +10,9 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.net.ServerSocket;
+import java.net.SocketException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -26,6 +27,7 @@ public class WebServer {
     // since most likely they will be waiting for Future to be completed in the main thread
     private final ExecutorService executor = Executors.newFixedThreadPool(8);
     private HttpServer server;
+    private InetSocketAddress requestedAddress;
     private boolean closed;
 
     private WebServer() {
@@ -41,25 +43,30 @@ public class WebServer {
             return;
         }
 
-        int basePort = Core.INSTANCE.getSettings().get().port();
-        int port = 0;
-        for (int i = 0; i < 100; i++) {
-            if (isAvailable(basePort + i)) {
-                port = basePort + i;
-                break;
-            }
+        CoreConfig config = Core.INSTANCE.getSettings().get();
+        InetSocketAddress address;
+        try {
+            address = HttpServerBinding.resolve(config);
+        } catch (IllegalArgumentException | SocketException e) {
+            // A saved address may no longer be assigned to this computer.
+            logger.warn("Cannot use HTTP server IP {}. Using localhost instead. {}", config.listenIp(), e.getMessage());
+            address = new InetSocketAddress(InetAddress.getLoopbackAddress(), config.port());
         }
 
-        if (port == 0) {
-            logger.error("Cannot find free port for HTTP server. BasePort={}.", basePort);
-            return;
+        if (server != null) {
+            if (address.equals(requestedAddress) || address.equals(server.getAddress())) {
+                requestedAddress = address;
+                return;
+            }
+            server.stop(1);
+            server = null;
         }
 
         try {
-            server = HttpServer.create(new InetSocketAddress(port), 0);
+            server = HttpServerBinding.bind(address);
+            requestedAddress = address;
         } catch (IOException e) {
-            logger.error("Cannot start HttpServer on port {}.", port);
-            logger.error(e);
+            logger.error("Cannot start HTTP server at {}.", address, e);
             return;
         }
 
@@ -76,24 +83,13 @@ public class WebServer {
         server.setExecutor(executor);
         server.start();
 
-        logger.info("HTTP server started at port {}", port);
+        logger.info("HTTP server started at {}", server.getAddress());
     }
 
-    private synchronized void onConfigUpdated(CoreConfig prev, CoreConfig curr) {
-        if (this.closed) {
-            return;
-        }
-
-        if (prev.port() != curr.port()) {
-            CompletableFuture.delayedExecutor(250, TimeUnit.MILLISECONDS).execute(() -> {
-                int existingPort = this.server != null ? this.server.getAddress().getPort() : -1;
-                if (existingPort != curr.port()) {
-                    if (server != null) {
-                        server.stop(1);
-                    }
-                    start();
-                }
-            });
+    private void onConfigUpdated(CoreConfig prev, CoreConfig curr) {
+        if (!prev.hasSameServerSettings(curr)) {
+            // Let the settings response reach the browser before restarting the listener.
+            CompletableFuture.delayedExecutor(250, TimeUnit.MILLISECONDS).execute(this::start);
         }
     }
 
@@ -106,15 +102,5 @@ public class WebServer {
         }
 
         this.executor.shutdownNow();
-    }
-
-    private static boolean isAvailable(int port) {
-        try (ServerSocket socket = new ServerSocket(port)) {
-            socket.setReuseAddress(true);
-            return true;
-        } catch (IOException e) {
-            // port is occupied
-            return false;
-        }
     }
 }
