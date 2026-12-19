@@ -78,7 +78,7 @@ public class EntityEsp implements Module {
     }
 
     public EntityRenderParameters getEntityRenderParameters(Entity entity) {
-        if (mc.player == null || !EspGlobal.enabled) {
+        if (mc.player == null || !EspGlobal.enabled || !enabled) {
             return EntityRenderParameters.EMPTY;
         }
 
