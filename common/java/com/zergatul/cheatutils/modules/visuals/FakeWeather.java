@@ -62,6 +62,7 @@ public class FakeWeather implements Module {
             return true;
         }
 
+        // known issue in NeoForge: ClientboundCustomSetTimePayload doesn't work with FakeWeather
         if (packet instanceof ClientboundSetTimePacket) {
             return false;
         }

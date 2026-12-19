@@ -9,6 +9,7 @@
   "mixinPriority": 500,
   "client": [
     "neoforge.schematics.MixinSectionCompiler",
+    "neoforge.MixinClientPayloadHandler",
     "neoforge.MixinGui",
     "neoforge.MixinGuiGraphics",
     "neoforge.MixinKeyboardHandler",
