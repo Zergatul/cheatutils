@@ -40,8 +40,8 @@ public class FrameBuffer {
             throw new IllegalStateException("Framebuffer is not complete");
         }
 
-        pixelHeight = 1f / width;
-        pixelWidth = 1f / height;
+        pixelWidth = 1f / width;
+        pixelHeight = 1f / height;
     }
 
     public void bind() {
