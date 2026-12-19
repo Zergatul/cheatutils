@@ -264,7 +264,7 @@ public class InventoryApi {
             return 0;
         }
 
-        Item item = RegistryExtensions.safeParse(BuiltInRegistries.ITEM, itemId);
+        Item item = RegistryExtensions.safeParseNoDefault(BuiltInRegistries.ITEM, itemId);
         if (item == null) {
             return -1;
         }
@@ -311,31 +311,6 @@ public class InventoryApi {
         return 1d - 1d * itemStack.getDamageValue() / itemStack.getMaxDamage();
     }
 
-    private int find(String itemId) {
-        if (mc.player == null) {
-            return -1;
-        }
-
-        Item item = RegistryExtensions.safeParse(BuiltInRegistries.ITEM, itemId);
-        if (item == null) {
-            return -1;
-        }
-
-        Inventory inventory = mc.player.getInventory();
-        for (int i = 9; i < 36; i++) {
-            if (inventory.getItem(i).is(item)) {
-                return i;
-            }
-        }
-        for (int i = 0; i < 9; i++) {
-            if (inventory.getItem(i).is(item)) {
-                return i;
-            }
-        }
-
-        return -1;
-    }
-
     private boolean equip(String itemId, Function<ItemStack, EquipmentSlot> getSlot) {
         return equip(itemId, false, getSlot);
     }
@@ -345,7 +320,7 @@ public class InventoryApi {
             return false;
         }
 
-        Item item = RegistryExtensions.safeParse(BuiltInRegistries.ITEM, itemId);
+        Item item = RegistryExtensions.safeParseNoDefault(BuiltInRegistries.ITEM, itemId);
         if (item == null) {
             return false;
         }

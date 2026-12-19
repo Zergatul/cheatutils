@@ -39,7 +39,7 @@ public class BlockGroupKey {
 
         List<Block> blocks = new ArrayList<>(parts.length);
         for (String part : parts) {
-            Block block = RegistryExtensions.safeParse(BuiltInRegistries.BLOCK, part);
+            Block block = RegistryExtensions.safeParseNoDefault(BuiltInRegistries.BLOCK, part);
             if (block == null) {
                 throw new IllegalArgumentException("Invalid block ID: " + part);
             }
@@ -52,7 +52,7 @@ public class BlockGroupKey {
     public List<Block> getBlocks() {
         List<Block> result = new ArrayList<>(blocks.length);
         for (String id : blocks) {
-            Block block = RegistryExtensions.safeParse(BuiltInRegistries.BLOCK, id);
+            Block block = RegistryExtensions.safeParseNoDefault(BuiltInRegistries.BLOCK, id);
             if (block == null) {
                 throw new IllegalStateException("Invalid block ID: " + id);
             }
@@ -77,7 +77,7 @@ public class BlockGroupKey {
 
         Block[] blocks = new Block[this.blocks.length];
         for (int i = 0; i < this.blocks.length; i++) {
-            Block block = RegistryExtensions.safeParse(BuiltInRegistries.BLOCK, this.blocks[i]);
+            Block block = RegistryExtensions.safeParseNoDefault(BuiltInRegistries.BLOCK, this.blocks[i]);
             if (block == null) {
                 return false;
             }
