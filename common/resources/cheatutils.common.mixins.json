@@ -69,6 +69,7 @@
     "common.MixinGuiGraphicsExtractor",
     "common.MixinHud",
     "common.MixinHudFreeCam",
+    "common.MixinIntegratedServer",
     "common.MixinInventoryScreen",
     "common.MixinItemStack",
     "common.MixinKeyBindingListKeyEntry",
