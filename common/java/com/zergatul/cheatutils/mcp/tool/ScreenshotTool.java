@@ -75,8 +75,12 @@ public class ScreenshotTool implements McpTool {
         Minecraft mc = Minecraft.getInstance();
         mc.execute(() -> {
             // 1.21.1: takeScreenshot returns the image synchronously
-            try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
-                imageFuture.complete(ImageUtils.toPng(image));
+            try {
+                try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+                    imageFuture.complete(ImageUtils.toPng(image));
+                }
+            } catch (Throwable throwable) {
+                imageFuture.completeExceptionally(throwable);
             }
         });
 
