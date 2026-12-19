@@ -6,6 +6,7 @@
   "client": [
     "MinecraftProfileAccessor",
     "PackConfirmScreenAccessor",
+    "MixinFogRenderer",
     "MixinToastManager",
     "MixinWorldCreationUiState",
     "ServerboundInteractPacketAccessor"
