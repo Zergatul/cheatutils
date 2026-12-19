@@ -4,6 +4,7 @@ import com.zergatul.cheatutils.collections.ImmutableList;
 import com.zergatul.cheatutils.configs.SettingHandle;
 import com.zergatul.cheatutils.configs.modules.BlockEspConfig;
 import com.zergatul.cheatutils.configs.modules.BlockEspEntry;
+import com.zergatul.cheatutils.controllers.BlockEventsProcessor;
 import com.zergatul.cheatutils.gametest.api.FabricClientGameTest;
 import com.zergatul.cheatutils.gametest.api.context.ClientGameTestContext;
 import com.zergatul.cheatutils.gametest.api.context.TestSingleplayerContext;
@@ -116,11 +117,17 @@ public class BlockEspGameTest implements FabricClientGameTest {
         });
 
         diagnostics.step("chunk unload drops blocks and chunk load finds them again", () -> {
-            world.getServer().runCommand(String.format(Locale.ROOT, "tp @p %d %d %d", feet.getX() + 2000, feet.getY(), feet.getZ()));
+            // ClientChunkCache indexes chunks modulo its width. A distant teleport can leave old chunks
+            // in unused slots. Moving by one cache width makes the new chunks replace the original ones.
+            int width = context.computeOnClient(mc -> (int) Math.sqrt(BlockEventsProcessor.INSTANCE.getRawChunks().length()));
+            world.getServer().runCommand(String.format(Locale.ROOT, "tp @p %d %d %d", feet.getX() + width * 16, feet.getY(), feet.getZ()));
             waitForExactly(context, Blocks.DIAMOND_BLOCK);
             waitForExactly(context, Blocks.GOLD_BLOCK);
+            // Let the destination finish loading before teleporting back. On 1.21.1 disconnecting
+            // during generation can leave the server rescheduling chunk unloads in stopServer.
+            world.getClientWorld().waitForChunksRender();
 
-            world.getServer().runCommand(String.format(Locale.ROOT, "tp @p %d.5 %d %d.5", feet.getX(), feet.getY(), feet.getZ()));
+            world.getServer().runCommand(String.format(Locale.ROOT, "tp @p %d %d %d", feet.getX(), feet.getY(), feet.getZ()));
             world.getClientWorld().waitForChunksRender();
             waitForExactly(context, Blocks.DIAMOND_BLOCK, diamonds);
             waitForExactly(context, Blocks.GOLD_BLOCK, gold);

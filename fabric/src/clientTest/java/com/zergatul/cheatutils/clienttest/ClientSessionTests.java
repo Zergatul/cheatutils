@@ -2,6 +2,7 @@ package com.zergatul.cheatutils.clienttest;
 
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.concurrent.LevelUnloadedException;
+import com.zergatul.cheatutils.controllers.FakeRotation;
 import com.zergatul.cheatutils.scripting.modules.DelayApi;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -88,10 +89,12 @@ public class ClientSessionTests {
     @Test
     public void onlyClientDelaysContinueInTheMenu() {
         DelayApi delay = new DelayApi();
+        FakeRotation rotation = FakeRotation.INSTANCE;
         session.join(0);
         CompletableFuture<Void> inGame = delay.ticks(3);
         CompletableFuture<Void> client = delay.clientTicks(3);
         session.tick(1);
+        assertNotNull(rotation.getLastSentRotation());
 
         session.disconnect();
         assertInstanceOf(LevelUnloadedException.class, inGame.exceptionNow());
@@ -99,11 +102,13 @@ public class ClientSessionTests {
         assertFalse(client.isDone());
         session.tick(1);
         assertEquals(Future.State.SUCCESS, client.state());
+        assertNull(rotation.getLastSentRotation());
 
         session.join(0);
         CompletableFuture<Void> next = delay.ticks(1);
         session.tick(1);
         assertEquals(Future.State.SUCCESS, next.state());
+        assertNotNull(rotation.getLastSentRotation());
     }
 
     @Test
