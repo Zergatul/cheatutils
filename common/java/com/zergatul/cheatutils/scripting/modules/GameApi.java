@@ -280,7 +280,7 @@ public class GameApi {
                 Gets entity count by Minecraft id in render distance
                 """)
         public int getCountById(String id) {
-            EntityType<?> type = RegistryExtensions.safeParseEntityType(id);
+            EntityType<?> type = RegistryExtensions.safeParse(BuiltInRegistries.ENTITY_TYPE, id);
             if (type == null) {
                 return Integer.MIN_VALUE;
             }
@@ -308,7 +308,7 @@ public class GameApi {
                 return Integer.MIN_VALUE;
             }
 
-            EntityType<?> type = RegistryExtensions.safeParseEntityType(id);
+            EntityType<?> type = RegistryExtensions.safeParse(BuiltInRegistries.ENTITY_TYPE, id);
             if (type == null) {
                 return Integer.MIN_VALUE;
             }
@@ -687,7 +687,7 @@ public class GameApi {
             if (mc.level == null) {
                 return false;
             }
-            EntityType<?> type = RegistryExtensions.safeParseEntityType(id);
+            EntityType<?> type = RegistryExtensions.safeParse(BuiltInRegistries.ENTITY_TYPE, id);
             if (type == null) {
                 return false;
             }
@@ -717,7 +717,7 @@ public class GameApi {
                 return new int[0];
             }
 
-            EntityType<?> type = RegistryExtensions.safeParseEntityType(id);
+            EntityType<?> type = RegistryExtensions.safeParse(BuiltInRegistries.ENTITY_TYPE, id);
             if (type == null) {
                 return new int[0];
             }

@@ -19,18 +19,18 @@ public class RegistryExtensionsTests {
 
     @Test
     public void defaultBlockIsNotValid() {
-        assertSame(Blocks.STONE, RegistryExtensions.safeParse(BuiltInRegistries.BLOCK, "minecraft:stone"));
-        assertNull(RegistryExtensions.safeParse(BuiltInRegistries.BLOCK, "minecraft:air"));
-        assertNull(RegistryExtensions.safeParse(BuiltInRegistries.BLOCK, "minecraft:unknown"));
-        assertNull(RegistryExtensions.safeParse(BuiltInRegistries.BLOCK, "Invalid Id"));
+        assertSame(Blocks.STONE, RegistryExtensions.safeParseNoDefault(BuiltInRegistries.BLOCK, "minecraft:stone"));
+        assertNull(RegistryExtensions.safeParseNoDefault(BuiltInRegistries.BLOCK, "minecraft:air"));
+        assertNull(RegistryExtensions.safeParseNoDefault(BuiltInRegistries.BLOCK, "minecraft:unknown"));
+        assertNull(RegistryExtensions.safeParseNoDefault(BuiltInRegistries.BLOCK, "Invalid Id"));
     }
 
     /** Pig is the default entity type. */
     @Test
     public void defaultEntityTypeIsValid() {
-        assertSame(EntityType.ZOMBIE, RegistryExtensions.safeParseEntityType("minecraft:zombie"));
-        assertSame(EntityType.PIG, RegistryExtensions.safeParseEntityType("minecraft:pig"));
-        assertNull(RegistryExtensions.safeParseEntityType("minecraft:unknown"));
-        assertNull(RegistryExtensions.safeParseEntityType("Invalid Id"));
+        assertSame(EntityType.ZOMBIE, RegistryExtensions.safeParse(BuiltInRegistries.ENTITY_TYPE, "minecraft:zombie"));
+        assertSame(EntityType.PIG, RegistryExtensions.safeParse(BuiltInRegistries.ENTITY_TYPE, "minecraft:pig"));
+        assertNull(RegistryExtensions.safeParse(BuiltInRegistries.ENTITY_TYPE, "minecraft:unknown"));
+        assertNull(RegistryExtensions.safeParse(BuiltInRegistries.ENTITY_TYPE, "Invalid Id"));
     }
 }

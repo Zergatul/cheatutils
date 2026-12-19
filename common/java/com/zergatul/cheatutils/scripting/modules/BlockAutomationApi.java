@@ -1,6 +1,5 @@
 package com.zergatul.cheatutils.scripting.modules;
 
-import com.zergatul.cheatutils.blocks.BlockPlacingMethod;
 import com.zergatul.cheatutils.blocks.itemuse.ItemSource;
 import com.zergatul.cheatutils.common.RegistryExtensions;
 import com.zergatul.cheatutils.configs.modules.BlockAutomationConfig;
@@ -41,7 +40,7 @@ public class BlockAutomationApi extends SettingHandleApi<BlockAutomationConfig> 
             """)
     @ApiVisibility(ApiType.BLOCK_AUTOMATION)
     public void useItem(String itemId, BlockPlacingMethodWrapper method) {
-        Item item = RegistryExtensions.safeParse(BuiltInRegistries.ITEM, itemId);
+        Item item = RegistryExtensions.safeParseNoDefault(BuiltInRegistries.ITEM, itemId);
         if (item != null) {
             BlockAutomation.INSTANCE.useItem(stack -> stack.is(item), method.getMethod());
         }
@@ -101,7 +100,7 @@ public class BlockAutomationApi extends SettingHandleApi<BlockAutomationConfig> 
             """)
     @ApiVisibility(ApiType.BLOCK_AUTOMATION)
     public void breakBlock(String itemId) {
-        Item item = RegistryExtensions.safeParse(BuiltInRegistries.ITEM, itemId);
+        Item item = RegistryExtensions.safeParseNoDefault(BuiltInRegistries.ITEM, itemId);
         if (item != null) {
             BlockAutomation.INSTANCE.breakBlock(stack -> stack.is(item));
         }
@@ -112,7 +111,7 @@ public class BlockAutomationApi extends SettingHandleApi<BlockAutomationConfig> 
             """)
     @ApiVisibility(ApiType.BLOCK_AUTOMATION)
     public void breakBlock(String itemId, String enchantmentId) {
-        Item item = RegistryExtensions.safeParse(BuiltInRegistries.ITEM, itemId);
+        Item item = RegistryExtensions.safeParseNoDefault(BuiltInRegistries.ITEM, itemId);
         if (item != null) {
             ResourceLocation enchantment = ResourceLocation.tryParse(enchantmentId);
             if (enchantment != null) {
