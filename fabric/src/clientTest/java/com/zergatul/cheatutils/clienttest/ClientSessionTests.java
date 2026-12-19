@@ -5,8 +5,13 @@ import com.zergatul.cheatutils.concurrent.LevelUnloadedException;
 import com.zergatul.cheatutils.controllers.FakeRotation;
 import com.zergatul.cheatutils.scripting.modules.DelayApi;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -19,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class ClientSessionTests {
 
     private static int dimensionChanges;
+    private static int blockUpdatePackets;
 
     @AutoClose
     private final ClientSession session = new ClientSession();
@@ -27,6 +33,12 @@ public class ClientSessionTests {
     public static void init() {
         ClientTestEnvironment.minecraft();
         Events.DimensionChange.add(() -> dimensionChanges++);
+        Events.BeforeHandlePacketClientThread.add((listener, packet) -> {
+            if (packet instanceof ClientboundBlockUpdatePacket) {
+                blockUpdatePackets++;
+            }
+            return true;
+        });
     }
 
     @Test
@@ -97,5 +109,17 @@ public class ClientSessionTests {
         session.tick(1);
         assertEquals(Future.State.SUCCESS, next.state());
         assertNotNull(rotation.getLastSentRotation());
+    }
+
+    @Test
+    public void receivedPacketGoesThroughModEventAndVanillaHandler() {
+        ClientWorld world = session.join(0);
+        BlockPos pos = new BlockPos(1, 64, 1);
+        Packet<? super ClientPacketListener> packet = new ClientboundBlockUpdatePacket(pos, Blocks.STONE.defaultBlockState());
+        int before = blockUpdatePackets;
+
+        session.receive(packet);
+        assertEquals(before + 1, blockUpdatePackets);
+        assertSame(Blocks.STONE, world.level().getBlockState(pos).getBlock());
     }
 }
