@@ -11,6 +11,7 @@
     "neoforge.accessors.GuiGraphicsAccessor",
     "neoforge.schematica.MixinRenderRegionCache",
     "neoforge.schematica.MixinSectionCompiler",
+    "neoforge.MixinClientPayloadHandler",
     "neoforge.MixinGui",
     "neoforge.MixinKeyboardHandler",
     "neoforge.MixinKeyMapping",

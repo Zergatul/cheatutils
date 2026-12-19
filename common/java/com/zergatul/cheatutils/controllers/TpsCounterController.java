@@ -35,6 +35,12 @@ public class TpsCounterController {
         return ticks / (ns / 1e9);
     }
 
+    public void processGameTime(final long ticks) {
+        localTime[counter % SIZE] = System.nanoTime();
+        gameTime[counter % SIZE] = ticks;
+        counter++;
+    }
+
     private void onLoggingIn(Connection connection) {
         counter = 0;
     }
@@ -49,9 +55,7 @@ public class TpsCounterController {
 
     private boolean onServerPacket(PacketListener listener, Packet<?> packet) {
         if (packet instanceof ClientboundSetTimePacket setTimePacket) {
-            localTime[counter % SIZE] = System.nanoTime();
-            gameTime[counter % SIZE] = setTimePacket.getGameTime();
-            counter++;
+            processGameTime(setTimePacket.getGameTime());
         }
         return true;
     }
