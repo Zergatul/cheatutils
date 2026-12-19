@@ -163,11 +163,6 @@ public abstract class MixinLevelSlice implements SodiumLevelSliceExtension {
     }
 
     @Override
-    public boolean isSchematicaView_CU() {
-        return this.schematicaView_CU;
-    }
-
-    @Override
     public void setSchematicaView_CU(boolean value) {
         this.schematicaView_CU = value;
     }
