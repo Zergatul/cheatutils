@@ -21,7 +21,7 @@ public class RegistryExtensions {
     }
 
     @Nullable
-    public static <T> T safeParse(DefaultedRegistry<T> registry, String id) {
+    public static <T> T safeParseNoDefault(DefaultedRegistry<T> registry, String id) {
         Identifier location = Identifier.tryParse(id);
         if (location == null) {
             return null;
@@ -33,6 +33,23 @@ public class RegistryExtensions {
 
         T value = registry.getValue(location);
         if (registry.getKey(value).equals(registry.getDefaultKey())) {
+            return null;
+        }
+
+        return value;
+    }
+
+    /** Accepts the default entity type, when exact id is specified */
+    @Nullable
+    public static <T> T safeParse(DefaultedRegistry<T> registry, String id) {
+        Identifier location = Identifier.tryParse(id);
+        if (location == null) {
+            return null;
+        }
+
+        T value = registry.getValue(location);
+        if (!registry.getKey(value).equals(location)) {
+            // if registry fell back to default, or applied alias, return null
             return null;
         }
 
