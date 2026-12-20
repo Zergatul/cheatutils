@@ -1,11 +1,13 @@
 package com.zergatul.cheatutils.mixins.common;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.authlib.GameProfile;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.configs.modules.MovementHackConfig;
 import com.zergatul.cheatutils.configs.modules.ReachConfig;
 import com.zergatul.cheatutils.configs.modules.StepUpConfig;
 import com.zergatul.cheatutils.modules.hacks.ElytraFly;
+import com.zergatul.cheatutils.modules.hacks.FlyHack;
 import com.zergatul.cheatutils.modules.hacks.Reach;
 import com.zergatul.cheatutils.modules.hacks.StepUp;
 import com.zergatul.cheatutils.modules.utilities.Privacy;
@@ -16,10 +18,12 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.NonNull;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -93,6 +97,24 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
     @ModifyConstant(method = "aiStep()V", constant = @Constant(floatValue = 3.0f))
     private float onModifyFlyingHorizontalMultiplier(float value) {
         return ElytraFly.INSTANCE.onModifyFlyingHorizontalMultiplier(value);
+    }
+
+    @ModifyExpressionValue(
+            method = "sendChanges",
+            at = @At(value = "FIELD", target = "Lnet/minecraft/client/player/ClientInput;keyPresses:Lnet/minecraft/world/entity/player/Input;", opcode = Opcodes.GETFIELD))
+    private static Input onSendChangesModifyKeyPresses(Input original) {
+        if (FlyHack.INSTANCE.getSettings().get().enabled() && original.shift()) {
+            return new Input(
+                    original.forward(),
+                    original.backward(),
+                    original.left(),
+                    original.right(),
+                    original.jump(),
+                    false,
+                    original.sprint());
+        } else {
+            return original;
+        }
     }
 
     @Override
