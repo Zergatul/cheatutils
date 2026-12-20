@@ -1,26 +1,50 @@
 package com.zergatul.cheatutils.gametest;
 
+import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.configs.modules.FlyHackConfig;
 import com.zergatul.cheatutils.gametest.utility.GameTestDiagnostics;
+import com.zergatul.cheatutils.modules.hacks.AntiHunger;
 import com.zergatul.cheatutils.modules.hacks.FlyHack;
+import com.zergatul.cheatutils.modules.hacks.NoFall;
 import com.zergatul.cheatutils.scripting.modules.FlyHackApi;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 public class FlyHackGameTest implements FabricClientGameTest {
+
+    private static Boolean lastGround;
+
+    static {
+        Events.BeforeSendPacketClientThread.add((_, packet) -> {
+            if (packet instanceof ServerboundMovePlayerPacket move) {
+                lastGround = move.isOnGround();
+            }
+            return true;
+        }, Integer.MAX_VALUE);
+    }
 
     @Override
     public void runTest(ClientGameTestContext context) {
         var diagnostics = new GameTestDiagnostics(context, this);
         var settings = FlyHack.INSTANCE.getSettings();
         var previous = settings.get();
-        var vanilla = FlyHackConfig.defaults().withEnabled(true).withOnGroundFlag(true)
+        var noFall = NoFall.INSTANCE.getSettings();
+        var antiHunger = AntiHunger.INSTANCE.getSettings();
+        var previousNoFall = noFall.get();
+        var previousAntiHunger = antiHunger.get();
+        var vanilla = FlyHackConfig.defaults().withEnabled(true)
                 .withBypassesEnabled(true).withAntiFlyInterval(5);
         try (var world = context.worldBuilder().create()) {
             var connection = world.getConnection();
             context.waitFor(mc -> mc.player.onGround());
             double floor = context.computeOnClient(mc -> mc.player.getY());
+            diagnostics.step("Anti-Hunger only changes vanilla movement", () -> {
+                checkGroundChange(context, false, () -> antiHunger.update(config -> config.withEnabled(true)));
+                checkCustomPacket(context, true);
+            });
             settings.set(vanilla);
+            noFall.update(config -> config.withEnabled(true));
             try (var recording = diagnostics.startPacketRecording()) {
                 diagnostics.step("Skip drops on solid ground", () -> {
                     context.waitTicks(12);
@@ -46,6 +70,13 @@ public class FlyHackGameTest implements FabricClientGameTest {
                         }
                     }
                     throw new AssertionError("Missing server-side drop");
+                });
+                diagnostics.step("Toggle No Fall while hovering", () -> {
+                    settings.set(vanilla.withBypassesEnabled(false));
+                    checkGroundChange(context, false, () -> noFall.update(config -> config.withEnabled(false)));
+                    checkGroundChange(context, true, () -> noFall.update(config -> config.withEnabled(true)));
+                    checkCustomPacket(context, false);
+                    settings.set(vanilla);
                 });
                 diagnostics.step("Natural descent replaces periodic drops", () -> {
                     // During continuous descent packets.log should show only one position per tick.
@@ -96,7 +127,32 @@ public class FlyHackGameTest implements FabricClientGameTest {
             });
         } finally {
             settings.set(previous);
+            noFall.set(previousNoFall);
+            antiHunger.set(previousAntiHunger);
         }
+    }
+
+    private static void checkGroundChange(ClientGameTestContext context, boolean expected, Runnable change) {
+        context.runOnClient(mc -> {
+            lastGround = null;
+            change.run();
+        });
+        context.waitTicks(2);
+        context.runOnClient(mc -> {
+            if (lastGround == null || lastGround != expected) {
+                throw new AssertionError("Expected onGround=" + expected + ", received " + lastGround);
+            }
+        });
+    }
+
+    private static void checkCustomPacket(ClientGameTestContext context, boolean onGround) {
+        context.runOnClient(mc -> {
+            lastGround = null;
+            mc.player.connection.send(new ServerboundMovePlayerPacket.StatusOnly(onGround, false));
+            if (lastGround == null || lastGround != onGround) {
+                throw new AssertionError("Custom ground flag was overwritten");
+            }
+        });
     }
 
     private static void checkSpeed(ClientGameTestContext context, double horizontal, double vertical) {

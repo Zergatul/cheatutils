@@ -92,7 +92,6 @@
     "common.MixinPlayerTabOverlay",
     "common.MixinProjectileUtil",
     "common.MixinScreen",
-    "common.MixinServerboundMovePlayerPacket",
     "common.MixinSoundBufferLibrary",
     "common.MixinSoundManager",
     "common.MixinTooltip",

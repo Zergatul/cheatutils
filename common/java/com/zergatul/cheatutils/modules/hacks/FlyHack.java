@@ -4,7 +4,6 @@ import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.configs.SettingHandle;
 import com.zergatul.cheatutils.configs.Settings;
 import com.zergatul.cheatutils.configs.modules.FlyHackConfig;
-import com.zergatul.cheatutils.extensions.ServerboundMovePlayerPacketExtension;
 import com.zergatul.cheatutils.modules.Module;
 import com.zergatul.cheatutils.utils.PacketUtils;
 import com.zergatul.cheatutils.web.WebApiRegistry;
@@ -49,16 +48,13 @@ public class FlyHack implements Module {
     private boolean onClientPacket(Connection connection, Packet<?> packet) {
         if (packet instanceof ServerboundMovePlayerPacket move && !sendingBypass) {
             FlyHackConfig config = settings.get();
-            if (config.enabled()) {
-                ((ServerboundMovePlayerPacketExtension) move).setOnGround_CU(config.onGroundFlag());
-                if (move.hasPosition()) {
-                    double y = move.getY(0);
-                    // Natural descent clears the floating check, but gravity still accumulates on the server.
-                    if (config.bypassMode() == FlyHackConfig.BypassMode.VANILLA_ANTI_FLY && y - lastY < -0.03125) {
-                        tickCounter = 0;
-                    }
-                    lastY = y;
+            if (config.enabled() && move.hasPosition()) {
+                double y = move.getY(0);
+                // Natural descent clears the floating check, but gravity still accumulates on the server.
+                if (config.bypassMode() == FlyHackConfig.BypassMode.VANILLA_ANTI_FLY && y - lastY < -0.03125) {
+                    tickCounter = 0;
                 }
+                lastY = y;
             }
         }
         return true;
@@ -125,13 +121,13 @@ public class FlyHack implements Module {
                         new ServerboundMovePlayerPacket.StatusOnly(true, false),
                         new ServerboundMovePlayerPacket.Pos(player.position().add(0, config.antiFlyDistance(), 0), false, false),
                         new ServerboundClientTickEndPacket(),
-                        new ServerboundMovePlayerPacket.Pos(player.position(), config.onGroundFlag(), false),
+                        new ServerboundMovePlayerPacket.Pos(player.position(), player.onGround(), false),
                         new ServerboundClientTickEndPacket());
                 lastY = player.getY();
             } else {
                 lastY = player.getY() - config.antiFlyDistance();
                 PacketUtils.send(player,
-                        new ServerboundMovePlayerPacket.Pos(player.getX(), lastY, player.getZ(), config.onGroundFlag(), false),
+                        new ServerboundMovePlayerPacket.Pos(player.getX(), lastY, player.getZ(), player.onGround(), false),
                         new ServerboundClientTickEndPacket());
             }
         } finally {

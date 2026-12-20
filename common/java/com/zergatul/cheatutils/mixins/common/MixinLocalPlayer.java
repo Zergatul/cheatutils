@@ -1,8 +1,11 @@
 package com.zergatul.cheatutils.mixins.common;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.mojang.authlib.GameProfile;
 import com.zergatul.cheatutils.common.Events;
+import com.zergatul.cheatutils.common.events.ModifyOnGroundEvent;
 import com.zergatul.cheatutils.configs.modules.MovementHackConfig;
 import com.zergatul.cheatutils.configs.modules.ReachConfig;
 import com.zergatul.cheatutils.configs.modules.StepUpConfig;
@@ -50,6 +53,20 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
                     target = "Lnet/minecraft/client/player/LocalPlayer;isPassenger()Z"))
     private void onBeforeSendPosition(CallbackInfo info) {
         Events.BeforeSendPlayerPos.trigger();
+    }
+
+    @ModifyExpressionValue(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;onGround()Z"))
+    private boolean onSendPositionModifyOnGround(boolean original, @Share("ground") LocalRef<ModifyOnGroundEvent> shared) {
+        // Use the same value for change detection, packet construction and lastOnGround.
+        ModifyOnGroundEvent event = shared.get();
+        if (event == null) {
+            event = new ModifyOnGroundEvent(original);
+            Events.ModifyOnGround.trigger(event);
+            shared.set(event);
+        }
+        return event.onGround;
     }
 
     @ExecuteAfterIfElseCondition(

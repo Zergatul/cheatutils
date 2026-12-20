@@ -8,7 +8,6 @@ import com.zergatul.cheatutils.utils.MathUtils;
 public record FlyHackConfig(
         boolean enabled,
         float speedBlocksPerSecond,
-        boolean onGroundFlag,
         boolean bypassesEnabled,
         BypassMode bypassMode,
         int serverJumpInterval,
@@ -46,7 +45,6 @@ public record FlyHackConfig(
         return new Builder()
                 .enabled(false)
                 .speedBlocksPerSecond(DEFAULT_SPEED)
-                .onGroundFlag(false)
                 .bypassesEnabled(false)
                 .bypassMode(BypassMode.VANILLA_ANTI_FLY)
                 .serverJumpInterval(10)
@@ -63,10 +61,6 @@ public record FlyHackConfig(
 
     public FlyHackConfig withSpeedBlocksPerSecond(float speedBlocksPerSecond) {
         return Builder.from(this).speedBlocksPerSecond(speedBlocksPerSecond).build();
-    }
-
-    public FlyHackConfig withOnGroundFlag(boolean onGroundFlag) {
-        return Builder.from(this).onGroundFlag(onGroundFlag).build();
     }
 
     public FlyHackConfig withBypassesEnabled(boolean bypassesEnabled) {
@@ -93,7 +87,6 @@ public record FlyHackConfig(
 
         private boolean enabled;
         private float speedBlocksPerSecond;
-        private boolean onGroundFlag;
         private boolean bypassesEnabled;
         private BypassMode bypassMode;
         private int serverJumpInterval;
@@ -106,7 +99,6 @@ public record FlyHackConfig(
             return new Builder()
                     .enabled(config.enabled)
                     .speedBlocksPerSecond(config.speedBlocksPerSecond)
-                    .onGroundFlag(config.onGroundFlag)
                     .bypassesEnabled(config.bypassesEnabled)
                     .bypassMode(config.bypassMode)
                     .serverJumpInterval(config.serverJumpInterval)
@@ -121,11 +113,6 @@ public record FlyHackConfig(
 
         public Builder speedBlocksPerSecond(float speedBlocksPerSecond) {
             this.speedBlocksPerSecond = speedBlocksPerSecond;
-            return this;
-        }
-
-        public Builder onGroundFlag(boolean onGroundFlag) {
-            this.onGroundFlag = onGroundFlag;
             return this;
         }
 
@@ -155,7 +142,7 @@ public record FlyHackConfig(
         }
 
         public FlyHackConfig build() {
-            return new FlyHackConfig(enabled, speedBlocksPerSecond, onGroundFlag, bypassesEnabled, bypassMode, serverJumpInterval, antiFlyInterval, antiFlyDistance);
+            return new FlyHackConfig(enabled, speedBlocksPerSecond, bypassesEnabled, bypassMode, serverJumpInterval, antiFlyInterval, antiFlyDistance);
         }
     }
 
