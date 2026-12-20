@@ -11,13 +11,13 @@ public class FlyHackApi extends SettingHandleApi<FlyHackConfig> {
         super(FlyHack.INSTANCE.getSettings());
     }
 
-    @MethodDescription("Vanilla flying speed is 0.05.")
+    @MethodDescription("Horizontal flight speed in blocks per second before sprinting. Vanilla default is 10.89.")
     public double getFlySpeed() {
-        return getConfig().flyingSpeed();
+        return getConfig().speedBlocksPerSecond();
     }
 
-    @MethodDescription("Vanilla flying speed is 0.05.")
+    @MethodDescription("Horizontal flight speed in blocks per second before sprinting. Vanilla default is 10.89.")
     public void setFlySpeed(double speed) {
-        update(config -> config.withFlyingSpeed((float) speed));
+        update(config -> config.withSpeedBlocksPerSecond((float) speed));
     }
 }

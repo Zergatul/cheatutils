@@ -1,9 +1,14 @@
 <div class="module-main" v-if="config">
     <div class="description">
-        Sometimes if you turn off fly hack close to surface (1-2 blocks) you can take a lot of fall damage and die (even with No Fall enabled).
-        Workaround: before turning off fly hack, fly upwards (even 0.5 seconds can be enough).
-        If you move upwards server resets internal fall distance value and sets it to zero.
-        If you move downwards for a long time server accumulates fall distance, and that's why you take fall damage.
+        <div>
+            Fly using Jump to rise and Sneak to descend.
+        </div>
+        <div class="additional">
+            Gravity still builds up falling speed on the server. You can catch fire above lava
+            or drop several blocks when damage synchronizes your velocity.
+            Server Jump limits this buildup. <b>Movement</b> → <b>Anti-Knockback</b> blocks velocity updates
+            but cannot prevent lava damage.
+        </div>
     </div>
 
     <div class="module-sections">
@@ -13,11 +18,20 @@
 
         <fieldset>
             <legend>
-                <switch-checkbox v-model="config.overrideFlyingSpeed" @change="update()">Override max speed</switch-checkbox>
+                Fly speed
             </legend>
             <div class="flex-row">
-                <span class="field-description">Flying speed (default 0.05):</span>
-                <input type="text" class="w4" v-model="config.flyingSpeed" @change="update()">
+                <input type="text" class="w4" v-model="config.speedBlocksPerSecond" @change="update()">
+                <description>
+                    Horizontal speed in blocks per second
+                    <template #additional>
+                        Vanilla flight reaches 10.89 blocks/s moving straight ahead at 20 ticks/s.
+                        Sprinting doubles horizontal speed to 21.78 blocks/s.
+                        <br>
+                        Rising and descending use about 69% of the configured speed
+                        (7.5 blocks/s by default). Sprinting does not affect vertical speed.
+                    </template>
+                </description>
             </div>
         </fieldset>
 
@@ -25,40 +39,109 @@
             <legend>
                 OnGround flag
             </legend>
-            <radio name="on-ground" :value="false" v-model="config.onGroundFlag" @change="update()">OnGround = false</radio>
-            <radio name="on-ground" :value="true" v-model="config.onGroundFlag" @change="update()">OnGround = true</radio>
+            <table style="align-self: flex-start;">
+                <tr>
+                    <td>
+                        <radio name="on-ground" :value="false" v-model="config.onGroundFlag" @change="update()">
+                            OnGround = false
+                        </radio>
+                    </td>
+                    <td>
+                        <description>
+                            You can get accidental fall damage even with <b>No Fall</b> enabled.
+                            <template #additional>
+                                Sometimes if you turn off fly hack close to surface (1-2 blocks) you can take a lot of fall damage and die (even with <b>No Fall</b>).
+                                Workaround: before turning off fly hack, fly upwards (even 0.5 seconds can be enough).
+                                If you move upwards server resets internal fall distance value and sets it to zero.
+                                If you move downwards for a long time server accumulates fall distance, and that's why you take fall damage.
+                            </template>
+                        </description>
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <radio name="on-ground" :value="true" v-model="config.onGroundFlag" @change="update()">
+                            OnGround = true
+                        </radio>
+                    </td>
+                    <td>
+                        <description>
+                            Recommended. Works best with <b>No Fall</b> enabled.
+                        </description>
+                    </td>
+                </tr>
+            </table>
             <div class="section-description">
-                While flying this module overrides onGround flag in MovePlayerPacket. Both options works fine in vanilla. For Fast Break hack, Disable Fly Penalty option you need to set OnGround = true.
+                While flying this module overrides onGround flag in MovePlayerPacket.
+                Both options work fine in vanilla.
             </div>
         </fieldset>
 
         <fieldset>
             <legend>
-                <switch-checkbox v-model="config.vanillaAntiFlyBypass" @change="update()">Vanilla Anti-Fly Bypass</switch-checkbox>
+                <switch-checkbox v-model="config.bypassesEnabled" @change="update()">Bypasses</switch-checkbox>
             </legend>
-            <table>
+            <table style="align-self: flex-start;">
                 <tr>
-                    <td>Interval (ticks):</td>
+                    <td colspan="2">
+                        <radio name="fly-bypass" value="VANILLA_ANTI_FLY" v-model="config.bypassMode" @change="update()">Vanilla Anti-Fly</radio>
+                    </td>
                     <td>
-                        <input type="text" class="w4" v-model="config.antiFlyInterval" @change="update()">
+                        <description>
+                            Avoid vanilla flying kicks.
+                            <template #additional>
+                                Sends one movement packet per activation to report a small drop.
+                                Skips the drop near blocks or when you already descend far enough.
+                                Vanilla normally allows 80 ticks of hovering. The drop must exceed 0.03125 blocks.
+                                This bypass does not work on NeoForge servers.
+                            </template>
+                        </description>
                     </td>
                 </tr>
                 <tr>
-                    <td>Drop Distance (blocks):</td>
+                    <td colspan="2">
+                        <radio name="fly-bypass" value="SERVER_JUMP" v-model="config.bypassMode" @change="update()">Server Jump</radio>
+                    </td>
+                    <td>
+                        <description>
+                            Also limit falling speed on the server.
+                            <template #additional>
+                                Sends three movement packets per activation to simulate a jump and a drop.
+                                This reduces sudden drops after damage and the risk of burning above lava.
+                                <br>
+                                Approximate vertical speed before the next jump under normal gravity (blocks/tick)
+                                <br>
+                                5 ticks ≈ 0.00, 10 ticks ≈ -0.37, 20 ticks ≈ -1.02, 40 ticks ≈ -1.99.
+                                <br>
+                                Shorter intervals cost more hunger. Each jump counts toward your jump statistics.
+                            </template>
+                        </description>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="text-align: right;">
+                        <span class="field-description">Interval</span>
+                    </td>
+                    <td>
+                        <input v-if="config.bypassMode === 'SERVER_JUMP'" type="text" class="w4" v-model="config.serverJumpInterval" @change="update()">
+                        <input v-else type="text" class="w4" v-model="config.antiFlyInterval" @change="update()">
+                    </td>
+                    <td>
+                        <description>In ticks</description>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="text-align: right;">
+                        <span class="field-description">Vertical offset</span>
+                    </td>
                     <td>
                         <input type="text" class="w4" v-model="config.antiFlyDistance" @change="update()">
                     </td>
+                    <td>
+                        <description>In blocks</description>
+                    </td>
                 </tr>
             </table>
-            <div class="section-description">
-                Once in [Interval] ticks sends packet to the server indicating that you fell down by [Drop Distance].
-                This causes vanilla server to think you legimately falling down and reset anti-fly protection.
-                Doesn't work on NeoForge server.
-                <br>
-                Vanilla server kicks you with message "Flying is not enabled on this server" if you fly for 80 ticks.
-                <br>
-                Vanilla server stops considering you flying if you fall by 0.03125 blocks.
-            </div>
         </fieldset>
     </div>
 </div>
