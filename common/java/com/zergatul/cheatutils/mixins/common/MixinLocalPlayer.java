@@ -5,10 +5,7 @@ import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.configs.modules.MovementHackConfig;
 import com.zergatul.cheatutils.configs.modules.ReachConfig;
 import com.zergatul.cheatutils.configs.modules.StepUpConfig;
-import com.zergatul.cheatutils.modules.hacks.ElytraFly;
-import com.zergatul.cheatutils.modules.hacks.Movement;
-import com.zergatul.cheatutils.modules.hacks.Reach;
-import com.zergatul.cheatutils.modules.hacks.StepUp;
+import com.zergatul.cheatutils.modules.hacks.*;
 import com.zergatul.cheatutils.modules.utilities.Privacy;
 import com.zergatul.mixin.ExecuteAfterIfElseCondition;
 import com.zergatul.mixin.InvokeReceiver;
@@ -45,6 +42,17 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
     @Inject(at = @At("HEAD"), method = "sendPosition()V")
     private void onBeforeSendPosition(CallbackInfo info) {
         Events.BeforeSendPlayerPos.trigger();
+    }
+
+    @ModifyInvocationResult(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isShiftKeyDown()Z"))
+    private static boolean onSendPositionModifyShiftState(boolean isShiftKeyDown) {
+        if (FlyHack.INSTANCE.getSettings().get().enabled()) {
+            return false;
+        } else {
+            return isShiftKeyDown;
+        }
     }
 
     @ExecuteAfterIfElseCondition(
