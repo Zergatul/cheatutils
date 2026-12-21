@@ -48,7 +48,7 @@
                         <description>
                             Avoid vanilla flying kicks.
                             <template #additional>
-                                Sends one movement packet per activation to report a small drop.
+                                Reports a small drop, then returns to your actual height on the next position update.
                                 Skips the drop near blocks or when you already descend far enough.
                                 Vanilla normally allows 80 ticks of hovering. The drop must exceed 0.03125 blocks.
                                 This bypass does not work on NeoForge servers.
@@ -64,7 +64,7 @@
                         <description>
                             Also limit falling speed on the server.
                             <template #additional>
-                                Sends three movement packets per activation to simulate a jump and a drop.
+                                Simulates a jump followed by a drop.
                                 This reduces sudden drops after damage and the risk of burning above lava.
                                 <br>
                                 Approximate vertical speed before the next jump under normal gravity (blocks/tick)
@@ -72,6 +72,23 @@
                                 5 ticks ≈ 0.00, 10 ticks ≈ -0.37, 20 ticks ≈ -1.02, 40 ticks ≈ -1.99.
                                 <br>
                                 Shorter intervals cost more hunger. Each jump counts toward your jump statistics.
+                            </template>
+                        </description>
+                    </td>
+                </tr>
+                <tr>
+                    <td colspan="2">
+                        <switch-checkbox v-model="config.sendExtraTickEndPackets" @change="update()">Send extra tick-end packets</switch-checkbox>
+                    </td>
+                    <td>
+                        <description>
+                            Send the bypass in one tick.
+                            <template #additional>
+                                When enabled, Vanilla Anti-Fly sends one extra movement packet and Server Jump sends three.
+                                <br>
+                                Turn this off if the server rejects extra tick-end packets. The bypass then adjusts
+                                your reported height across normal movement updates. Server Jump still sends one
+                                extra ground status packet. Very short intervals wait for the previous sequence to finish.
                             </template>
                         </description>
                     </td>

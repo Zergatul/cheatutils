@@ -68,7 +68,7 @@ public class Events {
     public static final SimpleEventHandler AfterPlayerAiStep = new SimpleEventHandler();
 
     public static final SimpleEventHandler BeforeSendPlayerPos = new SimpleEventHandler();
-    public static final ParameterizedEventHandler<ModifyOnGroundEvent> ModifyOnGround = new ParameterizedEventHandler<>();
+    public static final ParameterizedEventHandler<ModifyPlayerMovementEvent> ModifyPlayerMovement = new ParameterizedEventHandler<>();
     // send player position to the server
     public static final SimpleEventHandler AfterSendPlayerPos = new SimpleEventHandler();
 

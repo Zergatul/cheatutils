@@ -5,14 +5,14 @@ import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.mojang.authlib.GameProfile;
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.common.events.ModifyOnGroundEvent;
+import com.zergatul.cheatutils.common.events.ModifyPlayerMovementEvent;
 import com.zergatul.cheatutils.configs.modules.MovementHackConfig;
 import com.zergatul.cheatutils.configs.modules.ReachConfig;
 import com.zergatul.cheatutils.configs.modules.StepUpConfig;
 import com.zergatul.cheatutils.modules.hacks.ElytraFly;
-import com.zergatul.cheatutils.modules.hacks.FlyHack;
 import com.zergatul.cheatutils.modules.hacks.Reach;
 import com.zergatul.cheatutils.modules.hacks.StepUp;
+import com.zergatul.cheatutils.modules.hacks.fly.FlyHack;
 import com.zergatul.cheatutils.modules.utilities.Privacy;
 import com.zergatul.mixin.ExecuteAfterIfElseCondition;
 import com.zergatul.mixin.ModifyInvocationResult;
@@ -55,18 +55,50 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
         Events.BeforeSendPlayerPos.trigger();
     }
 
+    // Resolve once, before vanilla compares movement. The packet and the cached
+    // last position must use the same coordinates, even when the player is stationary.
+    @Inject(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getX()D", ordinal = 0))
+    private void onPrepareMovement(CallbackInfo info, @Share("movement") LocalRef<ModifyPlayerMovementEvent> shared) {
+        var event = new ModifyPlayerMovementEvent(position(), onGround());
+        Events.ModifyPlayerMovement.trigger(event);
+        shared.set(event);
+    }
+
+    @ModifyExpressionValue(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getX()D"))
+    private double onSendPositionModifyX(double original, @Share("movement") LocalRef<ModifyPlayerMovementEvent> shared) {
+        return shared.get().position.x;
+    }
+
+    @ModifyExpressionValue(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getY()D"))
+    private double onSendPositionModifyY(double original, @Share("movement") LocalRef<ModifyPlayerMovementEvent> shared) {
+        return shared.get().position.y;
+    }
+
+    @ModifyExpressionValue(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getZ()D"))
+    private double onSendPositionModifyZ(double original, @Share("movement") LocalRef<ModifyPlayerMovementEvent> shared) {
+        return shared.get().position.z;
+    }
+
+    @ModifyExpressionValue(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;position()Lnet/minecraft/world/phys/Vec3;"))
+    private Vec3 onSendPositionModifyPosition(Vec3 original, @Share("movement") LocalRef<ModifyPlayerMovementEvent> shared) {
+        return shared.get().position;
+    }
+
     @ModifyExpressionValue(
             method = "sendPosition",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;onGround()Z"))
-    private boolean onSendPositionModifyOnGround(boolean original, @Share("ground") LocalRef<ModifyOnGroundEvent> shared) {
-        // Use the same value for change detection, packet construction and lastOnGround.
-        ModifyOnGroundEvent event = shared.get();
-        if (event == null) {
-            event = new ModifyOnGroundEvent(original);
-            Events.ModifyOnGround.trigger(event);
-            shared.set(event);
-        }
-        return event.onGround;
+    private boolean onSendPositionModifyOnGround(boolean original, @Share("movement") LocalRef<ModifyPlayerMovementEvent> shared) {
+        return shared.get().onGround;
     }
 
     @ExecuteAfterIfElseCondition(

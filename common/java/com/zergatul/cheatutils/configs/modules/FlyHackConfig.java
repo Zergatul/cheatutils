@@ -10,6 +10,7 @@ public record FlyHackConfig(
         float speedBlocksPerSecond,
         boolean bypassesEnabled,
         BypassMode bypassMode,
+        boolean sendExtraTickEndPackets,
         int serverJumpInterval,
         int antiFlyInterval,
         double antiFlyDistance
@@ -47,6 +48,7 @@ public record FlyHackConfig(
                 .speedBlocksPerSecond(DEFAULT_SPEED)
                 .bypassesEnabled(false)
                 .bypassMode(BypassMode.VANILLA_ANTI_FLY)
+                .sendExtraTickEndPackets(true)
                 .serverJumpInterval(10)
                 .antiFlyInterval(40)
                 .antiFlyDistance(0.05)
@@ -71,6 +73,10 @@ public record FlyHackConfig(
         return Builder.from(this).bypassMode(bypassMode).build();
     }
 
+    public FlyHackConfig withSendExtraTickEndPackets(boolean sendExtraTickEndPackets) {
+        return Builder.from(this).sendExtraTickEndPackets(sendExtraTickEndPackets).build();
+    }
+
     public FlyHackConfig withServerJumpInterval(int serverJumpInterval) {
         return Builder.from(this).serverJumpInterval(serverJumpInterval).build();
     }
@@ -89,6 +95,7 @@ public record FlyHackConfig(
         private float speedBlocksPerSecond;
         private boolean bypassesEnabled;
         private BypassMode bypassMode;
+        private boolean sendExtraTickEndPackets;
         private int serverJumpInterval;
         private int antiFlyInterval;
         private double antiFlyDistance;
@@ -101,6 +108,7 @@ public record FlyHackConfig(
                     .speedBlocksPerSecond(config.speedBlocksPerSecond)
                     .bypassesEnabled(config.bypassesEnabled)
                     .bypassMode(config.bypassMode)
+                    .sendExtraTickEndPackets(config.sendExtraTickEndPackets)
                     .serverJumpInterval(config.serverJumpInterval)
                     .antiFlyInterval(config.antiFlyInterval)
                     .antiFlyDistance(config.antiFlyDistance);
@@ -126,6 +134,11 @@ public record FlyHackConfig(
             return this;
         }
 
+        public Builder sendExtraTickEndPackets(boolean sendExtraTickEndPackets) {
+            this.sendExtraTickEndPackets = sendExtraTickEndPackets;
+            return this;
+        }
+
         public Builder serverJumpInterval(int serverJumpInterval) {
             this.serverJumpInterval = serverJumpInterval;
             return this;
@@ -142,7 +155,7 @@ public record FlyHackConfig(
         }
 
         public FlyHackConfig build() {
-            return new FlyHackConfig(enabled, speedBlocksPerSecond, bypassesEnabled, bypassMode, serverJumpInterval, antiFlyInterval, antiFlyDistance);
+            return new FlyHackConfig(enabled, speedBlocksPerSecond, bypassesEnabled, bypassMode, sendExtraTickEndPackets, serverJumpInterval, antiFlyInterval, antiFlyDistance);
         }
     }
 

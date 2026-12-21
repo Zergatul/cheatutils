@@ -20,16 +20,23 @@ public class FlyHackConfigMigrationTests {
 
     @Test
     public void convertsOnlyActiveSpeedOverrides() {
-        var custom = migrateSpeed("{\"overrideFlyingSpeed\":true,\"flyingSpeed\":0.1}");
+        var custom = migrate("{\"overrideFlyingSpeed\":true,\"flyingSpeed\":0.1}");
         assertEquals(21.77778, custom.speedBlocksPerSecond(), 0.0001);
         assertEquals(0.1f, custom.abilitySpeed(), 0.000001f);
-        assertEquals(0.05f, migrateSpeed("{\"overrideFlyingSpeed\":false,\"flyingSpeed\":0.2}").abilitySpeed());
-        assertEquals(0.05f, migrateSpeed("{}").abilitySpeed());
-        assertEquals(0.1f, migrateSpeed("{\"flyingSpeed\":0.1}").abilitySpeed(), 0.000001f);
-        assertEquals(15f, migrateSpeed("{\"speedBlocksPerSecond\":15,\"flyingSpeed\":0.1}").speedBlocksPerSecond());
+        assertEquals(0.05f, migrate("{\"overrideFlyingSpeed\":false,\"flyingSpeed\":0.2}").abilitySpeed());
+        assertEquals(0.05f, migrate("{}").abilitySpeed());
+        assertEquals(0.1f, migrate("{\"flyingSpeed\":0.1}").abilitySpeed(), 0.000001f);
+        assertEquals(15f, migrate("{\"speedBlocksPerSecond\":15,\"flyingSpeed\":0.1}").speedBlocksPerSecond());
     }
 
-    private FlyHackConfig migrateSpeed(String json) {
+    @Test
+    public void usesExtraTickEndsUnlessExplicitlyDisabled() {
+        assertTrue(FlyHackConfig.defaults().sendExtraTickEndPackets());
+        assertTrue(migrate("{}").sendExtraTickEndPackets());
+        assertFalse(migrate("{\"sendExtraTickEndPackets\":false}").sendExtraTickEndPackets());
+    }
+
+    private FlyHackConfig migrate(String json) {
         JsonObject root = new JsonObject();
         JsonObject fly = JsonParser.parseString(json).getAsJsonObject();
         root.add("flyHackConfig", fly);
@@ -51,6 +58,7 @@ public class FlyHackConfigMigrationTests {
         assertFalse(fly.has("vanillaAntiFlyBypass"));
         FlyHackConfig config = ConfigStore.INSTANCE.gson.fromJson(fly, FlyHackConfig.class);
         assertTrue(config.bypassesEnabled());
+        assertTrue(config.sendExtraTickEndPackets());
         assertEquals(FlyHackConfig.BypassMode.VANILLA_ANTI_FLY, config.bypassMode());
         assertEquals(57, config.antiFlyInterval());
         assertEquals(0.08, config.antiFlyDistance());

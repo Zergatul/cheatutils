@@ -1,7 +1,7 @@
 package com.zergatul.cheatutils.scripting.modules;
 
 import com.zergatul.cheatutils.configs.modules.FlyHackConfig;
-import com.zergatul.cheatutils.modules.hacks.FlyHack;
+import com.zergatul.cheatutils.modules.hacks.fly.FlyHack;
 import com.zergatul.scripting.MethodDescription;
 
 @SuppressWarnings("unused")
