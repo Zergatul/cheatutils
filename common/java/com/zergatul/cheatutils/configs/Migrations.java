@@ -3,6 +3,7 @@ package com.zergatul.cheatutils.configs;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.zergatul.cheatutils.configs.modules.FlyHackConfig;
 import com.zergatul.cheatutils.configs.modules.KeyBindingEntry;
 import com.zergatul.cheatutils.wrappers.ClassRemapper;
 import net.minecraft.client.player.RemotePlayer;
@@ -35,6 +36,7 @@ public class Migrations {
         migration13(element);
         migration14(element);
         migration15(element);
+        migration16(element);
     }
 
     private static void migration1(JsonElement element) {
@@ -515,6 +517,27 @@ public class Migrations {
         String[] oldFields = { "autoRotate", "placeRange", "placeDelay", "airPlace", "hotbarSwitchMode", "placeSupportDelay", "breakRange" };
         for (String field : oldFields) {
             crystalAura.remove(field);
+        }
+    }
+
+    private static void migration16(JsonElement element) {
+        if (element instanceof JsonObject root && root.get("flyHackConfig") instanceof JsonObject fly) {
+            if (!fly.has("sendExtraTickEndPackets")) {
+                fly.addProperty("sendExtraTickEndPackets", true);
+            }
+            JsonElement enabled = fly.remove("vanillaAntiFlyBypass");
+            if (enabled != null && !fly.has("bypassesEnabled")) {
+                fly.add("bypassesEnabled", enabled);
+            }
+
+            if (!fly.has("speedBlocksPerSecond")) {
+                Double speed = getDouble(fly, "flyingSpeed");
+                boolean disabled = Boolean.FALSE.equals(getBoolean(fly, "overrideFlyingSpeed"));
+                fly.addProperty("speedBlocksPerSecond", disabled || speed == null ?
+                        FlyHackConfig.DEFAULT_SPEED : FlyHackConfig.toBlocksPerSecond(speed.floatValue()));
+            }
+            fly.remove("overrideFlyingSpeed");
+            fly.remove("flyingSpeed");
         }
     }
 

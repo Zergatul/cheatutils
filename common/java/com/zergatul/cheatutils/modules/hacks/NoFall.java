@@ -1,16 +1,14 @@
 package com.zergatul.cheatutils.modules.hacks;
 
 import com.zergatul.cheatutils.common.Events;
+import com.zergatul.cheatutils.common.events.ModifyPlayerMovementEvent;
 import com.zergatul.cheatutils.configs.SettingHandle;
 import com.zergatul.cheatutils.configs.Settings;
-import com.zergatul.cheatutils.extensions.ServerboundMovePlayerPacketExtension;
 import com.zergatul.cheatutils.configs.modules.NoFallConfig;
 import com.zergatul.cheatutils.modules.Module;
+import com.zergatul.cheatutils.modules.hacks.fly.FlyHack;
 import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.Connection;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 public class NoFall implements Module {
 
@@ -20,7 +18,7 @@ public class NoFall implements Module {
     private final Minecraft mc = Minecraft.getInstance();
 
     private NoFall() {
-        Events.BeforeSendPacketClientThread.add(this::onClientPacket);
+        Events.ModifyPlayerMovement.add(this::onModifyPlayerMovement);
 
         WebApiRegistry.INSTANCE.register("no-fall", settings, NoFallConfig.class);
     }
@@ -30,33 +28,17 @@ public class NoFall implements Module {
     }
 
     public boolean isActive() {
-        NoFallConfig config = settings.get();
-        if (!config.enabled()) {
+        if (!settings.get().enabled() || mc.player == null) {
             return false;
         }
 
-        if (FlyHack.INSTANCE.getSettings().get().enabled()) {
-            return false;
-        }
-
-        if (mc.player == null) {
-            return false;
-        }
-
-        if (mc.player.isFallFlying()) {
-            // flying with elytra
-            return false;
-        }
-
-        return mc.player.getDeltaMovement().y < -0.5;
+        return FlyHack.INSTANCE.getSettings().get().enabled() ||
+                (!mc.player.isFallFlying() && mc.player.getDeltaMovement().y < -0.5);
     }
 
-    private boolean onClientPacket(Connection connection, Packet<?> packet) {
-        if (packet instanceof ServerboundMovePlayerPacket) {
-            if (isActive()) {
-                ((ServerboundMovePlayerPacketExtension) packet).setOnGround_CU(true);
-            }
+    private void onModifyPlayerMovement(ModifyPlayerMovementEvent event) {
+        if (isActive()) {
+            event.onGround = true;
         }
-        return true;
     }
 }

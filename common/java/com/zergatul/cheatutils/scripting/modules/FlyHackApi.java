@@ -1,7 +1,7 @@
 package com.zergatul.cheatutils.scripting.modules;
 
 import com.zergatul.cheatutils.configs.modules.FlyHackConfig;
-import com.zergatul.cheatutils.modules.hacks.FlyHack;
+import com.zergatul.cheatutils.modules.hacks.fly.FlyHack;
 import com.zergatul.scripting.MethodDescription;
 
 @SuppressWarnings("unused")
@@ -11,13 +11,13 @@ public class FlyHackApi extends SettingHandleApi<FlyHackConfig> {
         super(FlyHack.INSTANCE.getSettings());
     }
 
-    @MethodDescription("Vanilla flying speed is 0.05.")
+    @MethodDescription("Horizontal flight speed in blocks per second before sprinting. Vanilla default is 10.89.")
     public double getFlySpeed() {
-        return getConfig().flyingSpeed();
+        return getConfig().speedBlocksPerSecond();
     }
 
-    @MethodDescription("Vanilla flying speed is 0.05.")
+    @MethodDescription("Horizontal flight speed in blocks per second before sprinting. Vanilla default is 10.89.")
     public void setFlySpeed(double speed) {
-        update(config -> config.withFlyingSpeed((float) speed));
+        update(config -> config.withSpeedBlocksPerSecond((float) speed));
     }
 }

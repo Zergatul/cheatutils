@@ -7,27 +7,49 @@ import com.zergatul.cheatutils.utils.MathUtils;
 @SuppressWarnings("unused")
 public record FlyHackConfig(
         boolean enabled,
-        boolean overrideFlyingSpeed,
-        float flyingSpeed,
-        boolean onGroundFlag,
-        boolean vanillaAntiFlyBypass,
+        float speedBlocksPerSecond,
+        boolean bypassesEnabled,
+        BypassMode bypassMode,
+        boolean sendExtraTickEndPackets,
+        int serverJumpInterval,
         int antiFlyInterval,
         double antiFlyDistance
 ) implements ImmutableConfig, ToggleableConfig<FlyHackConfig> {
 
+    // At steady speed, full forward input adds 0.98 * flyingSpeed each tick
+    // and air drag retains 91% of the previous tick's horizontal movement.
+    private static final double SPEED_FACTOR = 20 * 0.98 / (1 - 0.91);
+    // Keep the displayed default short while preserving vanilla's exact 0.05 ability speed.
+    public static final float DEFAULT_SPEED = 10.89f;
+
+    public enum BypassMode { VANILLA_ANTI_FLY, SERVER_JUMP }
+
     public FlyHackConfig {
-        flyingSpeed = MathUtils.clamp(flyingSpeed, 0.001f, 10f);
+        if (bypassMode == null) {
+            bypassMode = BypassMode.VANILLA_ANTI_FLY;
+        }
+        serverJumpInterval = serverJumpInterval == 0 ? 10 : Math.max(1, serverJumpInterval);
+        speedBlocksPerSecond = MathUtils.clamp(speedBlocksPerSecond, toBlocksPerSecond(0.001f), toBlocksPerSecond(10f));
         antiFlyInterval = MathUtils.clamp(antiFlyInterval, 2, 200);
         antiFlyDistance = MathUtils.clamp(antiFlyDistance, 0.001, 1);
+    }
+
+    public static float toBlocksPerSecond(float abilitySpeed) {
+        return abilitySpeed == 0.05f ? DEFAULT_SPEED : (float) (abilitySpeed * SPEED_FACTOR);
+    }
+
+    public float abilitySpeed() {
+        return speedBlocksPerSecond == DEFAULT_SPEED ? 0.05f : (float) (speedBlocksPerSecond / SPEED_FACTOR);
     }
 
     public static FlyHackConfig defaults() {
         return new Builder()
                 .enabled(false)
-                .overrideFlyingSpeed(false)
-                .flyingSpeed(0.05f)
-                .onGroundFlag(false)
-                .vanillaAntiFlyBypass(false)
+                .speedBlocksPerSecond(DEFAULT_SPEED)
+                .bypassesEnabled(false)
+                .bypassMode(BypassMode.VANILLA_ANTI_FLY)
+                .sendExtraTickEndPackets(true)
+                .serverJumpInterval(10)
                 .antiFlyInterval(40)
                 .antiFlyDistance(0.05)
                 .build();
@@ -39,20 +61,24 @@ public record FlyHackConfig(
         return Builder.from(this).enabled(enabled).build();
     }
 
-    public FlyHackConfig withOverrideFlyingSpeed(boolean overrideFlyingSpeed) {
-        return Builder.from(this).overrideFlyingSpeed(overrideFlyingSpeed).build();
+    public FlyHackConfig withSpeedBlocksPerSecond(float speedBlocksPerSecond) {
+        return Builder.from(this).speedBlocksPerSecond(speedBlocksPerSecond).build();
     }
 
-    public FlyHackConfig withFlyingSpeed(float flyingSpeed) {
-        return Builder.from(this).flyingSpeed(flyingSpeed).build();
+    public FlyHackConfig withBypassesEnabled(boolean bypassesEnabled) {
+        return Builder.from(this).bypassesEnabled(bypassesEnabled).build();
     }
 
-    public FlyHackConfig withOnGroundFlag(boolean onGroundFlag) {
-        return Builder.from(this).onGroundFlag(onGroundFlag).build();
+    public FlyHackConfig withBypassMode(BypassMode bypassMode) {
+        return Builder.from(this).bypassMode(bypassMode).build();
     }
 
-    public FlyHackConfig withVanillaAntiFlyBypass(boolean vanillaAntiFlyBypass) {
-        return Builder.from(this).vanillaAntiFlyBypass(vanillaAntiFlyBypass).build();
+    public FlyHackConfig withSendExtraTickEndPackets(boolean sendExtraTickEndPackets) {
+        return Builder.from(this).sendExtraTickEndPackets(sendExtraTickEndPackets).build();
+    }
+
+    public FlyHackConfig withServerJumpInterval(int serverJumpInterval) {
+        return Builder.from(this).serverJumpInterval(serverJumpInterval).build();
     }
 
     public FlyHackConfig withAntiFlyInterval(int antiFlyInterval) {
@@ -66,10 +92,11 @@ public record FlyHackConfig(
     public static class Builder {
 
         private boolean enabled;
-        private boolean overrideFlyingSpeed;
-        private float flyingSpeed;
-        private boolean onGroundFlag;
-        private boolean vanillaAntiFlyBypass;
+        private float speedBlocksPerSecond;
+        private boolean bypassesEnabled;
+        private BypassMode bypassMode;
+        private boolean sendExtraTickEndPackets;
+        private int serverJumpInterval;
         private int antiFlyInterval;
         private double antiFlyDistance;
 
@@ -78,10 +105,11 @@ public record FlyHackConfig(
         public static Builder from(FlyHackConfig config) {
             return new Builder()
                     .enabled(config.enabled)
-                    .overrideFlyingSpeed(config.overrideFlyingSpeed)
-                    .flyingSpeed(config.flyingSpeed)
-                    .onGroundFlag(config.onGroundFlag)
-                    .vanillaAntiFlyBypass(config.vanillaAntiFlyBypass)
+                    .speedBlocksPerSecond(config.speedBlocksPerSecond)
+                    .bypassesEnabled(config.bypassesEnabled)
+                    .bypassMode(config.bypassMode)
+                    .sendExtraTickEndPackets(config.sendExtraTickEndPackets)
+                    .serverJumpInterval(config.serverJumpInterval)
                     .antiFlyInterval(config.antiFlyInterval)
                     .antiFlyDistance(config.antiFlyDistance);
         }
@@ -91,23 +119,28 @@ public record FlyHackConfig(
             return this;
         }
 
-        public Builder overrideFlyingSpeed(boolean overrideFlyingSpeed) {
-            this.overrideFlyingSpeed = overrideFlyingSpeed;
+        public Builder speedBlocksPerSecond(float speedBlocksPerSecond) {
+            this.speedBlocksPerSecond = speedBlocksPerSecond;
             return this;
         }
 
-        public Builder flyingSpeed(float flyingSpeed) {
-            this.flyingSpeed = flyingSpeed;
+        public Builder bypassesEnabled(boolean bypassesEnabled) {
+            this.bypassesEnabled = bypassesEnabled;
             return this;
         }
 
-        public Builder onGroundFlag(boolean onGroundFlag) {
-            this.onGroundFlag = onGroundFlag;
+        public Builder bypassMode(BypassMode bypassMode) {
+            this.bypassMode = bypassMode;
             return this;
         }
 
-        public Builder vanillaAntiFlyBypass(boolean vanillaAntiFlyBypass) {
-            this.vanillaAntiFlyBypass = vanillaAntiFlyBypass;
+        public Builder sendExtraTickEndPackets(boolean sendExtraTickEndPackets) {
+            this.sendExtraTickEndPackets = sendExtraTickEndPackets;
+            return this;
+        }
+
+        public Builder serverJumpInterval(int serverJumpInterval) {
+            this.serverJumpInterval = serverJumpInterval;
             return this;
         }
 
@@ -122,7 +155,7 @@ public record FlyHackConfig(
         }
 
         public FlyHackConfig build() {
-            return new FlyHackConfig(enabled, overrideFlyingSpeed, flyingSpeed, onGroundFlag, vanillaAntiFlyBypass, antiFlyInterval, antiFlyDistance);
+            return new FlyHackConfig(enabled, speedBlocksPerSecond, bypassesEnabled, bypassMode, sendExtraTickEndPackets, serverJumpInterval, antiFlyInterval, antiFlyDistance);
         }
     }
 

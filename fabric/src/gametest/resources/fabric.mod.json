@@ -27,6 +27,7 @@
       "com.zergatul.cheatutils.gametest.EntityEspOverlayGameTest",
       "com.zergatul.cheatutils.gametest.EntityEspTracerGameTest",
       "com.zergatul.cheatutils.gametest.EntityTitleItemScaleGameTest",
+      "com.zergatul.cheatutils.gametest.FlyHackGameTest",
       "com.zergatul.cheatutils.gametest.FreeCamGameTest",
       "com.zergatul.cheatutils.gametest.FullBrightGameTest",
       "com.zergatul.cheatutils.gametest.HandsViewGameTest",

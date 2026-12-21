@@ -420,6 +420,10 @@ div.description {
     max-width: 60em;
 }
 
+div.description > div.additional {
+    margin-top: 0.5em;
+}
+
 span.field-description {
     display: inline-block;
     font-family: var(--font2);
