@@ -2,10 +2,12 @@ package com.zergatul.cheatutils.mixins.common;
 
 import com.mojang.authlib.GameProfile;
 import com.zergatul.cheatutils.common.Events;
+import com.zergatul.cheatutils.common.events.ModifyPlayerMovementEvent;
 import com.zergatul.cheatutils.configs.modules.MovementHackConfig;
 import com.zergatul.cheatutils.configs.modules.ReachConfig;
 import com.zergatul.cheatutils.configs.modules.StepUpConfig;
 import com.zergatul.cheatutils.modules.hacks.*;
+import com.zergatul.cheatutils.modules.hacks.fly.FlyHack;
 import com.zergatul.cheatutils.modules.utilities.Privacy;
 import com.zergatul.mixin.ExecuteAfterIfElseCondition;
 import com.zergatul.mixin.InvokeReceiver;
@@ -24,6 +26,7 @@ import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
@@ -34,6 +37,9 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
     @Shadow
     @Final
     public ClientPacketListener connection;
+
+    @Unique
+    private ModifyPlayerMovementEvent movement_CU;
 
     public MixinLocalPlayer(ClientLevel level, GameProfile profile) {
         super(level, profile);
@@ -53,6 +59,45 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
         } else {
             return isShiftKeyDown;
         }
+    }
+
+    // 1.21.1 reads the individual coordinates for change detection, packet construction
+    // and caching. Resolve one movement event for all of those reads.
+    @Inject(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getX()D", ordinal = 0))
+    private void onPrepareMovement(CallbackInfo info) {
+        var event = new ModifyPlayerMovementEvent(position(), onGround());
+        Events.ModifyPlayerMovement.trigger(event);
+        movement_CU = event;
+    }
+
+    @ModifyInvocationResult(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getX()D"))
+    private static double onSendPositionModifyX(double original, @InvokeReceiver LocalPlayer player) {
+        return ((MixinLocalPlayer) (Object) player).movement_CU.position.x;
+    }
+
+    @ModifyInvocationResult(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getY()D"))
+    private static double onSendPositionModifyY(double original, @InvokeReceiver LocalPlayer player) {
+        return ((MixinLocalPlayer) (Object) player).movement_CU.position.y;
+    }
+
+    @ModifyInvocationResult(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getZ()D"))
+    private static double onSendPositionModifyZ(double original, @InvokeReceiver LocalPlayer player) {
+        return ((MixinLocalPlayer) (Object) player).movement_CU.position.z;
+    }
+
+    @ModifyInvocationResult(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;onGround()Z"))
+    private static boolean onSendPositionModifyOnGround(boolean original, @InvokeReceiver LocalPlayer player) {
+        return ((MixinLocalPlayer) (Object) player).movement_CU.onGround;
     }
 
     @ExecuteAfterIfElseCondition(
