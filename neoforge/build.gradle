@@ -75,6 +75,8 @@ neoForge {
     }
 }
 
+apply from: '../common/web.gradle'
+
 sourceSets {
     main {
         java {

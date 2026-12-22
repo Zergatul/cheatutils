@@ -44,6 +44,8 @@ repositories {
     mavenCentral()
 }
 
+apply from: '../common/web.gradle'
+
 sourceSets {
     main {
         java {

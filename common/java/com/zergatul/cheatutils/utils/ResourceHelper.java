@@ -55,7 +55,9 @@ public class ResourceHelper {
     }
 
     private static Path getLocalFilePath(String filename) {
-        return Paths.get(System.getProperty("user.dir"), "../../common/resources", filename);
+        Path root = Paths.get(System.getProperty("user.dir"), "../..");
+        Path local = root.resolve("common/resources").resolve(filename);
+        return local.toFile().exists() ? local : root.resolve("cheatutils-web").resolve(filename);
     }
 
     private static InputStream loadFromResource(String filename) {
