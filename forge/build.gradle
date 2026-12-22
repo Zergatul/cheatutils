@@ -49,6 +49,8 @@ tasks.register('generateForgeMixinsConfig', Copy) {
     into generatedMixinsConfigDir
 }
 
+apply from: '../common/web.gradle'
+
 sourceSets {
     main {
         java {
