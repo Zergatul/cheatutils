@@ -65,6 +65,8 @@ dependencies {
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
+apply from: '../common/web.gradle'
+
 sourceSets {
     main {
         java {

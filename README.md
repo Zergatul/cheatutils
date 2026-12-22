@@ -15,7 +15,9 @@ Requires JDK 21.
 
 ## Debugging/Customizing Web App
 
-Download repo (or just `/common/resources/web` directory), and add JVM argument in Minecraft launcher like this:
+In development, the mod reads shared files directly from `cheatutils-web/web` and branch-specific files from `common/resources/web`. Initialize the submodule in an existing checkout with `git submodule update --init cheatutils-web`. Refresh the browser after editing a file.
+
+To customize the web app in a packaged mod, copy the contents of both directories into one directory, preserving their relative paths. You can also extract the `web` directory from the mod JAR. Point the following JVM argument at the directory containing `index.html` and `modules.js`:
 
 ```bat
 -Dcheatutils.web.dir=C:\full\path\to\web\directory
@@ -278,7 +280,7 @@ export function createComponent(template) {
 
 ```
 
-if you use any new components as listed in [`common/resources/web/components.js`](./common/resources/web/components.js) in your html, make sure to include them in your javascript file
+if you use any new components as listed in [`cheatutils-web/web/components.js`](./cheatutils-web/web/components.js) in your html, make sure to include them in your javascript file
 
 for example:
 
@@ -305,6 +307,6 @@ For style and other formatting / component usage, look at the html of other modu
 </div>
 ```
 
-all components can be found at `common/resources/web/components/common`
+all components can be found at `cheatutils-web/web/components/common`
 
 [Refer to this Document for more information and examples](./docs/Web%20Examples.md)
