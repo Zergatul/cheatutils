@@ -1,6 +1,8 @@
 div.schematica table.summary {
+    display: block;
+    overflow-x: auto;
     border-collapse: collapse;
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    font-family: var(--font-system);
     font-size: 0.8em;
 }
 
@@ -9,7 +11,7 @@ div.schematica table.summary > thead {
 }
 
 div.schematica table.summary td {
-    border: 2px solid #00627A;
+    border: 2px solid var(--table-border);
     padding: 0.15em 1em;
 }
 
@@ -18,12 +20,12 @@ div.schematica td.pad-left {
 }
 
 div.schematic-info {
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    font-family: var(--font-system);
     font-size: 14px;
 }
 
 div.schematic-info table {
-    border: 2px solid #00627A;
+    border: 2px solid var(--table-border);
     border-collapse: collapse;
     width: 100%;
 }
@@ -37,7 +39,7 @@ div.schematic-info table > thead td {
 }
 
 div.schematic-info td {
-    border: 2px solid #00627A;
+    border: 2px solid var(--table-border);
 }
 
 div.schematic-info td.break-all {
@@ -51,6 +53,7 @@ div.schematic-info table input {
 
 div.transforms {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5em;
     margin-top: 0.4em;
 }
@@ -64,5 +67,19 @@ div.schematica div.download {
 
 div.schematica div.download div.download-settings {
     display: flex;
+    flex-wrap: wrap;
     gap: 1em;
+}
+
+@media (max-width: 40rem) {
+    div.schematica table.summary td {
+        padding-inline: 0.25em;
+    }
+
+    div.schematica table:has(> colgroup) tr {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-items: center;
+        margin-bottom: 0.5em;
+    }
 }
