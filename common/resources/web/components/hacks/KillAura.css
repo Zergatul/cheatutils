@@ -1,16 +1,12 @@
 div.kill-aura table.bordered {
-    font-family: var(--font2);
+    font-family: var(--font-body);
     border-collapse: collapse;
+    border: 0.1em solid var(--section-border);
 }
-
-div.kill-aura table.bordered {
-    border: 0.1em solid var(--color1);
-}
-
 
 div.kill-aura table.bordered td {
-    border-top: 0.1em solid var(--color1);
-    border-bottom: 0.1em solid var(--color1);
+    border-top: 0.1em solid var(--section-border);
+    border-bottom: 0.1em solid var(--section-border);
     vertical-align: middle;
     padding: 0.2em 0.5em;
 }
@@ -20,23 +16,23 @@ div.kill-aura span.predefined-mark {
 }
 
 div.kill-aura .priority-class-name {
-    color: #781616;
+    color: var(--class-name-text);
     overflow-wrap: anywhere;
 }
 
 div.kill-aura .priority-error {
-    color: #B02020;
-    font-family: var(--font2);
+    color: var(--error-text);
+    font-family: var(--font-body);
     margin: 0.5em 0;
 }
 
 div.kill-aura dialog.class-priority-dialog {
-    background-color: var(--color4);
-    border: 0.2em solid var(--color1);
-    border-radius: 0.6em;
+    background-color: var(--popup-background);
+    border: 0.2em solid var(--popup-border);
+    border-radius: var(--popup-radius);
     box-sizing: border-box;
-    color: var(--color1);
-    font-family: var(--font2);
+    color: var(--popup-text);
+    font-family: var(--font-body);
     max-height: calc(100vh - 2em);
     overflow: visible;
     padding: 1em;
@@ -44,7 +40,7 @@ div.kill-aura dialog.class-priority-dialog {
 }
 
 div.kill-aura dialog.class-priority-dialog::backdrop {
-    background-color: #00000088;
+    background-color: var(--dialog-backdrop);
 }
 
 div.kill-aura dialog.class-priority-dialog h2 {
