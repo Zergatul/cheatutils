@@ -1,9 +1,9 @@
 div.block-list {
-    border: 0.2em solid var(--color1);
+    border: 0.2em solid var(--section-border);
     flex-grow: 1;
     flex-basis: 15em;
     overflow-y: auto;
-    font-family: var(--font2);
+    font-family: var(--font-body);
 }
 
 div.block-list > table {
@@ -17,7 +17,7 @@ div.block-list div.canvas {
 }
 
 div.block-list > table td {
-    border-bottom: 0.1em solid var(--color1);
+    border-bottom: 0.1em solid var(--section-border);
 }
 
 div.block-esp td.icon {
@@ -27,7 +27,7 @@ div.block-esp td.icon {
 div.block-esp div.icon {
     width: 1em;
     height: 1em;
-    border: 0.1em solid var(--color1);
+    border: 0.1em solid var(--section-border);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -53,7 +53,7 @@ div.block-list button.remove {
 }
 
 table.block-info-table {
-    font-family: var(--font2);
+    font-family: var(--font-body);
 }
 
 div.block-edit {

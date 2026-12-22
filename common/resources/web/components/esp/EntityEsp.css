@@ -1,9 +1,9 @@
 div.entity-list {
-    border: 0.2em solid var(--color1);
+    border: 0.2em solid var(--section-border);
     flex-grow: 1;
     flex-basis: 15em;
     overflow-y: auto;
-    font-family: var(--font2);
+    font-family: var(--font-body);
 }
 
 div.entity-list > table {
@@ -12,7 +12,7 @@ div.entity-list > table {
 }
 
 div.entity-list > table td {
-    border-bottom: 0.1em solid var(--color1);
+    border-bottom: 0.1em solid var(--section-border);
     padding-left: 0.1em;
     padding-right: 0.1em;
 }
@@ -35,13 +35,14 @@ div.entity-esp button.remove {
 }
 
 div.entity-info-header {
+    flex-wrap: wrap;
     align-items: center;
     display: flex;
     gap: 0.5em;
 }
 
 div.entity-info-id {
-    color: #242583;
+    color: var(--identifier-text);
 }
 
 div.entity-info-hierarchy {
@@ -49,12 +50,12 @@ div.entity-info-hierarchy {
 }
 
 div.entity-info-full-classname {
-    color: #781616;
+    color: var(--class-name-text);
 }
 
 div.entity-info-interface:after {
     content: "[interface]";
-    color: #8A5F10;
+    color: var(--interface-text);
     font-size: 0.75em;
 }
 
@@ -63,7 +64,7 @@ div.entity-esp td.last-cell {
 }
 
 div.edit-entity-header {
-    font-family: var(--font2);
+    font-family: var(--font-body);
 }
 
 div.entity-edit {
@@ -79,6 +80,8 @@ div.entity-edit > fieldset {
 
 legend.outline-legend {
     display: flex;
+    flex-wrap: wrap;
+    max-width: 100%;
     gap: 0.5em;
     align-items: center;
 }

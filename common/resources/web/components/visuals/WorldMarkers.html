@@ -37,7 +37,7 @@
                 <button class="w8" @click="addMarker()">Add Marker</button>
             </legend>
             <div>
-                <table>
+                <table class="inputs-table">
                     <tbody>
                         <tr>
                             <td><span class="field-description">Name:</span></td>
@@ -65,13 +65,9 @@
                             <td><span class="field-description">Min Distance:</span></td>
                             <td><input type="text" v-model="marker.minDistance"></td>
                         </tr>
-                        <tr>
-                            <td colspan="2">
-                                <color-picker v-model="marker.color"></color-picker>
-                            </td>
-                        </tr>
                     </tbody>
                 </table>
+                <color-picker v-model="marker.color"></color-picker>
             </div>
         </fieldset>
 
@@ -85,7 +81,7 @@
                         <div class="dimension">{{ entry.dimension }}</div>
                         <div class="color"><color-box :color="entry.color"></color-box></div>
                         <div class="coordinates">X: {{ entry.x }}; Y: {{ entry.y }}; Z: {{ entry.z }}</div>
-                        <div>
+                        <div class="enabled">
                             <switch-checkbox v-model="entry.enabled" @change="update()"></switch-checkbox>
                         </div>
                     </li>
