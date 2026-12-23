@@ -7,6 +7,7 @@ import com.zergatul.cheatutils.mixins.common.accessors.HolderSetNamedAccessor;
 import net.minecraft.SystemReport;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.HolderSet;
+import net.minecraft.core.LayeredRegistryAccess;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
@@ -16,6 +17,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.RegistryLayer;
 import net.minecraft.server.Services;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.WorldLoader;
@@ -53,6 +55,7 @@ import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.level.storage.LevelDataAndDimensions;
 import net.minecraft.world.level.storage.LevelStorageSource;
+import net.minecraft.world.level.storage.PlayerDataStorage;
 import net.minecraft.world.level.storage.PrimaryLevelData;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -113,7 +116,7 @@ public class PhantomMinecraftServer extends MinecraftServer {
         PackRepository packs = ServerPacksSource.createVanillaTrustedRepository();
         WorldStem stem = loadWorldStem(packs, seed);
         PhantomMinecraftServer server = new PhantomMinecraftServer(Thread.currentThread(), storageSource.createAccess(LEVEL_ID), packs, stem);
-        server.setPlayerList(new PlayerList(server, server.registries(), server.playerDataStorage, new EmptyNotificationService()) {});
+        server.setPlayerList(new PhantomPlayerList(server, server.registries(), server.playerDataStorage));
         // skips searching for the spawn point, which generates chunks
         server.getWorldData().overworldData().setInitialized(true);
         server.createLevels();
@@ -333,5 +336,14 @@ public class PhantomMinecraftServer extends MinecraftServer {
     @Override
     public boolean isSingleplayerOwner(NameAndId nameAndId) {
         return false;
+    }
+
+    // Not anonymous: javac copies constructor parameters of anonymous classes from the superclass, including their flags.
+    // They are different in Minecraft jars of mod loaders, and universal jar requires identical classes.
+    private static class PhantomPlayerList extends PlayerList {
+
+        private PhantomPlayerList(MinecraftServer server, LayeredRegistryAccess<RegistryLayer> registries, PlayerDataStorage playerIo) {
+            super(server, registries, playerIo, new EmptyNotificationService());
+        }
     }
 }
