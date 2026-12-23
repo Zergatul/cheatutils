@@ -77,6 +77,7 @@ public final class Settings {
         registry.register(NoFallConfig::defaults);
         registry.register(ParkourAssistConfig::defaults);
         registry.register(PerformanceConfig::defaults);
+        registry.register(PhantomServerConfig::defaults);
         registry.register(PigHackConfig::defaults);
         registry.register(PrivacyConfig::defaults);
         registry.register(ProjectilePathConfig::defaults);

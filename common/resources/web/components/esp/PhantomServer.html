@@ -1,0 +1,50 @@
+<div class="module-main" v-if="config">
+    <div class="description">
+        Runs hidden server in background and generates the same chunks you see, using the seed you enter. Nothing is saved to disk.<br>
+        Works only for worlds with default generation settings, and the same Minecraft version. Server runs only while you are in the world.<br>
+        To see server state enable <b>cheatutils:phantom_server</b> in Debug Options screen (F3 + F6).
+    </div>
+
+    <div class="module-sections">
+        <div>
+            <switch-checkbox v-model="config.enabled" @change="update()">Enabled</switch-checkbox>
+        </div>
+
+        <fieldset>
+            <legend>
+                World Seed
+            </legend>
+            <div>
+                <input type="text" class="w12" v-model="config.seed" @change="update()">
+            </div>
+            <div class="section-description">
+                Server doesn't start without the seed. When you change the seed server restarts.
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>
+                <switch-checkbox v-model="config.showStructures" @change="update()">Show Structure Boundaries</switch-checkbox>
+            </legend>
+            <div class="section-description">
+                White box is the entire structure, green box is the first piece, blue boxes are other pieces.
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>
+                <switch-checkbox v-model="config.showChestLoot" @change="update()">Show Chest Loot</switch-checkbox>
+            </legend>
+            <div>
+                Max Distance:
+                <input type="text" class="w3" v-model="config.chestLootDistance" @change="update()">
+            </div>
+            <div class="section-description">
+                Point the crosshair at a generated chest, trapped chest or barrel to see its loot. Works through blocks, and from FreeCam position. Use Block ESP to find chests.<br>
+                Hold Ctrl to release the mouse and hover over items.<br>
+                Module shows original loot, even if someone already opened the chest.<br>
+                Some dungeon (monster room) chests can't be predicted, because their generation depends on the order in which chunks were generated on the server.
+            </div>
+        </fieldset>
+    </div>
+</div>

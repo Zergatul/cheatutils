@@ -212,6 +212,13 @@ module({
     path: 'entity-titles',
     tags: ['entity', 'title', 'health']
 });
+module({
+    group: 'esp',
+    name: 'Phantom Server',
+    component: 'PhantomServer',
+    path: 'phantom-server',
+    tags: ['phantom', 'server', 'seed', 'structure', 'structures', 'boundaries', 'chunks']
+});
 
 // Hacks Modules ==========================
 

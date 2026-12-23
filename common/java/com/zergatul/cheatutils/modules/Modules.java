@@ -8,6 +8,7 @@ import com.zergatul.cheatutils.modules.esp.*;
 import com.zergatul.cheatutils.modules.esp.block.BlockEsp;
 import com.zergatul.cheatutils.modules.esp.block.BlockFinder;
 import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
+import com.zergatul.cheatutils.modules.esp.phantom.PhantomServer;
 import com.zergatul.cheatutils.modules.hacks.*;
 import com.zergatul.cheatutils.modules.hacks.fly.FlyHack;
 import com.zergatul.cheatutils.modules.scripting.*;
@@ -134,6 +135,7 @@ public class Modules {
         register(SpearRange.INSTANCE);
         register(AutoStunner.INSTANCE);
         register(BreachSwap.INSTANCE);
+        register(PhantomServer.INSTANCE);
         //===========================================
 
         // last: its render handlers run after the ones of other modules
