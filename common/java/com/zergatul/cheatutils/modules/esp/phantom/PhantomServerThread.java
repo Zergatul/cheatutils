@@ -47,6 +47,7 @@ public class PhantomServerThread extends Thread {
     // below fields are used only from this thread
     private final PhantomStructureTracker structures = new PhantomStructureTracker();
     private final PhantomContainerTracker containers = new PhantomContainerTracker();
+    private final PhantomBlockFinder blocks = PhantomBlockFinder.INSTANCE;
     private final LongOpenHashSet chunks = new LongOpenHashSet();
     private @Nullable ServerLevel level;
     private double averageChunkNanos;
@@ -128,6 +129,7 @@ public class PhantomServerThread extends Thread {
             snapshot = Snapshot.EMPTY;
             level = null;
             this.server = null;
+            blocks.onServerStopped();
             if (server != null) {
                 server.dispose();
             }
@@ -150,6 +152,7 @@ public class PhantomServerThread extends Thread {
         int queued = 0;
         if (level != null) {
             releaseChunks(server, window.chunks);
+            blocks.update(level);
             queued = window.chunks.size() - chunks.size();
             if (queued > 0) {
                 loadChunk(server, level, findNearestChunk(window));
@@ -180,6 +183,7 @@ public class PhantomServerThread extends Thread {
         chunks.add(pos.pack());
         structures.onChunkLoaded(level, chunk);
         containers.onChunkLoaded(level, pos, chunks);
+        blocks.onChunkLoaded(level, pos, chunks);
     }
 
     private void releaseChunks(PhantomMinecraftServer server, LongSet keep) {
@@ -197,6 +201,7 @@ public class PhantomServerThread extends Thread {
         }
         if (released) {
             containers.onChunksReleased(chunks);
+            blocks.onChunksReleased(chunks);
         }
     }
 

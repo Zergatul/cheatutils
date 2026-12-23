@@ -38,25 +38,25 @@ public class BlockFinderTests {
         world.setBlock(1, 64, 1, Blocks.OBSIDIAN);
         session.endFrame();
         awaitBlockTasks();
-        assertEquals(Set.of(new BlockPos(1, 64, 1)), finder.getPositons(Blocks.OBSIDIAN));
+        assertEquals(Set.of(new BlockPos(1, 64, 1)), finder.getPositions(Blocks.OBSIDIAN));
 
         session.changeDimension(Level.NETHER);
         session.endFrame();
         awaitBlockTasks();
-        assertEquals(Set.of(), finder.getPositons(Blocks.OBSIDIAN));
+        assertEquals(Set.of(), finder.getPositions(Blocks.OBSIDIAN));
 
         // The initial chunk scan is finished. Only the incoming packet can add this position.
         BlockPos pos = new BlockPos(2, 64, 2);
         session.receive(new ClientboundBlockUpdatePacket(pos, Blocks.OBSIDIAN.defaultBlockState()));
         session.endFrame();
         awaitBlockTasks();
-        assertEquals(Set.of(pos), finder.getPositons(Blocks.OBSIDIAN));
+        assertEquals(Set.of(pos), finder.getPositions(Blocks.OBSIDIAN));
 
         session.disconnect();
         session.join(0);
         session.endFrame();
         awaitBlockTasks();
-        assertEquals(Set.of(), finder.getPositons(Blocks.OBSIDIAN));
+        assertEquals(Set.of(), finder.getPositions(Blocks.OBSIDIAN));
     }
 
     private static void awaitBlockTasks() throws Exception {

@@ -138,6 +138,20 @@
                 <div class="flex-row">
                     <span class="field-description">Max Distance:</span>
                     <input type="text" class="w5" v-model="selectedConfig.maxDistance" @change="update(selectedConfig)">
+                    <span class="field-description">Source:</span>
+                    <select v-model="selectedConfig.source" @change="update(selectedConfig)">
+                        <option value="LEVEL">Current World</option>
+                        <option value="PHANTOM_SERVER">Phantom Server</option>
+                    </select>
+                    <description v-if="selectedConfig.source == 'PHANTOM_SERVER'">
+                        <template #additional>
+                            Shows where these blocks were generated, even if someone already mined them. Works through anti-xray.
+                            <br>
+                            Phantom Server module should be enabled, otherwise nothing is displayed.
+                            <br>
+                            You have to find and fill correct seed by yourself, in other case you will see block positions from completely different world.
+                        </template>
+                    </description>
                 </div>
                 <fieldset>
                     <legend>

@@ -58,6 +58,15 @@ public class PhantomServer implements Module {
         return server;
     }
 
+    /** Client thread. Returns null when there is no data for the current level. */
+    public PhantomServerThread.@Nullable Snapshot getCurrentSnapshot() {
+        if (server == null || server.isStopRequested() || mc.level == null) {
+            return null;
+        }
+        PhantomServerThread.Snapshot snapshot = server.getSnapshot();
+        return snapshot.dimension() == mc.level.dimension() ? snapshot : null;
+    }
+
     private void onClientTickEnd() {
         updateServer();
 
@@ -104,12 +113,12 @@ public class PhantomServer implements Module {
     }
 
     private void onRenderWorld(RenderWorldLastEvent event) {
-        if (!EspGlobal.enabled || !settings.get().showStructures() || server == null || server.isStopRequested() || mc.level == null) {
+        if (!EspGlobal.enabled || !settings.get().showStructures()) {
             return;
         }
 
-        PhantomServerThread.Snapshot snapshot = server.getSnapshot();
-        if (snapshot.dimension() != mc.level.dimension()) {
+        PhantomServerThread.Snapshot snapshot = getCurrentSnapshot();
+        if (snapshot == null) {
             return;
         }
 

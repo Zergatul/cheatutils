@@ -91,8 +91,8 @@ public class BlockEspGameTest implements FabricClientGameTest {
             setBlock(world, emerald, "emerald_block");
             world.getConnection().waitForClientboundPackets();
             context.runOnClient(mc -> {
-                BlockFinder.INSTANCE.getPositons(Blocks.DIAMOND_BLOCK).add(staleDiamond);
-                BlockFinder.INSTANCE.getPositons(Blocks.GOLD_BLOCK).add(staleGold);
+                BlockFinder.INSTANCE.getPositions(Blocks.DIAMOND_BLOCK).add(staleDiamond);
+                BlockFinder.INSTANCE.getPositions(Blocks.GOLD_BLOCK).add(staleGold);
                 settings.update(c -> c.withEntries(c.entries().replaceFirst(
                         e -> e.equals(diamondEntry),
                         e -> e.withBlocks(e.blocks().add(Blocks.EMERALD_BLOCK)))));
@@ -106,7 +106,7 @@ public class BlockEspGameTest implements FabricClientGameTest {
             context.runOnClient(mc -> settings.update(c -> c.withEntries(c.entries().replaceFirst(
                     e -> e.blocks().contains(Blocks.EMERALD_BLOCK),
                     e -> diamondEntry))));
-            context.waitFor(mc -> BlockFinder.INSTANCE.getPositons(Blocks.EMERALD_BLOCK) == null, 100);
+            context.waitFor(mc -> BlockFinder.INSTANCE.getPositions(Blocks.EMERALD_BLOCK) == null, 100);
             waitForExactly(context, Blocks.DIAMOND_BLOCK, diamonds[0], diamonds[1], diamonds[2], staleDiamond);
         });
 
@@ -133,11 +133,11 @@ public class BlockEspGameTest implements FabricClientGameTest {
         BlockPos otherGold = gold.above();
         diagnostics.step("removing an entry forgets its blocks", () -> {
             context.runOnClient(mc -> settings.update(c -> c.withEntries(c.entries().remove(goldEntry))));
-            context.waitFor(mc -> BlockFinder.INSTANCE.getPositons(Blocks.GOLD_BLOCK) == null, 100);
+            context.waitFor(mc -> BlockFinder.INSTANCE.getPositions(Blocks.GOLD_BLOCK) == null, 100);
             setBlock(world, otherGold, "gold_block");
             setBlock(world, placed, "diamond_block");
             waitForExactly(context, Blocks.DIAMOND_BLOCK, diamonds[0], diamonds[1], diamonds[2], placed);
-            check(BlockFinder.INSTANCE.getPositons(Blocks.GOLD_BLOCK) == null, "gold is tracked again");
+            check(BlockFinder.INSTANCE.getPositions(Blocks.GOLD_BLOCK) == null, "gold is tracked again");
         });
 
         diagnostics.step("adding an entry again respects the blacklist", () -> {
@@ -146,10 +146,10 @@ public class BlockEspGameTest implements FabricClientGameTest {
                 context.runOnClient(mc -> settings.update(c -> c.withEntries(c.entries().add(goldEntry))));
                 // The scan visits the blacklisted block first in the same column.
                 context.waitFor(mc -> {
-                    Set<BlockPos> found = BlockFinder.INSTANCE.getPositons(Blocks.GOLD_BLOCK);
+                    Set<BlockPos> found = BlockFinder.INSTANCE.getPositions(Blocks.GOLD_BLOCK);
                     return found != null && found.contains(otherGold);
                 }, 200);
-                check(!BlockFinder.INSTANCE.getPositons(Blocks.GOLD_BLOCK).contains(gold), "blacklisted gold is back");
+                check(!BlockFinder.INSTANCE.getPositions(Blocks.GOLD_BLOCK).contains(gold), "blacklisted gold is back");
             } finally {
                 context.runOnClient(mc -> BlockFinder.INSTANCE.clearBlackList());
             }
@@ -161,7 +161,7 @@ public class BlockEspGameTest implements FabricClientGameTest {
         // Unloading the original chunks after a long teleport can take more than 200 ticks.
         int timeout = expected.length == 0 ? 400 : 200;
         context.waitFor(mc -> {
-            Set<BlockPos> found = BlockFinder.INSTANCE.getPositons(block);
+            Set<BlockPos> found = BlockFinder.INSTANCE.getPositions(block);
             return found != null && found.equals(expectedSet);
         }, timeout);
     }

@@ -10,6 +10,7 @@ import com.zergatul.cheatutils.configs.modules.BlockEspConfig;
 import com.zergatul.cheatutils.configs.modules.BlockEspEntry;
 import com.zergatul.cheatutils.modules.esp.EspGlobal;
 import com.zergatul.cheatutils.modules.esp.block.web.*;
+import com.zergatul.cheatutils.modules.esp.phantom.PhantomBlockFinder;
 import com.zergatul.cheatutils.render.*;
 import com.zergatul.cheatutils.common.events.RenderWorldLastEvent;
 import com.zergatul.cheatutils.scripting.events.BlockEspConsumer;
@@ -79,6 +80,37 @@ public class BlockEsp {
         customEntries.removeIf(e -> e.pos.equals(pos));
     }
 
+    /** Total for all blocks in the entry. */
+    public int getPositionsCount(BlockEspEntry entry) {
+        BlockPositionSource source = getPositionSource(entry.source());
+        int total = 0;
+        for (Block block : entry.blocks()) {
+            Set<BlockPos> positions = source.getPositions(block);
+            if (positions != null) {
+                total += positions.size();
+            }
+        }
+        return total;
+    }
+
+    public void rescan() {
+        for (BlockEspEntry.Source source : BlockEspEntry.Source.values()) {
+            getPositionSource(source).rescan();
+        }
+    }
+
+    public void addBlackList(BlockPos pos) {
+        for (BlockEspEntry.Source source : BlockEspEntry.Source.values()) {
+            getPositionSource(source).addBlackList(pos);
+        }
+    }
+
+    public void clearBlackList() {
+        for (BlockEspEntry.Source source : BlockEspEntry.Source.values()) {
+            getPositionSource(source).clearBlackList();
+        }
+    }
+
     public void setScript(BlockGroupKey key, @Nullable BlockEspConsumer script) {
         ClientThread.assertCurrent();
 
@@ -125,14 +157,25 @@ public class BlockEsp {
 
     private void onConfigChanged(SettingNotificationReason reason, BlockEspConfig prev, BlockEspConfig curr) {
         // Runs under the store lock, so calls are ordered. trackBlocks() only queues work for the block scanner.
-        Set<Block> blocks = new HashSet<>();
-        for (BlockEspEntry config : curr.entries()) {
-            for (Block block : config.blocks()) {
-                blocks.add(block);
+        for (BlockEspEntry.Source source : BlockEspEntry.Source.values()) {
+            Set<Block> blocks = new HashSet<>();
+            for (BlockEspEntry config : curr.entries()) {
+                if (config.source() == source) {
+                    for (Block block : config.blocks()) {
+                        blocks.add(block);
+                    }
+                }
             }
-        }
 
-        BlockFinder.INSTANCE.trackBlocks(blocks);
+            getPositionSource(source).trackBlocks(blocks);
+        }
+    }
+
+    private static BlockPositionSource getPositionSource(BlockEspEntry.Source source) {
+        return switch (source) {
+            case LEVEL -> BlockFinder.INSTANCE;
+            case PHANTOM_SERVER -> PhantomBlockFinder.INSTANCE;
+        };
     }
 
     private void render(RenderWorldLastEvent event) {
@@ -178,12 +221,13 @@ public class BlockEsp {
             tracerList.clear();
             overlayList.clear();
 
+            BlockPositionSource source = getPositionSource(config.source());
             for (Block block : config.blocks()) {
                 ScriptActivation<BlockEspConsumer> script = scripts.get(block);
                 if (config.scriptEnabled() && script != null && script.isActive()) {
                     BlockScriptResult result = new BlockScriptResult();
                     BlockEspEvent blockEspEvent = new BlockEspEvent(result);
-                    Set<BlockPos> positions = BlockFinder.INSTANCE.getPositons(block);
+                    Set<BlockPos> positions = source.getPositions(block);
                     if (positions == null) {
                         continue;
                     }
@@ -219,7 +263,7 @@ public class BlockEsp {
                         }
                     }
                 } else {
-                    Set<BlockPos> positions = BlockFinder.INSTANCE.getPositons(block);
+                    Set<BlockPos> positions = source.getPositions(block);
                     if (positions == null) {
                         continue;
                     }

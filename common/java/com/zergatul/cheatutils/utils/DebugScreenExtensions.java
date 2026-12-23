@@ -3,6 +3,7 @@ package com.zergatul.cheatutils.utils;
 import com.zergatul.cheatutils.Constants;
 import com.zergatul.cheatutils.concurrent.ProfilerSingleThreadExecutor;
 import com.zergatul.cheatutils.controllers.BlockEventsProcessor;
+import com.zergatul.cheatutils.modules.esp.phantom.PhantomBlockFinder;
 import com.zergatul.cheatutils.modules.esp.phantom.PhantomServer;
 import com.zergatul.cheatutils.modules.esp.phantom.PhantomServerThread;
 import net.minecraft.client.gui.components.debug.DebugGroup;
@@ -84,6 +85,7 @@ public class DebugScreenExtensions {
             add(displayer, "Server Tasks", Integer.toString(snapshot.tasks()));
             add(displayer, "Structures", Integer.toString(snapshot.structures().size()));
             add(displayer, "Containers", Integer.toString(snapshot.containers().size()));
+            add(displayer, "Block ESP Positions", Integer.toString(PhantomBlockFinder.INSTANCE.getTotalCount()));
             add(displayer, "Busy", String.format(Locale.ROOT, "%.2f%%", server.getBusyPercentage()));
         }
 

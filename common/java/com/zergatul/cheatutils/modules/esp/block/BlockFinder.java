@@ -15,7 +15,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 @NullMarked
-public class BlockFinder {
+public class BlockFinder implements BlockPositionSource {
 
     public static final BlockFinder INSTANCE = new BlockFinder();
 
@@ -28,10 +28,12 @@ public class BlockFinder {
         Events.BlockUpdated.add(this::onBlockUpdated);
     }
 
-    public @Nullable Set<BlockPos> getPositons(Block block) {
+    @Override
+    public @Nullable Set<BlockPos> getPositions(Block block) {
         return map.get(block);
     }
 
+    @Override
     public void trackBlocks(Set<Block> blocks) {
         BlockEventsProcessor.INSTANCE.getExecutor().execute(() -> {
             List<Block> added = new ArrayList<>();
@@ -65,6 +67,7 @@ public class BlockFinder {
         }
     }
 
+    @Override
     public void rescan() {
         BlockEventsProcessor.INSTANCE.getExecutor().execute(() -> {
             clearPositions();
@@ -72,6 +75,7 @@ public class BlockFinder {
         });
     }
 
+    @Override
     public void addBlackList(BlockPos pos) {
         blackList.add(pos);
         for (Set<BlockPos> set : map.values()) {
@@ -79,6 +83,7 @@ public class BlockFinder {
         }
     }
 
+    @Override
     public void clearBlackList() {
         blackList.clear();
     }

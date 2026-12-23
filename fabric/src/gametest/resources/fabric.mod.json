@@ -34,6 +34,7 @@
       "com.zergatul.cheatutils.gametest.McpServerGameTest",
       "com.zergatul.cheatutils.gametest.PacketEventsGameTest",
       "com.zergatul.cheatutils.gametest.ParkourAssistGameTest",
+      "com.zergatul.cheatutils.gametest.PhantomBlockEspGameTest",
       "com.zergatul.cheatutils.gametest.PhantomChestLootGameTest",
       "com.zergatul.cheatutils.gametest.PhantomServerGameTest",
       "com.zergatul.cheatutils.gametest.PrivacyGameTest",

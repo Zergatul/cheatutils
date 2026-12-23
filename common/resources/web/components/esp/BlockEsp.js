@@ -426,6 +426,7 @@ export function createComponent(template) {
     components.add(args, 'ColorBox');
     components.add(args, 'ColorPicker');
     components.add(args, 'SwitchCheckbox');
+    components.add(args, 'Description');
     components.add(args, 'ScriptEditor');
 
     return withCss(import.meta.url, args);

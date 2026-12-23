@@ -4,7 +4,6 @@ import com.zergatul.cheatutils.collections.ImmutableList;
 import com.zergatul.cheatutils.common.RegistryExtensions;
 import com.zergatul.cheatutils.configs.modules.BlockEspEntry;
 import com.zergatul.cheatutils.modules.esp.block.BlockEsp;
-import com.zergatul.cheatutils.modules.esp.block.BlockFinder;
 import com.zergatul.cheatutils.scripting.ApiType;
 import com.zergatul.cheatutils.scripting.ApiVisibility;
 import com.zergatul.cheatutils.scripting.types.BlockPosWrapper;
@@ -16,7 +15,6 @@ import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
 
 import java.awt.*;
-import java.util.Set;
 import java.util.function.UnaryOperator;
 
 @SuppressWarnings("unused")
@@ -105,7 +103,7 @@ public class BlocksApi {
             """)
     @ApiVisibility(ApiType.UPDATE)
     public void rescan() {
-        BlockFinder.INSTANCE.rescan();
+        BlockEsp.INSTANCE.rescan();
     }
 
     @MethodDescription("""
@@ -122,15 +120,7 @@ public class BlocksApi {
             return 0;
         }
 
-        int total = 0;
-        for (Block b : entry.blocks()) {
-            Set<BlockPos> positions = BlockFinder.INSTANCE.getPositons(b);
-            if (positions != null) {
-                total += positions.size();
-            }
-        }
-
-        return total;
+        return BlockEsp.INSTANCE.getPositionsCount(entry);
     }
 
     @MethodDescription("""
@@ -146,14 +136,14 @@ public class BlocksApi {
             Black list is not persistent and it is cleared when you restart Minecraft.
             """)
     public void addBlackList(int x, int y, int z) {
-        BlockFinder.INSTANCE.addBlackList(new BlockPos(x, y, z));
+        BlockEsp.INSTANCE.addBlackList(new BlockPos(x, y, z));
     }
 
     @MethodDescription("""
             Clears black list with block coordinates. This action does not re-add blocks that match Block ESP conditions at these coordinates.
             """)
     public void clearBlackList() {
-        BlockFinder.INSTANCE.clearBlackList();
+        BlockEsp.INSTANCE.clearBlackList();
     }
 
     @MethodDescription("""
