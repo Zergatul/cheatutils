@@ -71,6 +71,30 @@ sourceSets {
 
 sourceSets.main.compileClasspath += sourceSets.compatStubs.output
 
+apply from: '../common/gametest.gradle'
+
+// ForgeGradle creates run tasks only for source sets with Forge dependency
+configurations.gametestImplementation.extendsFrom configurations.implementation
+
+minecraft {
+    runs {
+        named('client') {
+            // options for the task that ForgeGradle creates for this source set: runGametestClient
+            with(sourceSets.gametest) {
+                workingDir = gameTestRunDirectory
+                args "-mixin.config=cheatutils.gametest.mixins.json"
+                gameTestProperties.each { key, value -> systemProperty key, value }
+            }
+        }
+    }
+}
+
+registerGameTestRun('runGametestClient')
+// the same name as for other mod loaders
+tasks.register('runClientGameTest') {
+    dependsOn 'runGametestClient'
+}
+
 dependencies {
     implementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
 

@@ -12,6 +12,7 @@ import com.zergatul.cheatutils.modules.utilities.RenderUtilities;
 import com.zergatul.cheatutils.render.LineRenderer;
 import com.zergatul.cheatutils.utils.PacketUtils;
 import com.zergatul.cheatutils.web.WebApiRegistry;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.prediction.BlockStatePredictionHandler;
 import net.minecraft.core.BlockPos;
@@ -80,7 +81,7 @@ public class AreaMine implements Module {
         LineRenderer renderer = RenderUtilities.INSTANCE.getLineRenderer();
         renderer.begin(event, false);
 
-        int time = (int) (System.currentTimeMillis() % 2000);
+        int time = (int) (Util.getMillis() % 2000);
         if (time > 1000) {
             time = 2000 - time;
         }

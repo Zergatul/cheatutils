@@ -1,0 +1,11 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+
+[[mods]]
+modId="cheatutils_gametest"
+version="0.0.0"
+displayName="CheatUtils game tests"
+
+[[mixins]]
+config="cheatutils.gametest.mixins.json"

@@ -7,6 +7,7 @@ import com.zergatul.cheatutils.configs.modules.ServerPluginsConfig;
 import com.zergatul.cheatutils.modules.Module;
 import com.zergatul.cheatutils.utils.PacketUtils;
 import com.zergatul.cheatutils.web.WebApiRegistry;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.Connection;
 import net.minecraft.network.PacketListener;
@@ -89,7 +90,7 @@ public class ServerPlugins implements Module {
         }
 
         ServerPluginsConfig config = settings.get();
-        if (System.nanoTime() - logInNano < (long) config.waitTicks() * 50000000) {
+        if (Util.getNanos() - logInNano < (long) config.waitTicks() * 50000000) {
             return;
         }
 
@@ -112,7 +113,7 @@ public class ServerPlugins implements Module {
         }
 
         ServerPluginsConfig config = settings.get();
-        if (System.nanoTime() - logInNano < (long) config.waitTicks() * 50000000) {
+        if (Util.getNanos() - logInNano < (long) config.waitTicks() * 50000000) {
             return;
         }
 
@@ -122,7 +123,7 @@ public class ServerPlugins implements Module {
     }
 
     private void onLogIn(Connection connection) {
-        logInNano = System.nanoTime();
+        logInNano = Util.getNanos();
     }
 
     private void onLogOut() {

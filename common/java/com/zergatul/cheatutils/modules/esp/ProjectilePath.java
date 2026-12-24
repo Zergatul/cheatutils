@@ -13,6 +13,7 @@ import com.zergatul.cheatutils.modules.utilities.RenderUtilities;
 import com.zergatul.cheatutils.render.LineRenderer;
 import com.zergatul.cheatutils.utils.ServerBehavior;
 import com.zergatul.cheatutils.web.WebApiRegistry;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
@@ -72,7 +73,7 @@ public class ProjectilePath {
         }
 
         if (config.showTraces()) {
-            long time = System.nanoTime();
+            long time = Util.getNanos();
             for (Entity entity : mc.level.entitiesForRendering()) {
                 if (entity instanceof Projectile) {
                     if (!traces.containsKey(entity.getId())) {

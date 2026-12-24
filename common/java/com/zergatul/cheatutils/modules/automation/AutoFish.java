@@ -7,6 +7,7 @@ import com.zergatul.cheatutils.configs.modules.AutoFishConfig;
 import com.zergatul.cheatutils.mixins.common.accessors.MinecraftAccessor;
 import com.zergatul.cheatutils.modules.Module;
 import com.zergatul.cheatutils.web.WebApiRegistry;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.protocol.Packet;
@@ -62,7 +63,7 @@ public class AutoFish implements Module {
         switch (state) {
             case NONE -> {
                 state = State.WAITING_FOR_BOBBER;
-                lastPullInTime = System.nanoTime();
+                lastPullInTime = Util.getNanos();
             }
             case WAITING_FOR_BOBBER -> {
                 AABB box = new AABB(
@@ -90,19 +91,19 @@ public class AutoFish implements Module {
                     state = State.WAITING_FOR_BOBBER;
                     break;
                 }
-                if (config.autoRestartOnIdle() && TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - lastPullInTime) > config.idleTimeout()) {
+                if (config.autoRestartOnIdle() && TimeUnit.NANOSECONDS.toSeconds(Util.getNanos() - lastPullInTime) > config.idleTimeout()) {
                     ((MinecraftAccessor) mc).startUseItem_CU();
                     state = State.DELAY_AFTER_PULL_IN;
-                    lastPullInTime = System.nanoTime();
+                    lastPullInTime = Util.getNanos();
                 }
             }
             case PULL_IN -> {
                 ((MinecraftAccessor) mc).startUseItem_CU();
                 state = State.DELAY_AFTER_PULL_IN;
-                lastPullInTime = System.nanoTime();
+                lastPullInTime = Util.getNanos();
             }
             case DELAY_AFTER_PULL_IN -> {
-                if (TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - lastPullInTime) >= PULL_IN_DELAY_MS) {
+                if (TimeUnit.NANOSECONDS.toMillis(Util.getNanos() - lastPullInTime) >= PULL_IN_DELAY_MS) {
                     ItemStack stack = mc.player.getItemInHand(InteractionHand.MAIN_HAND);
                     if (stack.getItem() == Items.FISHING_ROD) {
                         ((MinecraftAccessor) mc).startUseItem_CU();

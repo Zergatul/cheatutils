@@ -1,0 +1,119 @@
+import groovy.json.JsonSlurper
+
+// Game tests for all mod loaders. Loader specific build.gradle applies this script, creates run configuration for
+// the "gametest" source set, and passes name of its task to registerGameTestRun.
+
+def commonDirectory = file('../common/gametest')
+
+sourceSets {
+    gametest {
+        java {
+            srcDir new File(commonDirectory, 'java')
+        }
+        resources {
+            srcDir new File(commonDirectory, 'resources')
+        }
+
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+
+dependencies {
+    // in-memory file system for test worlds
+    gametestImplementation('com.google.jimfs:jimfs:1.3.0') {
+        transitive = false // Minecraft already has guava
+    }
+}
+
+def tests = sourceSets.gametest.java.matching { include '**/*GameTest.java' }.files
+        .collect { it.name - '.java' }
+        .findAll { it != 'ClientGameTest' }
+        .sort()
+
+// -PgameTest=ClassName or -PgameTest=ClassName1,ClassName2
+def selected = providers.gradleProperty('gameTest').orNull
+if (selected != null) {
+    def names = selected.tokenize(',')*.trim()
+    names.each { name ->
+        def disposable = new File(commonDirectory, "disposable/${name}.java")
+        if (disposable.isFile()) {
+            // Never compile the entire disposable directory. Other files may be unfinished or outdated.
+            tasks.named('compileGametestJava', JavaCompile) {
+                // Switching away from a loose source file must also remove its compiled classes.
+                inputs.property("disposable.${name}", true)
+                source disposable
+            }
+        } else if (!tests.contains(name)) {
+            throw new GradleException("Unknown game test '${name}'. Use class name without a package, or create ${disposable}.")
+        }
+    }
+    tests = names
+}
+
+abstract class PrepareGameTestRun extends DefaultTask {
+    @Inject abstract FileSystemOperations getFileSystemOperations()
+    @Internal abstract DirectoryProperty getRunDirectory()
+
+    @TaskAction
+    void prepare() {
+        fileSystemOperations.delete { delete(runDirectory) }
+        runDirectory.get().asFile.mkdirs()
+    }
+}
+
+// Runs after success, failure and crash. The game always exits with code 0, test results are in the file.
+abstract class CollectGameTestResults extends DefaultTask {
+    @Inject abstract FileSystemOperations getFileSystemOperations()
+    @Internal abstract DirectoryProperty getRunDirectory()
+    @Internal abstract DirectoryProperty getResultsDirectory()
+
+    @TaskAction
+    void collect() {
+        def destination = resultsDirectory.dir(new Date().format('yyyy-MM-dd_HH-mm-ss-SSS')).get().asFile
+        fileSystemOperations.copy {
+            from(runDirectory) {
+                include 'results.json', 'diagnostics.jsonl', 'packets.log', 'screenshots/**', 'crash-reports/**', 'logs/latest.log'
+            }
+            into destination
+        }
+
+        def file = new File(destination, 'results.json')
+        if (!file.isFile()) {
+            throw new GradleException("Game tests did not start. See ${destination}")
+        }
+        def results = new JsonSlurper().parse(file)
+        results.each {
+            logger.lifecycle("${it.status.toUpperCase().padRight(8)}${it.name} (${it.seconds} s)")
+            if (it.error != null) {
+                logger.lifecycle(it.error.readLines().take(15).collect { "    $it" }.join('\n'))
+            }
+        }
+        logger.lifecycle("Game test results: ${destination}")
+
+        def notPassed = results.findAll { it.status != 'passed' }
+        if (notPassed) {
+            throw new GradleException("${notPassed.size()} of ${results.size()} game tests did not pass: ${notPassed*.name.join(', ')}")
+        }
+    }
+}
+
+ext.gameTestRunDirectory = layout.buildDirectory.dir('run/clientGameTest')
+ext.gameTestProperties = ['cheatutils.gametest.tests': tests.join(',')]
+
+ext.registerGameTestRun = { String runTask ->
+    def prepare = tasks.register('prepareClientGameTest', PrepareGameTestRun) {
+        runDirectory.set(gameTestRunDirectory)
+    }
+    def collect = tasks.register('collectClientGameTestResults', CollectGameTestResults) {
+        runDirectory.set(gameTestRunDirectory)
+        resultsDirectory.set(layout.buildDirectory.dir("gametest-results/${selected == null ? 'all' : tests.size() == 1 ? tests[0] : 'selected'}"))
+    }
+    // some plugins register their tasks later
+    tasks.configureEach {
+        if (name == runTask) {
+            dependsOn prepare
+            finalizedBy collect
+        }
+    }
+}

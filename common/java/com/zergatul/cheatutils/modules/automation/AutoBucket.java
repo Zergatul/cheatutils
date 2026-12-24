@@ -11,6 +11,7 @@ import com.zergatul.cheatutils.utils.RotationUtils;
 import com.zergatul.cheatutils.utils.VoxelShapeUtils;
 import com.zergatul.cheatutils.common.events.BlockUpdateEvent;
 import com.zergatul.cheatutils.web.WebApiRegistry;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -105,7 +106,7 @@ public class AutoBucket implements Module {
         }
 
         currentMethod = method;
-        itemAppliedTime = System.nanoTime();
+        itemAppliedTime = Util.getNanos();
         itemAppliedPos = appliedPos;
         itemAppliedRealPos = null;
     }
@@ -113,7 +114,7 @@ public class AutoBucket implements Module {
     private void onBlockUpdated(BlockUpdateEvent event) {
         if (currentMethod != null && itemAppliedRealPos == null) {
             // wait not more than 3 sec
-            if (System.nanoTime() - itemAppliedTime > 3000000000L) {
+            if (Util.getNanos() - itemAppliedTime > 3000000000L) {
                 resetState();
                 return;
             }
@@ -246,7 +247,7 @@ public class AutoBucket implements Module {
 
         if (itemAppliedRealPos != null) {
             // not more than 4 sec
-            if (System.nanoTime() - itemAppliedTime < 4000000000L) {
+            if (Util.getNanos() - itemAppliedTime < 4000000000L) {
                 Vec3 blockCenter = Vec3.atCenterOf(itemAppliedRealPos);
                 double d2 = mc.player.getPosition(1).distanceToSqr(blockCenter);
                 if (d2 < config.reachDistance() * config.reachDistance()) {

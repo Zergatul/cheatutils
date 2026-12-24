@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.controllers;
 
 import com.zergatul.cheatutils.common.Events;
+import net.minecraft.Util;
 import net.minecraft.network.Connection;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.protocol.Packet;
@@ -36,7 +37,7 @@ public class TpsCounterController {
     }
 
     public void processGameTime(final long ticks) {
-        localTime[counter % SIZE] = System.nanoTime();
+        localTime[counter % SIZE] = Util.getNanos();
         gameTime[counter % SIZE] = ticks;
         counter++;
     }

@@ -105,9 +105,28 @@ sourceSets {
 
 sourceSets.main.compileClasspath += sourceSets.compatStubs.output
 
-apply from: 'gametest.gradle'
-// Fabric API for 1.21.1 has no client game test module
-apply from: 'gametest-api.gradle'
+apply from: '../common/gametest.gradle'
+
+loom {
+    runs {
+        clientGameTest {
+            inherit client
+            source sourceSets.gametest
+            runDir = 'build/run/clientGameTest'
+            systemProperties.putAll(gameTestProperties)
+        }
+    }
+    mods {
+        cheatutils {
+            sourceSet sourceSets.main
+        }
+        cheatutils_gametest {
+            sourceSet sourceSets.gametest
+        }
+    }
+}
+
+registerGameTestRun('runClientGameTest')
 
 configurations {
     // Loom adds Minecraft to test classpaths only

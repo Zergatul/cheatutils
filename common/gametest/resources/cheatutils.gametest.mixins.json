@@ -1,0 +1,32 @@
+{
+  "required": true,
+  "minVersion": "0.8.7",
+  "package": "com.zergatul.cheatutils.gametest.mixins",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ClientLevelLightAccessor",
+    "ConnectionAccessor",
+    "LevelRendererAccessor",
+    "MinecraftLoopAccessor",
+    "MinecraftProfileAccessor",
+    "MixinDeltaTrackerTimer",
+    "MixinDimensionDataStorage",
+    "MixinInputConstants",
+    "MixinIntegratedServer",
+    "MixinIOUtilities",
+    "MixinMinecraft",
+    "MixinMinecraftServer",
+    "MixinOptions",
+    "MixinPlayerDataStorage",
+    "MixinPlayerList",
+    "MixinServerChunkCache",
+    "MixinToastManager",
+    "MixinWindow",
+    "PackConfirmScreenAccessor",
+    "ServerboundInteractPacketAccessor",
+    "ServerConnectionAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

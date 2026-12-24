@@ -3,6 +3,7 @@ package com.zergatul.cheatutils.modules.visuals;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.common.events.GetFieldOfViewEvent;
 import com.zergatul.cheatutils.modules.Module;
+import net.minecraft.Util;
 
 public class Zoom implements Module {
 
@@ -27,7 +28,7 @@ public class Zoom implements Module {
         switch (state) {
             case NONE -> {
                 state = State.ZOOM_IN;
-                begin = System.nanoTime();
+                begin = Util.getNanos();
                 end = begin + (long) (seconds * 1e9);
                 finalFov = fov;
             }
@@ -39,7 +40,7 @@ public class Zoom implements Module {
             case ZOOM_OUT -> {
                 state = State.ZOOM_IN;
                 long duration = end - begin;
-                long now = System.nanoTime();
+                long now = Util.getNanos();
                 long elapsed = now - begin;
                 end = now + elapsed;
                 begin = end - duration;
@@ -53,7 +54,7 @@ public class Zoom implements Module {
             case ZOOM_IN -> {
                 state = State.ZOOM_OUT;
                 long duration = end - begin;
-                long now = System.nanoTime();
+                long now = Util.getNanos();
                 long elapsed = now - begin;
                 end = now + elapsed;
                 begin = end - duration;
@@ -61,7 +62,7 @@ public class Zoom implements Module {
             case ZOOM_STATIC -> {
                 state = State.ZOOM_OUT;
                 long duration = end - begin;
-                begin = System.nanoTime();
+                begin = Util.getNanos();
                 end = begin + duration;
             }
         }
@@ -72,7 +73,7 @@ public class Zoom implements Module {
     }
 
     private void onGetFov(GetFieldOfViewEvent event) {
-        long now = System.nanoTime();
+        long now = Util.getNanos();
         double originalFov = event.get();
         switch (state) {
             case ZOOM_IN:
