@@ -2,6 +2,7 @@ package com.zergatul.cheatutils.controllers;
 
 import com.zergatul.cheatutils.common.Events;
 import net.minecraft.client.Minecraft;
+import net.minecraft.util.Util;
 
 import java.util.LinkedList;
 
@@ -52,7 +53,7 @@ public class SpeedCounterController {
             return;
         }
 
-        long now = System.nanoTime();
+        long now = Util.getNanos();
         var entry = new Entry();
         entry.time = now;
         entry.x = mc.player.getX();

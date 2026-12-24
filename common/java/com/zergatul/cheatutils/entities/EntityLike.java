@@ -4,6 +4,7 @@ import com.zergatul.cheatutils.font.StylizedText;
 import com.zergatul.cheatutils.mixins.common.accessors.ProjectileAccessor;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.player.Player;
@@ -210,7 +211,7 @@ public abstract class EntityLike {
                 this.equipment.set(slot, player.getItemBySlot(slot));
             }
             this.name = player.getDisplayName();
-            this.time = System.nanoTime();
+            this.time = Util.getNanos();
         }
 
         @Override
@@ -271,7 +272,7 @@ public abstract class EntityLike {
 
         @Override
         public StylizedText getTitleSuffix() {
-            long seconds = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - time);
+            long seconds = TimeUnit.NANOSECONDS.toSeconds(Util.getNanos() - time);
             String value;
             if (seconds < 1) {
                 value = " (just now)";

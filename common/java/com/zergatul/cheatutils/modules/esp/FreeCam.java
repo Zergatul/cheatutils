@@ -18,6 +18,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.KeyboardInput;
 import net.minecraft.util.Mth;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.HitResult;
@@ -198,7 +199,7 @@ public class FreeCam implements Module {
         }
 
         if (settings.get().rememberInputState()) {
-            doNotMoveFreeCamBefore = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(REMEMBER_STATE_DELAY_MS);
+            doNotMoveFreeCamBefore = Util.getNanos() + TimeUnit.MILLISECONDS.toNanos(REMEMBER_STATE_DELAY_MS);
         }
 
         float frameTime = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
@@ -310,11 +311,11 @@ public class FreeCam implements Module {
         }
 
         if (lastTime == 0) {
-            lastTime = System.nanoTime();
+            lastTime = Util.getNanos();
             return;
         }
 
-        long currTime = System.nanoTime();
+        long currTime = Util.getNanos();
         float frameTime = (currTime - lastTime) / 1e9f;
         lastTime = currTime;
 
@@ -432,7 +433,7 @@ public class FreeCam implements Module {
         }
 
         moveAlongPath = true;
-        pathStartTime = System.nanoTime();
+        pathStartTime = Util.getNanos();
     }
 
     public boolean shouldOverrideCameraEntityPosition(Entity entity) {

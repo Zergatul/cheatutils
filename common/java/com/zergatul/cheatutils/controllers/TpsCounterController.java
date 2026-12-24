@@ -5,6 +5,7 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
+import net.minecraft.util.Util;
 
 public class TpsCounterController {
 
@@ -49,7 +50,7 @@ public class TpsCounterController {
 
     private boolean onServerPacket(PacketListener listener, Packet<?> packet) {
         if (packet instanceof ClientboundSetTimePacket setTimePacket) {
-            localTime[counter % SIZE] = System.nanoTime();
+            localTime[counter % SIZE] = Util.getNanos();
             gameTime[counter % SIZE] = setTimePacket.gameTime();
             counter++;
         }
