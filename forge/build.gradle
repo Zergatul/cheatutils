@@ -63,6 +63,29 @@ sourceSets {
 
 sourceSets.main.compileClasspath += sourceSets.compatStubs.output
 
+apply from: '../common/gametest.gradle'
+
+minecraft {
+    runs {
+        clientGameTest {
+            parent runs.client
+            workingDirectory gameTestRunDirectory.get().asFile
+            arg '-mixin.config=cheatutils.gametest.mixins.json'
+            properties gameTestProperties
+            mods {
+                cheatutils {
+                    source sourceSets.main
+                }
+                cheatutils_gametest {
+                    source sourceSets.gametest
+                }
+            }
+        }
+    }
+}
+
+registerGameTestRun('runClientGameTest')
+
 repositories {
     mavenCentral()
     maven {

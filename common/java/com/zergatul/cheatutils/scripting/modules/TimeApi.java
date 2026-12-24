@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.scripting.modules;
 
 import com.zergatul.scripting.MethodDescription;
+import net.minecraft.util.Util;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -8,11 +9,9 @@ import java.time.format.DateTimeFormatter;
 @SuppressWarnings("unused")
 public class TimeApi {
 
-    private final long start = System.nanoTime();
-
     @MethodDescription("Returns seconds elapsed from some static point in the past.")
     public double getSeconds() {
-        return (System.nanoTime() - start) / 1e9;
+        return Util.getNanos() / 1e9;
     }
 
 

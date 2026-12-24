@@ -107,6 +107,32 @@ sourceSets {
 
 sourceSets.main.compileClasspath += sourceSets.compatStubs.output
 
+apply from: '../common/gametest.gradle'
+
+neoForge {
+    mods {
+        cheatutils_gametest {
+            sourceSet(sourceSets.gametest)
+        }
+    }
+
+    runs {
+        client {
+            loadedMods = [mods."${mod_id}"]
+        }
+
+        clientGameTest {
+            client()
+            sourceSet = sourceSets.gametest
+            loadedMods = [mods."${mod_id}", mods.cheatutils_gametest]
+            gameDirectory = gameTestRunDirectory
+            systemProperties.putAll(gameTestProperties)
+        }
+    }
+}
+
+registerGameTestRun('runClientGameTest')
+
 // Sets up a dependency configuration called 'localRuntime'.
 // This configuration should be used instead of 'runtimeOnly' to declare
 // a dependency that will be present for runtime testing but that is

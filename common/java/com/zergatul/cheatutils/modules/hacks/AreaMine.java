@@ -18,6 +18,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -80,7 +81,7 @@ public class AreaMine implements Module {
         LineRenderer renderer = RenderUtilities.INSTANCE.getLineRenderer();
         renderer.begin(event, false);
 
-        int time = (int) (System.currentTimeMillis() % 2000);
+        int time = (int) (Util.getMillis() % 2000);
         if (time > 1000) {
             time = 2000 - time;
         }

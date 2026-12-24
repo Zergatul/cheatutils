@@ -5,6 +5,7 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
+import net.minecraft.util.Util;
 
 public class TpsCounterController {
 
@@ -36,7 +37,7 @@ public class TpsCounterController {
     }
 
     public void processGameTime(final long ticks) {
-        localTime[counter % SIZE] = System.nanoTime();
+        localTime[counter % SIZE] = Util.getNanos();
         gameTime[counter % SIZE] = ticks;
         counter++;
     }
