@@ -44,7 +44,7 @@ public abstract class MixinClientLevel extends Level {
         Events.EntityRemoved.trigger(this.getEntities().get(id));
     }
 
-    @Inject(at = @At("HEAD"), method = "setServerVerifiedBlockState")
+    @Inject(at = @At("TAIL"), method = "setServerVerifiedBlockState")
     private void onSetServerVerifiedBlockState(BlockPos pos, BlockState blockState, int updateFlag, CallbackInfo info) {
         LevelChunk chunk = this.getChunkAt(pos);
         Events.RawBlockUpdated.trigger(new BlockUpdateEvent(chunk, pos.immutable(), blockState));
