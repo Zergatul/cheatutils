@@ -84,7 +84,7 @@ public class LitematicaOutputFile {
     }
 
     private static LongArrayTag createBlockStates(int[] blocks, int paletteSize) {
-        int bitSize = 32 - Integer.numberOfLeadingZeros(paletteSize);
+        int bitSize = LitematicaFile.getBitSize(paletteSize);
         int bitMask = (1 << bitSize) - 1;
 
         long[] data = new long[(blocks.length * bitSize + 63) / 64];
