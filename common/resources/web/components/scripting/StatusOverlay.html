@@ -15,7 +15,7 @@
             <button class="w8" @click="backToScript()" v-if="isFontMode()">Back to Script</button>
         </div>
 
-        <script-editor v-model="config.code" :type="'OVERLAY'" v-show="isScriptMode()"></script-editor>
+        <script-editor v-model="code" :type="'OVERLAY'" v-show="isScriptMode()"></script-editor>
 
         <ul class="refs" v-show="isRefsMode()">
             <li v-for="item in refs" v-html="item"></li>
