@@ -129,11 +129,13 @@ public class ExplorationMiniMapChunkOverlay extends AbstractChunkOverlay {
             return;
         }
 
-        if (dimension.isNether()) {
+        // surface height doesn't matter in these cases, see drawPixel
+        Integer scanFromY = getConfig().scanFromY();
+        if (dimension.hasCeiling() || scanFromY != null) {
             int xf = Math.floorMod(chunkPos.x, segmentSize) * 16;
             int yf = Math.floorMod(chunkPos.z, segmentSize) * 16;
             LevelChunk chunk = mc.level.getChunk(chunkPos.x, chunkPos.z);
-            boolean updated = drawPixel(dimension, xf, yf, Math.floorMod(pos.getX(), 16), Math.floorMod(pos.getZ(), 16), segment, chunk, getConfig().scanFromY());
+            boolean updated = drawPixel(dimension, xf, yf, Math.floorMod(pos.getX(), 16), Math.floorMod(pos.getZ(), 16), segment, chunk, scanFromY);
             if (updated && !segment.updated) {
                 segment.updated = true;
                 segment.updateTime = System.nanoTime();
@@ -147,7 +149,7 @@ public class ExplorationMiniMapChunkOverlay extends AbstractChunkOverlay {
             if (pos.getY() >= height) {
                 int xf = Math.floorMod(chunkPos.x, segmentSize) * 16;
                 int yf = Math.floorMod(chunkPos.z, segmentSize) * 16;
-                boolean updated = drawPixel(dimension, xf, yf, dx, dz, segment, chunk, getConfig().scanFromY());
+                boolean updated = drawPixel(dimension, xf, yf, dx, dz, segment, chunk, scanFromY);
                 if (updated && !segment.updated) {
                     segment.updated = true;
                     segment.updateTime = System.nanoTime();
