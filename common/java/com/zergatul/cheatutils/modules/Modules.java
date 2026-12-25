@@ -112,7 +112,6 @@ public class Modules {
         register(Chunks.INSTANCE);
         register(NewChunks.INSTANCE);
         register(UserName.INSTANCE);
-        register(DeathCoordinates.INSTANCE);
         register(MiniMap.INSTANCE);
         register(ElytraTunnel.INSTANCE);
         register(Movement.INSTANCE);
