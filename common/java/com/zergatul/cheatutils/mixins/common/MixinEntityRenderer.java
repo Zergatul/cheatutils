@@ -24,7 +24,7 @@ public abstract class MixinEntityRenderer {
             return false;
         }
 
-        if (EspGlobal.enabled) {
+        if (EntityEsp.INSTANCE.isEnabled() && EspGlobal.enabled) {
             for (EntityEspEntry entityConfig : EntityEsp.INSTANCE.getSettings().get().entries()) {
                 if (entityConfig.enabled() && entityConfig.drawTitles() && entityConfig.isValidEntity(entity)) {
                     return false;
