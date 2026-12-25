@@ -57,7 +57,6 @@ public class FlyHackGameTest implements ClientGameTest {
             try (var recording = diagnostics.startPacketRecording()) {
                 diagnostics.step("Skip drops on solid ground", () -> {
                     context.waitTicks(12);
-                    connection.waitForServerboundPackets();
                     double y = world.getServer().computeOnServer(server -> connection.getServerPlayer().getY());
                     if (y != floor) {
                         throw new AssertionError("Unexpected ground offset: " + (y - floor));
@@ -70,9 +69,8 @@ public class FlyHackGameTest implements ClientGameTest {
                     if (y < floor + 8) {
                         throw new AssertionError("Failed to take off");
                     }
-                    for (int i = 0; i < 15; i++) {
-                        context.waitTicks(1);
-                        connection.waitForServerboundPackets();
+                    for (int i = 0; i < 30; i++) {
+                        context.waitTick();
                         double serverY = world.getServer().computeOnServer(server -> connection.getServerPlayer().getY());
                         if (Math.abs(y - serverY - vanilla.antiFlyDistance()) < 0.0001) {
                             return;
@@ -91,7 +89,6 @@ public class FlyHackGameTest implements ClientGameTest {
                     // During continuous descent packets.log should show only one position per tick.
                     double start = context.computeOnClient(mc -> mc.player.getY());
                     context.getInput().holdKeyFor(o -> o.keyShift, 14);
-                    connection.waitForServerboundPackets();
                     double serverY = world.getServer().computeOnServer(server -> connection.getServerPlayer().getY());
                     if (start - serverY < 2) {
                         throw new AssertionError("Unexpected descent: " + start + " -> " + serverY);
@@ -102,7 +99,6 @@ public class FlyHackGameTest implements ClientGameTest {
                     settings.set(vanilla.withBypassMode(FlyHackConfig.BypassMode.SERVER_JUMP));
                     double y = context.computeOnClient(mc -> mc.player.getY());
                     context.waitTicks(110);
-                    connection.waitForServerboundPackets();
                     world.getServer().computeOnServer(server -> {
                         var player = connection.getServerPlayer();
                         if (Math.abs(player.getY() - y) > 0.001 || player.getDeltaMovement().y < -0.7) {
@@ -159,7 +155,6 @@ public class FlyHackGameTest implements ClientGameTest {
                 FlyHack.INSTANCE.getSettings().set(config.withSpeedBlocksPerSecond(10 + i % 2));
                 context.waitTicks(2);
             }
-            world.getConnection().waitForServerboundPackets();
             if (jump) {
                 double velocity = world.getServer().computeOnServer(server -> world.getConnection().getServerPlayer().getDeltaMovement().y);
                 if (velocity < -0.7) {

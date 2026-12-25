@@ -32,7 +32,6 @@ import java.util.function.Consumer;
 public final class TestWorldBuilder {
 
     private final Minecraft mc;
-    private final ClientGameTestContext context;
     private final GameLoop loop;
 
     private ResourceKey<WorldPreset> preset = WorldPresets.FLAT;
@@ -49,9 +48,8 @@ public final class TestWorldBuilder {
         rules.set(GameRules.SHOW_ADVANCEMENT_MESSAGES, false, null);
     };
 
-    TestWorldBuilder(Minecraft mc, ClientGameTestContext context, GameLoop loop) {
+    TestWorldBuilder(Minecraft mc, GameLoop loop) {
         this.mc = mc;
-        this.context = context;
         this.loop = loop;
     }
 
@@ -93,7 +91,7 @@ public final class TestWorldBuilder {
     }
 
     public TestSingleplayerContext create() {
-        TestWorldSave save = TestWorldSave.create(mc, context, loop);
+        TestWorldSave save = TestWorldSave.create(mc, loop);
         try {
             load(save.createAccess());
         } catch (Exception e) {

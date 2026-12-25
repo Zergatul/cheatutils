@@ -20,7 +20,7 @@ public abstract class MixinDeltaTrackerTimer {
     @Inject(method = "advanceGameTime", at = @At("HEAD"), cancellable = true)
     private void onAdvanceGameTime(long currentMs, CallbackInfoReturnable<Integer> info) {
         if (GameLoop.isActive()) {
-            deltaTicks = GameLoop.getFrameTicks();
+            deltaTicks = GameLoop.getFrameDeltaTicks();
             deltaTickResidual = GameLoop.getFramePartialTick();
             info.setReturnValue(GameLoop.getFrameTicks());
         }
