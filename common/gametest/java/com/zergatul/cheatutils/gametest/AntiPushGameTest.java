@@ -30,8 +30,8 @@ public class AntiPushGameTest implements ClientGameTest {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<MovementHackConfig> movementSettings = Movement.INSTANCE.getSettings();
         SettingHandle<TridentHackConfig> tridentSettings = Settings.get(TridentHackConfig.class);
-        MovementHackConfig previousMovement = movementSettings.get();
-        TridentHackConfig previousTrident = tridentSettings.get();
+        context.restoreAfterTest(movementSettings);
+        context.restoreAfterTest(tridentSettings);
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             TestServerConnection connection = world.getConnection();
             connection.waitForChunksRender();
@@ -81,9 +81,6 @@ public class AntiPushGameTest implements ClientGameTest {
                     throw new AssertionError("Player wasn't launched: " + distance);
                 }
             });
-        } finally {
-            movementSettings.set(previousMovement);
-            tridentSettings.set(previousTrident);
         }
     }
 

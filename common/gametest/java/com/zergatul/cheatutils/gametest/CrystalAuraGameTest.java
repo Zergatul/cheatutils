@@ -35,7 +35,7 @@ public class CrystalAuraGameTest implements ClientGameTest {
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<CrystalAuraConfig> settings = CrystalAura.INSTANCE.getSettings();
-        CrystalAuraConfig previous = settings.get();
+        context.restoreAfterTest(settings);
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             TestServerConnection connection = world.getConnection();
             int huskId = world.getServer().computeOnServer(server -> {
@@ -68,7 +68,7 @@ public class CrystalAuraGameTest implements ClientGameTest {
                         return husk == null || !husk.isAlive();
                     }, 400);
                 }
-                settings.set(previous);
+                settings.set(settings.get().withEnabled(false));
 
                 int left = world.getServer().computeOnServer(server -> connection.getServerPlayer().getInventory().countItem(Items.END_CRYSTAL));
                 diagnostics.record("crystalsUsed", CRYSTALS - left);
@@ -80,8 +80,6 @@ public class CrystalAuraGameTest implements ClientGameTest {
                     throw new AssertionError("Player died");
                 }
             });
-        } finally {
-            settings.set(previous);
         }
     }
 }

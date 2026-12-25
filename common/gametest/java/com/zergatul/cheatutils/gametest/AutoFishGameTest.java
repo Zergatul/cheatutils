@@ -16,7 +16,7 @@ public class AutoFishGameTest implements ClientGameTest {
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<AutoFishConfig> settings = AutoFish.INSTANCE.getSettings();
-        AutoFishConfig previous = settings.get();
+        context.restoreAfterTest(settings);
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
@@ -42,8 +42,6 @@ public class AutoFishGameTest implements ClientGameTest {
                 diagnostics.record("delayTicks", ticks);
                 check(ticks >= 9 && ticks <= 13, "rod was cast after " + ticks + " ticks");
             });
-        } finally {
-            context.runOnClient(mc -> settings.set(previous));
         }
     }
 

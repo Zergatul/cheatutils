@@ -27,13 +27,11 @@ public class InvMoveGameTest implements ClientGameTest {
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<InvMoveConfig> settings = InvMove.INSTANCE.getSettings();
-        InvMoveConfig previous = settings.get();
+        context.restoreAfterTest(settings);
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
             run(context, diagnostics, world, settings);
-        } finally {
-            context.runOnClient(mc -> settings.set(previous));
         }
     }
 

@@ -29,13 +29,11 @@ public class BlockEspGameTest implements ClientGameTest {
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<BlockEspConfig> settings = BlockEsp.INSTANCE.getSettings();
-        BlockEspConfig previous = settings.get();
+        context.restoreAfterTest(settings);
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
             run(context, diagnostics, world, settings);
-        } finally {
-            context.runOnClient(mc -> settings.set(previous));
         }
     }
 

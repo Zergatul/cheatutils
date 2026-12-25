@@ -30,7 +30,7 @@ public class AutoToolContinueDestroyGameTest implements ClientGameTest {
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<AutoToolConfig> settings = AutoTool.INSTANCE.getSettings();
-        AutoToolConfig previous = settings.get();
+        context.restoreAfterTest(settings);
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
@@ -81,8 +81,6 @@ public class AutoToolContinueDestroyGameTest implements ClientGameTest {
                     throw new AssertionError("Server main hand is " + serverItem);
                 }
             });
-        } finally {
-            context.runOnClient(mc -> settings.set(previous));
         }
     }
 }

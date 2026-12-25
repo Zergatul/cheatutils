@@ -30,35 +30,31 @@ public class ScriptDelayGameTest implements ClientGameTest {
         this.context = context;
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<FullBrightConfig> settings = FullBright.INSTANCE.getSettings();
-        FullBrightConfig previous = settings.get();
+        context.restoreAfterTest(settings);
         CompletableFuture<?> pending;
 
-        try {
-            try (TestSingleplayerContext world = context.worldBuilder().create()) {
-                world.getConnection().waitForChunksRender();
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getConnection().waitForChunksRender();
 
-                diagnostics.step("delay.ticks", () -> checkDelay(diagnostics, settings, "ticks"));
-                diagnostics.step("delay.clientTicks", () -> checkDelay(diagnostics, settings, "clientTicks"));
+            diagnostics.step("delay.ticks", () -> checkDelay(diagnostics, settings, "ticks"));
+            diagnostics.step("delay.clientTicks", () -> checkDelay(diagnostics, settings, "clientTicks"));
 
-                pending = context.computeOnClient(mc -> run("await delay.ticks(1000); fullBright.toggle();"));
-            }
-
-            diagnostics.step("level unload completes pending delay", () -> {
-                context.waitFor(mc -> pending.isDone(), 100);
-                Throwable cause = null;
-                try {
-                    pending.join();
-                } catch (CompletionException e) {
-                    cause = e.getCause();
-                }
-                diagnostics.record("cause", String.valueOf(cause));
-                if (!(cause instanceof LevelUnloadedException)) {
-                    throw new AssertionError("Expected LevelUnloadedException, got " + cause);
-                }
-            });
-        } finally {
-            context.runOnClient(mc -> settings.set(previous));
+            pending = context.computeOnClient(mc -> run("await delay.ticks(1000); fullBright.toggle();"));
         }
+
+        diagnostics.step("level unload completes pending delay", () -> {
+            context.waitFor(mc -> pending.isDone(), 100);
+            Throwable cause = null;
+            try {
+                pending.join();
+            } catch (CompletionException e) {
+                cause = e.getCause();
+            }
+            diagnostics.record("cause", String.valueOf(cause));
+            if (!(cause instanceof LevelUnloadedException)) {
+                throw new AssertionError("Expected LevelUnloadedException, got " + cause);
+            }
+        });
     }
 
     private void checkDelay(GameTestDiagnostics diagnostics, SettingHandle<FullBrightConfig> settings, String method) {

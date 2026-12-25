@@ -31,8 +31,7 @@ public class EntityEspTracerGameTest implements ClientGameTest {
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<EntityEspConfig> settings = EntityEsp.INSTANCE.getSettings();
-        EntityEspConfig previous = settings.get();
-        int renderDistance = context.computeOnClient(mc -> mc.options.renderDistance().get());
+        context.restoreAfterTest(settings);
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             TestServerConnection connection = world.getConnection();
             connection.waitForChunksRender();
@@ -70,9 +69,6 @@ public class EntityEspTracerGameTest implements ClientGameTest {
                 }
                 diagnostics.screenshot("close-far-plane");
             });
-        } finally {
-            settings.set(previous);
-            context.runOnClient(mc -> mc.options.renderDistance().set(renderDistance));
         }
     }
 

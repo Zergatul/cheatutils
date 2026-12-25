@@ -36,11 +36,11 @@ public class FlyHackGameTest implements ClientGameTest {
     public void runTest(ClientGameTestContext context) {
         var diagnostics = new GameTestDiagnostics(context, this);
         var settings = FlyHack.INSTANCE.getSettings();
-        var previous = settings.get();
+        context.restoreAfterTest(settings);
         var noFall = NoFall.INSTANCE.getSettings();
         var antiHunger = AntiHunger.INSTANCE.getSettings();
-        var previousNoFall = noFall.get();
-        var previousAntiHunger = antiHunger.get();
+        context.restoreAfterTest(noFall);
+        context.restoreAfterTest(antiHunger);
         var vanilla = FlyHackConfig.defaults().withEnabled(true)
                 .withBypassesEnabled(true).withAntiFlyInterval(5);
         try (var world = context.worldBuilder().create()) {
@@ -134,10 +134,6 @@ public class FlyHackGameTest implements ClientGameTest {
                     input.releaseKey(o -> o.keyUp);
                 }
             });
-        } finally {
-            settings.set(previous);
-            noFall.set(previousNoFall);
-            antiHunger.set(previousAntiHunger);
         }
     }
 

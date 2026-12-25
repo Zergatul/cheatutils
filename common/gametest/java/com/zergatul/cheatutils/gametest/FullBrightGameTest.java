@@ -28,7 +28,7 @@ public class FullBrightGameTest implements ClientGameTest {
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<FullBrightConfig> settings = FullBright.INSTANCE.getSettings();
-        FullBrightConfig previous = settings.get();
+        context.restoreAfterTest(settings);
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
@@ -62,8 +62,6 @@ public class FullBrightGameTest implements ClientGameTest {
                 check(context.computeOnClient(mc -> GameRenderer.getNightVisionScale(mc.player, 0)) == 1, "night vision scale");
                 check(context.computeOnClient(mc -> !mc.player.hasEffect(MobEffects.NIGHT_VISION)), "player got night vision effect");
             });
-        } finally {
-            context.runOnClient(mc -> settings.set(previous));
         }
     }
 

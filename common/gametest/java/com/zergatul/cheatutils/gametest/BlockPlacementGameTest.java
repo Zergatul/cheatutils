@@ -33,7 +33,7 @@ public class BlockPlacementGameTest implements ClientGameTest {
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<BlockAutomationConfig> settings = BlockAutomation.INSTANCE.getSettings();
-        BlockAutomationConfig previous = settings.get();
+        context.restoreAfterTest(settings);
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             TestServerConnection connection = world.getConnection();
             // in the air, so every clicked face is possible
@@ -47,7 +47,6 @@ public class BlockPlacementGameTest implements ClientGameTest {
                 diagnostics.step("Place " + state, () -> checkPlacement(context, world, target, state));
             }
         } finally {
-            settings.set(previous);
             context.runOnClient(mc -> BlockAutomation.INSTANCE.setScript(null));
         }
     }

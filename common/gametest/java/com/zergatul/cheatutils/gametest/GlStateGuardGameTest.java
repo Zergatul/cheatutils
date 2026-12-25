@@ -3,8 +3,6 @@ package com.zergatul.cheatutils.gametest;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.zergatul.cheatutils.collections.ImmutableList;
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.configs.ImmutableConfig;
-import com.zergatul.cheatutils.configs.SettingHandle;
 import com.zergatul.cheatutils.configs.modules.*;
 import com.zergatul.cheatutils.font.StylizedText;
 import com.zergatul.cheatutils.gametest.framework.ClientGameTest;
@@ -79,29 +77,20 @@ public class GlStateGuardGameTest implements ClientGameTest {
             handlersRegistered = true;
         }
 
-        List<Runnable> restore = List.of(
-                capture(EntityEsp.INSTANCE.getSettings()),
-                capture(BlockEsp.INSTANCE.getSettings()),
-                capture(LightLevel.INSTANCE.getSettings()),
-                capture(WorldMarkers.INSTANCE.getSettings()),
-                capture(StatusOverlay.INSTANCE.getSettings()),
-                capture(MiniMap.INSTANCE.getSettings()),
-                capture(ContainerSummary.INSTANCE.getSettings()),
-                capture(ShulkerTooltip.INSTANCE.getSettings()));
+        context.restoreAfterTest(EntityEsp.INSTANCE.getSettings());
+        context.restoreAfterTest(BlockEsp.INSTANCE.getSettings());
+        context.restoreAfterTest(LightLevel.INSTANCE.getSettings());
+        context.restoreAfterTest(WorldMarkers.INSTANCE.getSettings());
+        context.restoreAfterTest(StatusOverlay.INSTANCE.getSettings());
+        context.restoreAfterTest(MiniMap.INSTANCE.getSettings());
+        context.restoreAfterTest(ContainerSummary.INSTANCE.getSettings());
+        context.restoreAfterTest(ShulkerTooltip.INSTANCE.getSettings());
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             runInWorld(context, diagnostics, world);
         } finally {
-            context.runOnClient(mc -> {
-                restore.forEach(Runnable::run);
-                StatusOverlay.INSTANCE.setScript(null);
-            });
+            context.runOnClient(mc -> StatusOverlay.INSTANCE.setScript(null));
         }
-    }
-
-    private static <T extends ImmutableConfig> Runnable capture(SettingHandle<T> settings) {
-        T previous = settings.get();
-        return () -> settings.set(previous);
     }
 
     private static void registerScrambleHandlers() {

@@ -45,7 +45,7 @@ public class KillAuraGameTest implements ClientGameTest {
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<KillAuraConfig> settings = KillAura.INSTANCE.getSettings();
-        KillAuraConfig previous = settings.get();
+        context.restoreAfterTest(settings);
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             BlockPos origin = world.getServer().computeOnServer(server -> world.getConnection().getServerPlayer().blockPosition());
             diagnostics.record("origin", origin);
@@ -59,8 +59,6 @@ public class KillAuraGameTest implements ClientGameTest {
             }
 
             diagnostics.step("Attack with aim mode CONTINUOUS_VISIBLE", () -> checkVisibleRotation(context, world, diagnostics, origin));
-        } finally {
-            settings.set(previous);
         }
     }
 

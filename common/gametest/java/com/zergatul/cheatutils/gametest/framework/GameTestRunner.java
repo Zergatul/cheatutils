@@ -111,6 +111,7 @@ public final class GameTestRunner {
                 TestSingleplayerContext.leave(mc);
             }
             restoreOptions();
+            context.restoreSettings(); // some modules handle changes at the end of the next tick
             mc.setScreen(new TitleScreen());
             loop.tick();
         } catch (IOException e) {

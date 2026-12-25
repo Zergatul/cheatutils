@@ -24,7 +24,7 @@ public class HitboxSizeGameTest implements ClientGameTest {
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<HitboxSizeConfig> settings = HitboxSize.INSTANCE.getSettings();
-        HitboxSizeConfig previous = settings.get();
+        context.restoreAfterTest(settings);
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             TestServerConnection connection = world.getConnection();
             connection.waitForChunksRender();
@@ -61,7 +61,7 @@ public class HitboxSizeGameTest implements ClientGameTest {
                 if (!picked) {
                     throw new AssertionError("Enlarged hitbox was not picked");
                 }
-                settings.set(previous);
+                settings.set(HitboxSizeConfig.defaults());
                 context.waitTicks(2);
                 String restored = context.computeOnClient(mc -> String.valueOf(mc.hitResult.getType()));
                 diagnostics.record("restoredHit", restored);
@@ -69,8 +69,6 @@ public class HitboxSizeGameTest implements ClientGameTest {
                     throw new AssertionError("Disabled Hitbox Size should use the original hitbox");
                 }
             });
-        } finally {
-            settings.set(previous);
         }
     }
 }

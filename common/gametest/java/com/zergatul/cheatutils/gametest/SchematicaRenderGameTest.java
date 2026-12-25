@@ -32,7 +32,7 @@ public class SchematicaRenderGameTest implements ClientGameTest {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         diagnostics.record("sodium", LoaderBridge.INSTANCE.getEnvironment().hasMod("sodium"));
         SettingHandle<SchematicaConfig> settings = Schematica.INSTANCE.getSettings();
-        SchematicaConfig previous = settings.get();
+        context.restoreAfterTest(settings);
         SchematicaConfig enabled = SchematicaConfig.defaults()
                 .withEnabled(true)
                 .withShadeBlocks(false)
@@ -93,7 +93,6 @@ public class SchematicaRenderGameTest implements ClientGameTest {
                 }
             });
         } finally {
-            settings.set(previous);
             context.runOnClient(mc -> {
                 Schematica.INSTANCE.clear();
                 mc.options.hideGui = hideGui;

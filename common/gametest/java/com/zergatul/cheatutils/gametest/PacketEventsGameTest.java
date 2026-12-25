@@ -45,7 +45,7 @@ public class PacketEventsGameTest implements ClientGameTest {
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<NoFallConfig> noFall = NoFall.INSTANCE.getSettings();
-        NoFallConfig previous = noFall.get();
+        context.restoreAfterTest(noFall);
 
         try (TestSingleplayerContext world = context.worldBuilder().allowCommands().create()) {
             world.getConnection().waitForChunksRender();
@@ -56,7 +56,6 @@ public class PacketEventsGameTest implements ClientGameTest {
             context.runOnClient(mc -> {
                 levels = null;
                 cancel = false;
-                noFall.set(previous);
             });
         }
     }
