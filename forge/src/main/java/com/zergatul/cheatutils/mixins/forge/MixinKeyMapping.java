@@ -10,7 +10,7 @@ public abstract class MixinKeyMapping implements IForgeKeyMapping {
 
     @Override
     public boolean isConflictContextAndModifierActive() {
-        if (InvMove.INSTANCE.getSettings().get().enabled()) {
+        if (InvMove.INSTANCE.shouldIgnoreForgeKeyContext((KeyMapping) (Object) this)) {
             return true;
         } else {
             return IForgeKeyMapping.super.isConflictContextAndModifierActive();
