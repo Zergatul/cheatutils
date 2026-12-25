@@ -11,12 +11,12 @@ public final class TestSingleplayerContext implements AutoCloseable {
     private final TestServerContext server;
     private final TestServerConnection connection;
 
-    TestSingleplayerContext(Minecraft mc, ClientGameTestContext context, GameLoop loop, TestWorldSave save) {
+    TestSingleplayerContext(Minecraft mc, GameLoop loop, TestWorldSave save) {
         this.mc = mc;
         this.loop = loop;
         this.save = save;
         this.server = new TestServerContext(mc.getSingleplayerServer(), loop);
-        this.connection = new TestServerConnection(mc, context, loop, server);
+        this.connection = new TestServerConnection(mc, loop, server);
     }
 
     public TestWorldSave getWorldSave() {

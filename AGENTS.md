@@ -70,7 +70,7 @@ Worlds are stored in memory and never reach the disk. A closed world can be open
 
 The test runs on the client thread and time stands still until it asks for ticks. `waitTick()` runs one client tick with one rendered frame, delivers packets to the server, runs one server tick, and delivers packets back. The client handles them in the next tick. Nothing else advances the game, so tick counts are exact and there are no races between client and server.
 
-Ticks run as fast as possible, usually much faster than 20 per second. `Util.getMillis()` and `Util.getNanos()` advance by exactly 50 ms per tick, so toasts and vanilla animations are reproducible. `System.nanoTime()` still returns the real time: code which uses it sees very short ticks. Use `Util.getNanos()` for gameplay delays and animations, and `System.nanoTime()` for background threads, timeouts and performance measurements, because the test clock stands still between ticks. `waitFor` fails only after both its tick limit and 10 real seconds, so it is safe for HTTP requests and other threads.
+Ticks run as fast as possible, usually much faster than 20 per second. `Util.getMillis()` and `Util.getNanos()` advance by exactly 50 ms per tick, so toasts and vanilla animations are reproducible. `System.nanoTime()` still returns the real time: code which uses it sees very short ticks. Use `Util.getNanos()` for gameplay delays and animations, and `System.nanoTime()` for background threads, timeouts and performance measurements, because the test clock stands still between ticks. `waitFor(condition)` fails only after both 200 ticks and 10 real seconds, so it is safe for HTTP requests, chunk loading and other threads. `waitFor(condition, ticks)` fails after exactly this number of ticks: use it when the delay itself matters and only client and server ticks can change the condition.
 
 Each tick renders one frame with partial tick 1. Use `context.setFramesPerTick(4)` to check interpolation between ticks.
 
@@ -109,7 +109,7 @@ Check the loaded mod list in `logs/latest.log` to confirm the expected mods and 
 
 **Writing game tests**
 
-See `AutoToolGameTest` for world creation, input and rejoining, and `FreeCamGameTest` for diagnostics. The test itself runs on the client thread, but never use world state of the server directly: it belongs to another thread, use `world.getServer().computeOnServer`. Wait for observable conditions with `waitFor`. `pressKey` releases the key before the next tick, so it only works for click-based keys such as attack; for jump, movement and sneak use `holdKeyFor(key, 1)`. For actions that need server confirmation, wait for serverbound packets and assert the server's state separately from client prediction. Restore temporary settings when the test ends.
+See `AutoToolGameTest` for world creation, input and rejoining, and `FreeCamGameTest` for diagnostics. The test itself runs on the client thread, but never use world state of the server directly: it belongs to another thread, use `world.getServer().computeOnServer`. Wait for observable conditions with `waitFor`. `pressKey` releases the key before the next tick, so it only works for click-based keys such as attack; for jump, movement and sneak use `holdKeyFor(key, 1)`. Both run ticks, so the server has already handled packets sent by the action when they return. After actions that don't run ticks, such as `runOnClient` or a settings change, call `waitForServerboundPackets()`, which takes one tick. Assert the server's state separately from client prediction. Restore temporary settings when the test ends.
 
 Create `new GameTestDiagnostics(context, this)`. Wrap assertions and waits in `step(name, action)` **inside** the open world so failures can capture a snapshot and screenshot before disconnect. Use `log(message)`, `record(name, value)` for small JSON values, and `snapshot(name)` for player, camera, screen and crosshair state. Call `screenshot(name)` explicitly for visual checks. Wait for chunks to render first. Screenshots don't advance ticks.
 
@@ -118,7 +118,6 @@ To trace packet order, scope recording to the action and the wait for its effect
 ```java
 try (var _ = diagnostics.startPacketRecording()) {
     context.getInput().pressKey(options -> options.keyAttack);
-    world.getConnection().waitForServerboundPackets();
 }
 ```
 

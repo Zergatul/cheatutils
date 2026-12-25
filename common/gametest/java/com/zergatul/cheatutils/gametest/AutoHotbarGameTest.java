@@ -34,7 +34,6 @@ public class AutoHotbarGameTest implements ClientGameTest {
                 try (var recording = diagnostics.startPacketRecording()) {
                     settings.set(AutoHotbarConfig.defaults().withEnabled(true).withRefillSlot1(true));
                     context.waitFor(mc -> mc.player.getInventory().getItem(0).getCount() == 64);
-                    connection.waitForServerboundPackets();
                 }
                 world.getServer().runOnServer(server -> checkRefill(connection.getServerPlayer()));
                 context.runOnClient(mc -> checkRefill(mc.player));

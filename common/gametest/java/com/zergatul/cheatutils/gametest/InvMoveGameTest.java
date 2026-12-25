@@ -49,7 +49,6 @@ public class InvMoveGameTest implements ClientGameTest {
                 context.waitFor(mc -> mc.gui.screen() instanceof InventoryScreen);
                 Vec3 before = serverPos(world);
                 context.getInput().holdKeyFor(options -> options.keyUp, 20);
-                world.getConnection().waitForServerboundPackets();
                 double moved = serverPos(world).z - before.z;
                 diagnostics.record("moved-" + enabled, moved);
                 check(enabled ? moved > 2 : Math.abs(moved) < 0.01, "moved " + moved);
@@ -75,7 +74,6 @@ public class InvMoveGameTest implements ClientGameTest {
             boolean downInScreen = context.computeOnClient(mc -> mc.options.keyUp.isDown());
             Vec3 before = serverPos(world);
             context.waitTicks(10);
-            world.getConnection().waitForServerboundPackets();
             double moved = serverPos(world).z - before.z;
             context.getInput().releaseKey(options -> options.keyUp);
             context.waitTicks(2);

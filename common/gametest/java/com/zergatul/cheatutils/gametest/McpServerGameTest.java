@@ -281,7 +281,7 @@ public class McpServerGameTest implements ClientGameTest {
 
         // the client thread must keep ticking while the server waits for it
         CompletableFuture<HttpResponse<String>> future = client.sendAsync(httpRequest, HttpResponse.BodyHandlers.ofString());
-        context.waitFor(mc -> future.isDone(), 600);
+        context.waitFor(mc -> future.isDone());
         HttpResponse<String> response = future.join();
         check(response.statusCode() == 200, method + " status " + response.statusCode() + " " + response.body());
         JsonObject body = JsonParser.parseString(response.body()).getAsJsonObject();

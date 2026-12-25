@@ -70,7 +70,6 @@ public class AutoToolGameTest implements ClientGameTest {
         if (context.computeOnClient(mc -> mc.player.getMainHandItem().getItem()) != Items.DIAMOND_PICKAXE) {
             throw new AssertionError("Auto Tool did not select the pickaxe");
         }
-        connection.waitForServerboundPackets();
         if (world.getServer().computeOnServer(_ -> connection.getServerPlayer().getMainHandItem().getItem()) != Items.DIAMOND_PICKAXE) {
             throw new AssertionError("Server did not receive the tool change");
         }

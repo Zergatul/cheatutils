@@ -23,10 +23,11 @@ import java.util.function.BooleanSupplier;
 public final class GameLoop {
 
     // Ticks run as fast as possible, while HTTP requests, chunk compilation and other threads need real time.
-    private static final long MIN_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(10);
+    private static final long REAL_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(10);
 
     private static boolean active;
     private static int frameTicks;
+    private static float frameDeltaTicks;
     private static float framePartialTick = 1;
 
     private final Minecraft mc;
@@ -47,6 +48,11 @@ public final class GameLoop {
         return frameTicks;
     }
 
+    /** Time since previous frame, zero when the frame does not advance the clock. */
+    public static float getFrameDeltaTicks() {
+        return frameDeltaTicks;
+    }
+
     /** Partial tick 1 renders entities exactly where they are after the tick. */
     public static float getFramePartialTick() {
         return framePartialTick;
@@ -61,7 +67,7 @@ public final class GameLoop {
         for (int i = 1; i <= framesPerTick; i++) {
             framePartialTick = (float) i / framesPerTick;
             TestClock.advance(framesPerTick);
-            frame(i == 1 ? 1 : 0);
+            frame(i == 1 ? 1 : 0, 1f / framesPerTick);
         }
 
         IntegratedServer server = mc.getSingleplayerServer();
@@ -74,14 +80,15 @@ public final class GameLoop {
 
     /** Handles received packets and renders without advancing ticks. */
     void frame() {
-        frame(0);
+        frame(0, 0);
     }
 
-    private void frame(int ticks) {
+    private void frame(int ticks, float deltaTicks) {
         assertClientThread();
         ServerGate.throwIfCrashed();
         Watchdog.beat();
         frameTicks = ticks;
+        frameDeltaTicks = deltaTicks;
         MinecraftLoopAccessor accessor = (MinecraftLoopAccessor) mc;
         // pumpEvents keeps the window responsive, but drops real keyboard and mouse input
         RenderSystem.pumpEvents(accessor.getSdlEventHandler_Test());
@@ -104,12 +111,22 @@ public final class GameLoop {
         }
     }
 
-    int waitFor(BooleanSupplier condition, int timeout) {
+    /** Fails after the specified number of ticks. */
+    int waitForTicks(BooleanSupplier condition, int timeout) {
+        return waitFor(condition, timeout, 0);
+    }
+
+    /** Condition may depend on other threads: fails after both the specified number of ticks and 10 real seconds. */
+    int waitForAsync(BooleanSupplier condition, int minTimeout) {
+        return waitFor(condition, minTimeout, REAL_TIMEOUT_NANOS);
+    }
+
+    private int waitFor(BooleanSupplier condition, int timeout, long realTimeout) {
         assertClientThread();
         long start = System.nanoTime();
         int ticks = 0;
         while (!condition.getAsBoolean()) {
-            if (ticks >= timeout && System.nanoTime() - start >= MIN_TIMEOUT_NANOS) {
+            if (ticks >= timeout && System.nanoTime() - start >= realTimeout) {
                 throw new AssertionError("Condition is still false after " + ticks + " ticks");
             }
             tick();

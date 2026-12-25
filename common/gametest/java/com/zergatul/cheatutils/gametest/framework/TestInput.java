@@ -57,7 +57,10 @@ public final class TestInput {
         }
     }
 
-    /** Releases the key before the tick. Only for keys handled as clicks, use {@link #holdKeyFor} for the rest. */
+    /**
+     * Takes one tick, the server handles packets sent by the click in the same tick. Releases the key before the tick:
+     * only for keys handled as clicks, use {@link #holdKeyFor} for the rest.
+     */
     public void pressKey(Function<Options, KeyMapping> mapping) {
         pressKey(getKey(mapping));
     }
