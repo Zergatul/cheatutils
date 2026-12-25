@@ -56,7 +56,6 @@
     "common.MixinClientPacketListener",
     "common.MixinClientCommonPacketListenerImpl",
     "common.MixinConnection",
-    "common.MixinDeathScreen",
     "common.MixinEntity",
     "common.MixinEntityHitboxDebugRenderer",
     "common.MixinEntityRenderer",
