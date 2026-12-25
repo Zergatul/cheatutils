@@ -103,7 +103,7 @@ public class InventoryUtils {
         ItemStack sourceItemStack = fromSlot.get();
         ItemStack destItemStack = toSlot.get();
 
-        int stackSize = destItemStack.getMaxStackSize();
+        int stackSize = sourceItemStack.getMaxStackSize();
         if (destItemStack.getCount() >= stackSize) {
             return;
         }
@@ -120,15 +120,15 @@ public class InventoryUtils {
         int total = sourceItemStack.getCount() + destItemStack.getCount();
         if (total <= stackSize) {
             // click on destination
-            ItemStack newDestItemStack = destItemStack.copyWithCount(total);
+            ItemStack newDestItemStack = sourceItemStack.copyWithCount(total);
             sendPacket(toSlot, air, toSlot, newDestItemStack);
             toSlot.set(newDestItemStack);
         } else {
             int remainder = total - stackSize;
 
             // click on destination
-            ItemStack newDestItemStack = destItemStack.copyWithCount(stackSize);
-            ItemStack remainderItemStack = destItemStack.copyWithCount(remainder);
+            ItemStack newDestItemStack = sourceItemStack.copyWithCount(stackSize);
+            ItemStack remainderItemStack = sourceItemStack.copyWithCount(remainder);
             sendPacket(toSlot, remainderItemStack, toSlot, newDestItemStack);
             toSlot.set(newDestItemStack);
 
