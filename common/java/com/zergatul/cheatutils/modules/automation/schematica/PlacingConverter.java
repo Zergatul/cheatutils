@@ -30,7 +30,7 @@ public class PlacingConverter {
                 case "" -> IDENTITY;
                 default -> throw new IllegalStateException("Unknown transformation.");
             };
-            transform.mul(current);
+            transform.mulLocal(current); // apply after previous transformations
         }
 
         this.transform = new Matrix3i(transform);
