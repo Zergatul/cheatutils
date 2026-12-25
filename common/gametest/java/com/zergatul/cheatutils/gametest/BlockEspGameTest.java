@@ -11,10 +11,13 @@ import com.zergatul.cheatutils.gametest.framework.TestSingleplayerContext;
 import com.zergatul.cheatutils.gametest.utility.GameTestDiagnostics;
 import com.zergatul.cheatutils.modules.esp.block.BlockEsp;
 import com.zergatul.cheatutils.modules.esp.block.BlockFinder;
+import com.zergatul.cheatutils.modules.esp.block.BlockGroupKey;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -63,6 +66,25 @@ public class BlockEspGameTest implements ClientGameTest {
             diagnostics.record("first-scan-ms", (System.nanoTime() - start) / 1_000_000);
         });
 
+        diagnostics.step("script can enable an outline beyond the default range", () -> {
+            BlockEspEntry scripted = diamondEntry.withMaxDistance(1).withBoundingBoxMaxDistance(3.75).withScriptEnabled(true);
+            BlockGroupKey key = new BlockGroupKey(scripted.blocks());
+            List<BlockPos> visited = new ArrayList<>();
+            BlockEspConfig original = settings.get();
+            try {
+                settings.set(original.withEntries(ImmutableList.from(scripted)));
+                BlockEsp.INSTANCE.setScript(key, (pos, event) -> {
+                    visited.add(new BlockPos(pos.getX(), pos.getY(), pos.getZ()));
+                    event.setOutlineStatus(true);
+                });
+                context.waitTick();
+                check(visited.equals(List.of(diamonds[0])), "unexpected script positions " + visited);
+            } finally {
+                BlockEsp.INSTANCE.setScript(key, null);
+                settings.set(original);
+            }
+        });
+
         diagnostics.step("second entry scans only its blocks", () -> {
             context.runOnClient(mc -> settings.update(c -> c.withEntries(c.entries().add(goldEntry))));
             waitForExactly(context, Blocks.GOLD_BLOCK, gold);
@@ -80,32 +102,37 @@ public class BlockEspGameTest implements ClientGameTest {
             waitForExactly(context, Blocks.DIAMOND_BLOCK, diamonds);
         });
 
-        // positions that only a full rescan removes
-        BlockPos staleDiamond = feet.offset(7, 0, 7);
-        BlockPos staleGold = feet.offset(-7, 0, 7);
+        // Clearing the blacklist permits future discoveries but doesn't put these
+        // positions back. Only a full scan should rediscover both of them.
+        diagnostics.step("blacklist removes existing positions", () -> {
+            BlockFinder.INSTANCE.addBlackList(diamonds[0]);
+            BlockFinder.INSTANCE.addBlackList(gold);
+            try {
+                waitForExactly(context, Blocks.DIAMOND_BLOCK, diamonds[1], diamonds[2]);
+                waitForExactly(context, Blocks.GOLD_BLOCK);
+            } finally {
+                BlockFinder.INSTANCE.clearBlackList();
+            }
+        });
 
         BlockPos emerald = feet.offset(-4, 0, 2);
         diagnostics.step("changing entry blocks scans only added blocks", () -> {
             setBlock(world, emerald, "emerald_block");
             world.getConnection().waitForClientboundPackets();
-            context.runOnClient(mc -> {
-                BlockFinder.INSTANCE.getPositons(Blocks.DIAMOND_BLOCK).add(staleDiamond);
-                BlockFinder.INSTANCE.getPositons(Blocks.GOLD_BLOCK).add(staleGold);
-                settings.update(c -> c.withEntries(c.entries().replaceFirst(
-                        e -> e.equals(diamondEntry),
-                        e -> e.withBlocks(e.blocks().add(Blocks.EMERALD_BLOCK)))));
-            });
+            context.runOnClient(mc -> settings.update(c -> c.withEntries(c.entries().replaceFirst(
+                    e -> e.equals(diamondEntry),
+                    e -> e.withBlocks(e.blocks().add(Blocks.EMERALD_BLOCK))))));
             waitForExactly(context, Blocks.EMERALD_BLOCK, emerald);
-            waitForExactly(context, Blocks.DIAMOND_BLOCK, diamonds[0], diamonds[1], diamonds[2], staleDiamond);
-            waitForExactly(context, Blocks.GOLD_BLOCK, gold, staleGold);
+            waitForExactly(context, Blocks.DIAMOND_BLOCK, diamonds[1], diamonds[2]);
+            waitForExactly(context, Blocks.GOLD_BLOCK);
         });
 
         diagnostics.step("removing a block from an entry keeps the others", () -> {
             context.runOnClient(mc -> settings.update(c -> c.withEntries(c.entries().replaceFirst(
                     e -> e.blocks().contains(Blocks.EMERALD_BLOCK),
                     e -> diamondEntry))));
-            context.waitFor(mc -> BlockFinder.INSTANCE.getPositons(Blocks.EMERALD_BLOCK) == null);
-            waitForExactly(context, Blocks.DIAMOND_BLOCK, diamonds[0], diamonds[1], diamonds[2], staleDiamond);
+            context.waitFor(mc -> BlockFinder.INSTANCE.getSnapshot().get(Blocks.EMERALD_BLOCK) == null);
+            waitForExactly(context, Blocks.DIAMOND_BLOCK, diamonds[1], diamonds[2]);
         });
 
         diagnostics.step("rescan finds blocks again", () -> {
@@ -131,11 +158,11 @@ public class BlockEspGameTest implements ClientGameTest {
         BlockPos otherGold = gold.above();
         diagnostics.step("removing an entry forgets its blocks", () -> {
             context.runOnClient(mc -> settings.update(c -> c.withEntries(c.entries().remove(goldEntry))));
-            context.waitFor(mc -> BlockFinder.INSTANCE.getPositons(Blocks.GOLD_BLOCK) == null);
+            context.waitFor(mc -> BlockFinder.INSTANCE.getSnapshot().get(Blocks.GOLD_BLOCK) == null);
             setBlock(world, otherGold, "gold_block");
             setBlock(world, placed, "diamond_block");
             waitForExactly(context, Blocks.DIAMOND_BLOCK, diamonds[0], diamonds[1], diamonds[2], placed);
-            check(BlockFinder.INSTANCE.getPositons(Blocks.GOLD_BLOCK) == null, "gold is tracked again");
+            check(BlockFinder.INSTANCE.getSnapshot().get(Blocks.GOLD_BLOCK) == null, "gold is tracked again");
         });
 
         diagnostics.step("adding an entry again respects the blacklist", () -> {
@@ -144,10 +171,10 @@ public class BlockEspGameTest implements ClientGameTest {
                 context.runOnClient(mc -> settings.update(c -> c.withEntries(c.entries().add(goldEntry))));
                 // The scan visits the blacklisted block first in the same column.
                 context.waitFor(mc -> {
-                    Set<BlockPos> found = BlockFinder.INSTANCE.getPositons(Blocks.GOLD_BLOCK);
+                    var found = BlockFinder.INSTANCE.getSnapshot().get(Blocks.GOLD_BLOCK);
                     return found != null && found.contains(otherGold);
                 });
-                check(!BlockFinder.INSTANCE.getPositons(Blocks.GOLD_BLOCK).contains(gold), "blacklisted gold is back");
+                check(!BlockFinder.INSTANCE.getSnapshot().get(Blocks.GOLD_BLOCK).contains(gold), "blacklisted gold is back");
             } finally {
                 context.runOnClient(mc -> BlockFinder.INSTANCE.clearBlackList());
             }
@@ -157,8 +184,8 @@ public class BlockEspGameTest implements ClientGameTest {
     private static void waitForExactly(ClientGameTestContext context, Block block, BlockPos... expected) {
         Set<BlockPos> expectedSet = Set.of(expected);
         context.waitFor(mc -> {
-            Set<BlockPos> found = BlockFinder.INSTANCE.getPositons(block);
-            return found != null && found.equals(expectedSet);
+            var found = BlockFinder.INSTANCE.getSnapshot().get(block);
+            return found != null && found.size() == expectedSet.size() && expectedSet.stream().allMatch(found::contains);
         });
     }
 

@@ -22,6 +22,7 @@ import com.zergatul.cheatutils.scripting.modules.BlockEspEvent;
 import com.zergatul.cheatutils.scripting.types.BlockPosWrapper;
 import com.zergatul.cheatutils.utils.ColorUtils;
 import com.zergatul.cheatutils.web.WebApiRegistry;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
@@ -39,9 +40,9 @@ public class BlockEsp {
 
     private final SettingHandle<BlockEspConfig> settings = Settings.get(BlockEspConfig.class);
     private final List<CustomBlockPosEntry> customEntries = new ArrayList<>();
-    private final List<BlockPos> bbList = new ArrayList<>();
-    private final List<BlockPos> tracerList = new ArrayList<>();
-    private final List<BlockPos> overlayList = new ArrayList<>();
+    private final LongArrayList bbList = new LongArrayList();
+    private final LongArrayList tracerList = new LongArrayList();
+    private final LongArrayList overlayList = new LongArrayList();
     private final Map<Block, ScriptActivation<BlockEspConsumer>> scripts = new IdentityHashMap<>(); // client thread
 
     private boolean enabled = true;
@@ -160,6 +161,7 @@ public class BlockEsp {
             return;
         }
 
+        Map<Block, BlockPositions> snapshot = BlockFinder.INSTANCE.getSnapshot();
         Vec3 playerPos = event.getPlayerPos();
         double playerX = playerPos.x;
         double playerY = playerPos.y;
@@ -183,68 +185,44 @@ public class BlockEsp {
             overlayList.clear();
 
             for (Block block : config.blocks()) {
+                BlockPositions positions = snapshot.get(block);
+                if (positions == null || positions.size() == 0) {
+                    continue;
+                }
+
                 ScriptActivation<BlockEspConsumer> script = scripts.get(block);
                 if (config.scriptEnabled() && script != null && script.isActive()) {
+                    // Scripts can enable any visual, including ones disabled in the config.
                     BlockScriptResult result = new BlockScriptResult();
                     BlockEspEvent blockEspEvent = new BlockEspEvent(result);
-                    Set<BlockPos> positions = BlockFinder.INSTANCE.getPositons(block);
-                    if (positions == null) {
-                        continue;
-                    }
-                    for (BlockPos pos : positions) {
-                        double dx = pos.getX() - playerX;
-                        double dy = pos.getY() - playerY;
-                        double dz = pos.getZ() - playerZ;
-                        double distanceSqr = dx * dx + dy * dy + dz * dz;
-
-                        if (distanceSqr >= boundingBoxMaxDistanceSqr && distanceSqr >= tracerMaxDistanceSqr && distanceSqr >= overlayMaxDistanceSqr) {
-                            continue;
-                        }
-
-                        result.reset();
-                        if (!script.run("block rendering", () -> script.program.accept(new BlockPosWrapper(pos), blockEspEvent))) {
-                            // Discard partial scripted output; normal configured visuals resume next frame.
-                            bbList.clear();
-                            tracerList.clear();
-                            overlayList.clear();
-                            break;
-                        }
-
-                        if (distanceSqr < boundingBoxMaxDistanceSqr && result.shouldDrawOutline(config.drawBoundingBox())) {
-                            bbList.add(pos);
-                        }
-
-                        if (distanceSqr < tracerMaxDistanceSqr && result.shouldDrawTracer(config.drawTracers())) {
-                            tracerList.add(pos);
-                        }
-
-                        if (distanceSqr < overlayMaxDistanceSqr && result.shouldDrawOverlay(config.drawOverlay())) {
-                            overlayList.add(pos);
-                        }
-                    }
-                } else {
-                    Set<BlockPos> positions = BlockFinder.INSTANCE.getPositons(block);
-                    if (positions == null) {
-                        continue;
-                    }
-                    for (BlockPos pos : positions) {
-                        double dx = pos.getX() - playerX;
-                        double dy = pos.getY() - playerY;
-                        double dz = pos.getZ() - playerZ;
-                        double distanceSqr = dx * dx + dy * dy + dz * dz;
-
-                        if (config.drawBoundingBox() && distanceSqr < boundingBoxMaxDistanceSqr) {
-                            bbList.add(pos);
-                        }
-
-                        if (config.drawTracers() && distanceSqr < tracerMaxDistanceSqr) {
-                            tracerList.add(pos);
-                        }
-
-                        if (config.drawOverlay() && distanceSqr < overlayMaxDistanceSqr) {
-                            overlayList.add(pos);
-                        }
-                    }
+                    positions.visit(new BlockRange(playerX, playerY, playerZ,
+                            boundingBoxMaxDistanceSqr, tracerMaxDistanceSqr, overlayMaxDistanceSqr,
+                            (x, y, z, visuals) -> {
+                                result.reset();
+                                if (!script.run("block rendering", () -> script.program.accept(new BlockPosWrapper(x, y, z), blockEspEvent))) {
+                                    // Discard partial scripted output; normal configured visuals resume next frame.
+                                    bbList.clear();
+                                    tracerList.clear();
+                                    overlayList.clear();
+                                    return false;
+                                }
+                                if (!result.shouldDrawOutline(config.drawBoundingBox())) {
+                                    visuals &= ~BlockRange.OUTLINE;
+                                }
+                                if (!result.shouldDrawTracer(config.drawTracers())) {
+                                    visuals &= ~BlockRange.TRACER;
+                                }
+                                if (!result.shouldDrawOverlay(config.drawOverlay())) {
+                                    visuals &= ~BlockRange.OVERLAY;
+                                }
+                                return collect(x, y, z, visuals);
+                            }));
+                } else if (config.drawBoundingBox() || config.drawTracers() || config.drawOverlay()) {
+                    positions.visit(new BlockRange(playerX, playerY, playerZ,
+                            config.drawBoundingBox() ? boundingBoxMaxDistanceSqr : 0,
+                            config.drawTracers() ? tracerMaxDistanceSqr : 0,
+                            config.drawOverlay() ? overlayMaxDistanceSqr : 0,
+                            this::collect));
                 }
             }
 
@@ -262,6 +240,20 @@ public class BlockEsp {
         }
     }
 
+    private boolean collect(int x, int y, int z, int visuals) {
+        long pos = BlockPos.asLong(x, y, z);
+        if ((visuals & BlockRange.OUTLINE) != 0) {
+            bbList.add(pos);
+        }
+        if ((visuals & BlockRange.TRACER) != 0) {
+            tracerList.add(pos);
+        }
+        if ((visuals & BlockRange.OVERLAY) != 0) {
+            overlayList.add(pos);
+        }
+        return true;
+    }
+
     private void renderBoundingBoxes(GroupLineRenderer lineRenderer, GroupThickLineRenderer thickLineRenderer, float width, Color color, RenderWorldLastEvent event) {
         CuboidRenderer renderer;
         if (width == 1) {
@@ -272,10 +264,11 @@ public class BlockEsp {
             renderer = thickLineRenderer;
         }
 
-        for (BlockPos pos : bbList) {
-            double x = pos.getX();
-            double y = pos.getY();
-            double z = pos.getZ();
+        for (int i = 0; i < bbList.size(); i++) {
+            long pos = bbList.getLong(i);
+            double x = BlockPos.getX(pos);
+            double y = BlockPos.getY(pos);
+            double z = BlockPos.getZ(pos);
             renderer.cuboid(x, y, z, x + 1, y + 1, z + 1);
         }
 
@@ -301,10 +294,11 @@ public class BlockEsp {
             renderer = thickLineRenderer;
         }
 
-        for (BlockPos pos : tracerList) {
+        for (int i = 0; i < tracerList.size(); i++) {
+            long pos = tracerList.getLong(i);
             renderer.line(
                     tracerX, tracerY, tracerZ,
-                    pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+                    BlockPos.getX(pos) + 0.5, BlockPos.getY(pos) + 0.5, BlockPos.getZ(pos) + 0.5);
         }
 
         if (width == 1) {
@@ -316,8 +310,8 @@ public class BlockEsp {
 
     private void renderOverlay(BlockOverlayRenderer renderer, Color color, RenderWorldLastEvent event) {
         renderer.begin(event);
-        for (BlockPos pos : overlayList) {
-            renderOverlay(renderer, pos);
+        for (int i = 0; i < overlayList.size(); i++) {
+            renderOverlay(renderer, overlayList.getLong(i));
         }
         renderer.end(
                 color.getRed() / 255f,
@@ -326,10 +320,10 @@ public class BlockEsp {
                 color.getAlpha() / 255f);
     }
 
-    private void renderOverlay(BlockOverlayRenderer renderer, BlockPos pos) {
-        int x1 = pos.getX();
-        int y1 = pos.getY();
-        int z1 = pos.getZ();
+    private void renderOverlay(BlockOverlayRenderer renderer, long pos) {
+        int x1 = BlockPos.getX(pos);
+        int y1 = BlockPos.getY(pos);
+        int z1 = BlockPos.getZ(pos);
         int x2 = x1 + 1;
         int y2 = y1 + 1;
         int z2 = z1 + 1;

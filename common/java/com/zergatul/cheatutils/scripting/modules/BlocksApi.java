@@ -5,6 +5,7 @@ import com.zergatul.cheatutils.common.RegistryExtensions;
 import com.zergatul.cheatutils.configs.modules.BlockEspEntry;
 import com.zergatul.cheatutils.modules.esp.block.BlockEsp;
 import com.zergatul.cheatutils.modules.esp.block.BlockFinder;
+import com.zergatul.cheatutils.modules.esp.block.BlockPositions;
 import com.zergatul.cheatutils.scripting.ApiType;
 import com.zergatul.cheatutils.scripting.ApiVisibility;
 import com.zergatul.cheatutils.scripting.types.BlockPosWrapper;
@@ -16,7 +17,7 @@ import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
 
 import java.awt.*;
-import java.util.Set;
+import java.util.Map;
 import java.util.function.UnaryOperator;
 
 @SuppressWarnings("unused")
@@ -122,9 +123,10 @@ public class BlocksApi {
             return 0;
         }
 
+        Map<Block, BlockPositions> snapshot = BlockFinder.INSTANCE.getSnapshot();
         int total = 0;
         for (Block b : entry.blocks()) {
-            Set<BlockPos> positions = BlockFinder.INSTANCE.getPositons(b);
+            BlockPositions positions = snapshot.get(b);
             if (positions != null) {
                 total += positions.size();
             }
@@ -134,7 +136,7 @@ public class BlocksApi {
     }
 
     @MethodDescription("""
-            Removes block from Block ESP and prevents future Block ESP at this coordinates.
+            Queues removal from Block ESP and prevents future matches at these coordinates.
             Black list is not persistent and it is cleared when you restart Minecraft.
             """)
     public void addBlackList(BlockPosWrapper pos) {
@@ -150,7 +152,7 @@ public class BlocksApi {
     }
 
     @MethodDescription("""
-            Clears black list with block coordinates. This action does not re-add blocks that match Block ESP conditions at these coordinates.
+            Queues clearing the blacklist. Previously removed positions stay hidden until rediscovered.
             """)
     public void clearBlackList() {
         BlockFinder.INSTANCE.clearBlackList();
