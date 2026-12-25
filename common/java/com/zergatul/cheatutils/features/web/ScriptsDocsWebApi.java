@@ -64,10 +64,7 @@ public class ScriptsDocsWebApi extends WebApiBase {
 
         Field[] fields = clazz.getDeclaredFields();
         Arrays.stream(fields).filter(f -> Modifier.isPublic(f.getModifiers())).sorted(Comparator.comparing(Field::getName)).forEach(field -> {
-            getFields(field.getType(), true).forEach(f -> {
-                String prefixInner = prefix + "." + field.getName() + "." + f.getName();
-                refs.addAll(generateChildRefs(prefixInner, f.getType(), types));
-            });
+            refs.addAll(generateChildRefs(prefix + "." + field.getName(), field.getType(), types));
         });
 
         return refs;
