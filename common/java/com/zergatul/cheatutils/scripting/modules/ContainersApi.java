@@ -77,7 +77,8 @@ public class ContainersApi {
         if (menu == null) {
             return false;
         }
-        return menu.isValidSlotIndex(index);
+        // vanilla menu.isValidSlotIndex allows negative values
+        return 0 <= index && index < menu.slots.size();
     }
 
     @MethodDescription("""
