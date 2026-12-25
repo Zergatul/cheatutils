@@ -14,6 +14,7 @@ import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.InteractionHand;
@@ -24,6 +25,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -31,6 +33,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -43,12 +46,12 @@ public class AutoBucket implements Module {
 
     private final SettingHandle<AutoBucketConfig> settings = Settings.get(AutoBucketConfig.class);
     private final Minecraft mc = Minecraft.getInstance();
-    private final NoFallMethod[] methods = new NoFallMethod[] {
+    private final NoFallMethod[] methods = new NoFallMethod[] { // sorted by fall damage multiplier, best first
             new WaterBucketMethod(),
             new PowderSnowMethod(),
             new SlimeBlockMethod(),
-            new HoneyBlockMethod(),
             new CobwebBlockMethod(),
+            new HoneyBlockMethod(),
             new HayBlockMethod(),
     };
     private NoFallMethod currentMethod;
@@ -91,17 +94,17 @@ public class AutoBucket implements Module {
             return;
         }
 
-        BlockPos collisionPos = predictCollisionBlockPos();
-        if (collisionPos == null) {
+        Landing landing = predictLanding();
+        if (landing == null) {
             return;
         }
 
-        NoFallMethod method = chooseMethod(mc.level, config);
+        NoFallMethod method = chooseMethod(mc.level, config, landing.fallDamageMultiplier());
         if (method == null) {
             return;
         }
 
-        BlockPos appliedPos = method.tryApply(mc, collisionPos, config);
+        BlockPos appliedPos = method.tryApply(mc, landing.pos(), config);
         if (appliedPos == null) {
             return;
         }
@@ -131,11 +134,14 @@ public class AutoBucket implements Module {
         }
     }
 
-    private NoFallMethod chooseMethod(ClientLevel level, AutoBucketConfig config) {
+    private NoFallMethod chooseMethod(ClientLevel level, AutoBucketConfig config, float landingMultiplier) {
         assert mc.player != null;
 
         Inventory inventory = mc.player.getInventory();
         for (NoFallMethod method : methods) {
+            if (getFallDamageMultiplier(method.getBlock()) >= landingMultiplier) {
+                continue; // not better than the block we are going to land on
+            }
             for (int i = 0; i < 9; i++) {
                 if (method.isEnabled(config) && method.match(inventory.getItem(i)) && method.checkLevel(level)) {
                     inventory.setSelectedSlot(i);
@@ -147,23 +153,22 @@ public class AutoBucket implements Module {
         return null;
     }
 
-    private boolean isOkToFallOn(BlockState state) {
-        if (state.getBlock() == Blocks.SLIME_BLOCK) {
-            return true;
+    /**
+     * Part of the fall damage player receives when landing on the block.
+     * Values are from {@code Block.fallOn} overrides, or 0 if block resets fall distance.
+     */
+    private static float getFallDamageMultiplier(Block block) {
+        if (block == Blocks.WATER || block == Blocks.POWDER_SNOW || block == Blocks.COBWEB || block == Blocks.SLIME_BLOCK) {
+            return 0;
         }
-        if (state.getBlock() == Blocks.COBWEB) {
-            return true;
+        if (block == Blocks.HONEY_BLOCK || block == Blocks.HAY_BLOCK) {
+            return 0.2f;
         }
-        if (state.getBlock() == Blocks.WATER) {
-            return true;
-        }
-        if (state.getBlock() == Blocks.POWDER_SNOW) {
-            return true;
-        }
-        return false;
+        return 1;
     }
 
-    private BlockPos predictCollisionBlockPos() {
+    /** Returns null if player is not going to land soon, or if there will be no fall damage */
+    private @Nullable Landing predictLanding() {
         assert mc.level != null;
         assert mc.player != null;
 
@@ -177,13 +182,29 @@ public class AutoBucket implements Module {
         double px = mc.player.getX();
         double px1 = px - hw;
         double px2 = px + hw;
-        double py = mc.player.getY() - 0.2; // from entity.getOnPosLegacy
+        double legacyOffset = 0.2; // from entity.getOnPosLegacy
+        double py = mc.player.getY() - legacyOffset;
         double pz = mc.player.getZ();
         double pz1 = pz - hw;
         double pz2 = pz + hw;
         Set<BlockPos> checked = new HashSet<>();
         List<Long> covered = new ArrayList<>(); // covered XZ by negate fall dmg block
         EntityDimensions dimensions = mc.player.getDimensions(mc.player.getPose());
+
+        // player can already be inside of the block which resets fall distance
+        int feetY = Mth.floor(mc.player.getY());
+        for (int x : new int[] { Mth.floor(px1 + 1e-4), Mth.floor(px2 - 1e-4) }) {
+            for (int z : new int[] { Mth.floor(pz1 + 1e-4), Mth.floor(pz2 - 1e-4) }) {
+                BlockPos pos = new BlockPos(x, feetY, z);
+                BlockState state = mc.level.getBlockState(pos);
+                if (state.is(Blocks.POWDER_SNOW) && !pos.equals(mc.player.blockPosition())) {
+                    continue; // touching it is not enough, center of the player should be inside
+                }
+                if (getFallDamageMultiplier(state.getBlock()) == 0 && state.getCollisionShape(mc.level, pos).isEmpty()) {
+                    return null;
+                }
+            }
+        }
 
         for (int i = 0; i < steps; i++) {
             px += speedPerStep.x;
@@ -206,6 +227,7 @@ public class AutoBucket implements Module {
                     new BlockPos(bx2, by, bz2),
                     new BlockPos(bx2, by, bz1)
             };
+            Landing landing = null; // on a block which reduces fall damage
             for (BlockPos pos : positions) {
                 if (!checked.contains(pos)) {
                     checked.add(pos);
@@ -214,19 +236,35 @@ public class AutoBucket implements Module {
                         continue;
                     }
                     BlockState state = mc.level.getBlockState(pos);
-                    if (isOkToFallOn(state)) {
-                        covered.add(coveredXZ);
-                        continue;
-                    }
+                    float damageMultiplier = getFallDamageMultiplier(state.getBlock());
 
                     // TODO: check if it already waterlogged?
                     VoxelShape shape = state.getCollisionShape(mc.level, pos);
-                    if (!shape.isEmpty()) {
-                        if (VoxelShapeUtils.intersects(pos, shape, dimensions.makeBoundingBox(px, py, pz))) {
-                            return pos;
+                    if (shape.isEmpty()) {
+                        if (damageMultiplier == 0) {
+                            covered.add(coveredXZ);
                         }
+                        continue;
+                    }
+
+                    if (!VoxelShapeUtils.intersects(pos, shape, dimensions.makeBoundingBox(px, py, pz))) {
+                        checked.remove(pos); // player can reach it on the next steps, for example if block is not full height
+                        continue;
+                    }
+                    if (damageMultiplier == 1) {
+                        return new Landing(pos, damageMultiplier);
+                    }
+
+                    // such block helps only if player lands on top of it, not when player falls along its side
+                    double feet = py - speedPerStep.y + legacyOffset; // before this step
+                    boolean fromTop = feet >= pos.getY() + shape.max(Direction.Axis.Y);
+                    if (fromTop && (landing == null || damageMultiplier > landing.fallDamageMultiplier())) {
+                        landing = new Landing(pos, damageMultiplier);
                     }
                 }
+            }
+            if (landing != null) {
+                return landing.fallDamageMultiplier() == 0 ? null : landing;
             }
         }
 
@@ -273,7 +311,10 @@ public class AutoBucket implements Module {
         return ((long) pos.getX() << 32) | (pos.getZ() & 0xFFFFFFFFL);
     }
 
+    private record Landing(BlockPos pos, float fallDamageMultiplier) {}
+
     private interface NoFallMethod {
+        Block getBlock();
         boolean isEnabled(AutoBucketConfig config);
         boolean match(ItemStack stack);
         boolean checkLevel(Level level);
@@ -283,6 +324,11 @@ public class AutoBucket implements Module {
     }
 
     private static class WaterBucketMethod implements NoFallMethod {
+
+        @Override
+        public Block getBlock() {
+            return Blocks.WATER;
+        }
 
         @Override
         public boolean isEnabled(AutoBucketConfig config) {
@@ -360,6 +406,11 @@ public class AutoBucket implements Module {
     private static class PowderSnowMethod implements NoFallMethod {
 
         @Override
+        public Block getBlock() {
+            return Blocks.POWDER_SNOW;
+        }
+
+        @Override
         public boolean isEnabled(AutoBucketConfig config) {
             return config.usePowderSnowBucket();
         }
@@ -433,6 +484,11 @@ public class AutoBucket implements Module {
         protected abstract BlockItem getItem();
 
         @Override
+        public Block getBlock() {
+            return getItem().getBlock();
+        }
+
+        @Override
         public boolean match(ItemStack stack) {
             return stack.is(getItem());
         }
@@ -475,7 +531,7 @@ public class AutoBucket implements Module {
 
         @Override
         public boolean blockUpdateMatch(BlockState state) {
-            return state.is(getItem().getBlock());
+            return state.is(getBlock());
         }
 
         @Override
