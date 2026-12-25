@@ -15,21 +15,19 @@ public final class TestWorldSave {
     private static int counter;
 
     private final Minecraft mc;
-    private final ClientGameTestContext context;
     private final GameLoop loop;
     private final String id;
 
-    private TestWorldSave(Minecraft mc, ClientGameTestContext context, GameLoop loop) {
+    private TestWorldSave(Minecraft mc, GameLoop loop) {
         this.mc = mc;
-        this.context = context;
         this.loop = loop;
         this.id = "world" + ++counter;
     }
 
-    static TestWorldSave create(Minecraft mc, ClientGameTestContext context, GameLoop loop) {
+    static TestWorldSave create(Minecraft mc, GameLoop loop) {
         loop.assertClientThread();
         assertNoWorld(mc);
-        return new TestWorldSave(mc, context, loop);
+        return new TestWorldSave(mc, loop);
     }
 
     /** Opens saved world again, the same way as from the world selection screen. */
@@ -47,8 +45,8 @@ public final class TestWorldSave {
     }
 
     TestSingleplayerContext join() {
-        loop.waitFor(() -> mc.level != null && mc.player != null && !(mc.screen instanceof LevelLoadingScreen) && !(mc.screen instanceof ReceivingLevelScreen), LOAD_TIMEOUT);
-        return new TestSingleplayerContext(mc, context, loop, this);
+        loop.waitForAsync(() -> mc.level != null && mc.player != null && !(mc.screen instanceof LevelLoadingScreen) && !(mc.screen instanceof ReceivingLevelScreen), LOAD_TIMEOUT);
+        return new TestSingleplayerContext(mc, loop, this);
     }
 
     private static void assertNoWorld(Minecraft mc) {

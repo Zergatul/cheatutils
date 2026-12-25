@@ -1,5 +1,6 @@
 package com.zergatul.cheatutils.gametest;
 
+import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.gametest.framework.ClientGameTest;
 import com.zergatul.cheatutils.gametest.framework.ClientGameTestContext;
 import com.zergatul.cheatutils.gametest.framework.TestSingleplayerContext;
@@ -14,6 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.level.storage.LevelResource;
@@ -24,12 +26,15 @@ import java.io.UncheckedIOException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.stream.Stream;
 
-/** Other tests rely on these guarantees: exact ticks, packets delivered within the tick, worlds only in memory. */
+/** Other tests rely on these guarantees: exact ticks and frames, packets delivered within the tick, worlds only in memory. */
 public class FrameworkGameTest implements ClientGameTest {
 
-    private static final int TICKS = 200;
+    /** Accessed on the client thread */
+    private List<Frame> frames;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -38,6 +43,9 @@ public class FrameworkGameTest implements ClientGameTest {
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
             diagnostics.step("client and server run the same number of ticks", () -> checkTicks(context, world));
+            diagnostics.step("wait stops at the tick limit", () -> checkWaitLimit(context, world));
+            diagnostics.step("frames divide the tick", () -> checkFrames(context, world, diagnostics));
+            diagnostics.step("client receives packets in the next tick", () -> checkClientboundPackets(context, world));
             diagnostics.step("server receives movement in the same tick", () -> checkMovement(context, world));
         }
 
@@ -76,24 +84,65 @@ public class FrameworkGameTest implements ClientGameTest {
                 checkStorage(context, world);
             });
         }
+
+        // the runner should clean this up, see FrameworkIsolationGameTest
+        context.setFramesPerTick(4);
+        context.getInput().holdKey(options -> options.keyUp);
+        context.runOnClient(mc -> mc.options.fov().set(100));
     }
 
     private static void checkTicks(ClientGameTestContext context, TestSingleplayerContext world) {
-        int client = context.computeOnClient(mc -> mc.player.tickCount);
-        int server = world.getServer().computeOnServer(MinecraftServer::getTickCount);
-        long time = Util.getMillis();
-        context.waitTicks(TICKS);
-        assertEquals("client ticks", TICKS, context.computeOnClient(mc -> mc.player.tickCount) - client);
-        assertEquals("server ticks", TICKS, world.getServer().computeOnServer(MinecraftServer::getTickCount) - server);
-        assertEquals("milliseconds", TICKS * 50, Util.getMillis() - time);
+        assertTicks(context, world, 200, () -> context.waitTicks(200));
+        assertTicks(context, world, 1, () -> context.getInput().pressKey(options -> options.keyHotbarSlots[0]));
+        assertTicks(context, world, 1, () -> world.getConnection().waitForServerboundPackets());
+        assertTicks(context, world, 1, () -> world.getConnection().waitForClientboundPackets());
 
         // the server must not tick on its own
-        try {
-            Thread.sleep(200);
-        } catch (InterruptedException e) {
-            throw new IllegalStateException(e);
-        }
-        assertEquals("server ticks", TICKS, world.getServer().computeOnServer(MinecraftServer::getTickCount) - server);
+        assertTicks(context, world, 0, () -> {
+            try {
+                Thread.sleep(200);
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+
+    private static void checkWaitLimit(ClientGameTestContext context, TestSingleplayerContext world) {
+        int[] checks = new int[1];
+        assertTicks(context, world, 5, () -> assertEquals("waited ticks", 5, context.waitFor(mc -> checks[0]++ == 5, 5)));
+        assertTicks(context, world, 5, () -> assertFails(() -> context.waitFor(mc -> false, 5)));
+        assertTicks(context, world, 5, () -> assertFails(() -> world.getServer().waitFor(server -> false, 5)));
+    }
+
+    private void checkFrames(ClientGameTestContext context, TestSingleplayerContext world, GameTestDiagnostics diagnostics) {
+        context.runOnClient(mc -> {
+            Events.AfterRenderWorld.add(event -> {
+                if (frames != null) {
+                    frames.add(new Frame(mc.getTimer().getGameTimeDeltaPartialTick(true), mc.getTimer().getGameTimeDeltaTicks()));
+                }
+            });
+        });
+
+        assertFrames(context, List.of(new Frame(1, 1)), context::waitTick);
+        context.setFramesPerTick(4);
+        assertTicks(context, world, 1, () -> assertFrames(context,
+                List.of(new Frame(0.25f, 0.25f), new Frame(0.5f, 0.25f), new Frame(0.75f, 0.25f), new Frame(1, 0.25f)),
+                context::waitTick));
+        context.setFramesPerTick(1);
+        assertTicks(context, world, 0, () -> assertFrames(context, List.of(new Frame(1, 0)), () -> diagnostics.screenshot("frames")));
+    }
+
+    private static void checkClientboundPackets(ClientGameTestContext context, TestSingleplayerContext world) {
+        BlockPos pos = context.computeOnClient(mc -> mc.player.blockPosition().above(3));
+        setBlock(world, pos, Blocks.GOLD_BLOCK);
+        context.waitTick();
+        assertBlock(context, pos, Blocks.AIR);
+        context.waitTick();
+        assertBlock(context, pos, Blocks.GOLD_BLOCK);
+
+        setBlock(world, pos, Blocks.AIR);
+        world.getConnection().waitForClientboundPackets();
+        assertBlock(context, pos, Blocks.AIR);
     }
 
     private static void checkMovement(ClientGameTestContext context, TestSingleplayerContext world) {
@@ -128,9 +177,52 @@ public class FrameworkGameTest implements ClientGameTest {
         }
     }
 
+    private static void setBlock(TestSingleplayerContext world, BlockPos pos, Block block) {
+        world.getServer().runOnServer(server -> world.getConnection().getServerLevel().setBlockAndUpdate(pos, block.defaultBlockState()));
+    }
+
+    private static void assertBlock(ClientGameTestContext context, BlockPos pos, Block expected) {
+        Block actual = context.computeOnClient(mc -> mc.level.getBlockState(pos).getBlock());
+        if (actual != expected) {
+            throw new AssertionError("Client block: expected " + expected + ", got " + actual);
+        }
+    }
+
+    private static void assertTicks(ClientGameTestContext context, TestSingleplayerContext world, int ticks, Runnable action) {
+        int client = context.computeOnClient(mc -> mc.player.tickCount);
+        int server = world.getServer().computeOnServer(MinecraftServer::getTickCount);
+        long time = Util.getMillis();
+        action.run();
+        assertEquals("client ticks", ticks, context.computeOnClient(mc -> mc.player.tickCount) - client);
+        assertEquals("server ticks", ticks, world.getServer().computeOnServer(MinecraftServer::getTickCount) - server);
+        assertEquals("milliseconds", ticks * 50L, Util.getMillis() - time);
+    }
+
+    /** Some versions need several frames to take a screenshot, so repeated frames are ignored. */
+    private void assertFrames(ClientGameTestContext context, List<Frame> expected, Runnable action) {
+        context.runOnClient(mc -> frames = new ArrayList<>());
+        action.run();
+        List<Frame> actual = context.computeOnClient(mc -> frames.stream().distinct().toList());
+        context.runOnClient(mc -> frames = null);
+        if (!actual.equals(expected)) {
+            throw new AssertionError("Expected frames " + expected + ", got " + actual);
+        }
+    }
+
+    private static void assertFails(Runnable action) {
+        try {
+            action.run();
+        } catch (AssertionError e) {
+            return;
+        }
+        throw new AssertionError("Wait did not fail");
+    }
+
     private static void assertEquals(String name, long expected, long actual) {
         if (actual != expected) {
             throw new AssertionError(name + ": expected " + expected + ", got " + actual);
         }
     }
+
+    private record Frame(float partialTick, float deltaTicks) {}
 }

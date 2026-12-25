@@ -35,13 +35,14 @@ public final class TestServerContext {
         });
     }
 
-    /** Returns number of waited ticks. */
+    /** Same limits as in {@link ClientGameTestContext#waitFor(Predicate)}. Returns number of waited ticks. */
     public int waitFor(Predicate<MinecraftServer> predicate) {
-        return waitFor(predicate, ClientGameTestContext.DEFAULT_TIMEOUT);
+        return loop.waitForAsync(() -> computeOnServer(predicate::test), ClientGameTestContext.DEFAULT_TIMEOUT);
     }
 
+    /** Fails after exactly the specified number of ticks. Not for conditions which depend on other threads. */
     public int waitFor(Predicate<MinecraftServer> predicate, int timeout) {
-        return loop.waitFor(() -> computeOnServer(predicate::test), timeout);
+        return loop.waitForTicks(() -> computeOnServer(predicate::test), timeout);
     }
 
     /** Runs as the server console, works when commands are disabled in the world. */

@@ -14,7 +14,7 @@ import java.util.function.Supplier;
 
 public final class ClientGameTestContext {
 
-    public static final int DEFAULT_TIMEOUT = 200;
+    static final int DEFAULT_TIMEOUT = 200;
 
     private final Minecraft mc;
     private final GameLoop loop;
@@ -45,13 +45,17 @@ public final class ClientGameTestContext {
         loop.setFramesPerTick(frames);
     }
 
-    /** Returns number of waited ticks. */
+    /**
+     * Safe for HTTP requests, chunk loading and other threads: fails after both 200 ticks and 10 real seconds, which
+     * can be thousands of ticks. Returns number of waited ticks.
+     */
     public int waitFor(Predicate<Minecraft> predicate) {
-        return waitFor(predicate, DEFAULT_TIMEOUT);
+        return loop.waitForAsync(() -> predicate.test(mc), DEFAULT_TIMEOUT);
     }
 
+    /** Fails after exactly the specified number of ticks. Not for conditions which depend on other threads. */
     public int waitFor(Predicate<Minecraft> predicate, int timeout) {
-        return loop.waitFor(() -> predicate.test(mc), timeout);
+        return loop.waitForTicks(() -> predicate.test(mc), timeout);
     }
 
     /** Test already runs on the client thread. This only scopes access to Minecraft instance. */
@@ -70,7 +74,7 @@ public final class ClientGameTestContext {
     }
 
     public TestWorldBuilder worldBuilder() {
-        return new TestWorldBuilder(mc, this, loop);
+        return new TestWorldBuilder(mc, loop);
     }
 
     public void setScreen(Supplier<Screen> screen) {

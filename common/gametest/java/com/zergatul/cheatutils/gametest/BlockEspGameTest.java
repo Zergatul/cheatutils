@@ -106,7 +106,7 @@ public class BlockEspGameTest implements ClientGameTest {
             context.runOnClient(mc -> settings.update(c -> c.withEntries(c.entries().replaceFirst(
                     e -> e.blocks().contains(Blocks.EMERALD_BLOCK),
                     e -> diamondEntry))));
-            context.waitFor(mc -> BlockFinder.INSTANCE.getPositons(Blocks.EMERALD_BLOCK) == null, 100);
+            context.waitFor(mc -> BlockFinder.INSTANCE.getPositons(Blocks.EMERALD_BLOCK) == null);
             waitForExactly(context, Blocks.DIAMOND_BLOCK, diamonds[0], diamonds[1], diamonds[2], staleDiamond);
         });
 
@@ -136,7 +136,7 @@ public class BlockEspGameTest implements ClientGameTest {
         BlockPos otherGold = gold.above();
         diagnostics.step("removing an entry forgets its blocks", () -> {
             context.runOnClient(mc -> settings.update(c -> c.withEntries(c.entries().remove(goldEntry))));
-            context.waitFor(mc -> BlockFinder.INSTANCE.getPositons(Blocks.GOLD_BLOCK) == null, 100);
+            context.waitFor(mc -> BlockFinder.INSTANCE.getPositons(Blocks.GOLD_BLOCK) == null);
             setBlock(world, otherGold, "gold_block");
             setBlock(world, placed, "diamond_block");
             waitForExactly(context, Blocks.DIAMOND_BLOCK, diamonds[0], diamonds[1], diamonds[2], placed);
@@ -151,7 +151,7 @@ public class BlockEspGameTest implements ClientGameTest {
                 context.waitFor(mc -> {
                     Set<BlockPos> found = BlockFinder.INSTANCE.getPositons(Blocks.GOLD_BLOCK);
                     return found != null && found.contains(otherGold);
-                }, 200);
+                });
                 check(!BlockFinder.INSTANCE.getPositons(Blocks.GOLD_BLOCK).contains(gold), "blacklisted gold is back");
             } finally {
                 context.runOnClient(mc -> BlockFinder.INSTANCE.clearBlackList());
@@ -161,12 +161,10 @@ public class BlockEspGameTest implements ClientGameTest {
 
     private static void waitForExactly(ClientGameTestContext context, Block block, BlockPos... expected) {
         Set<BlockPos> expectedSet = Set.of(expected);
-        // Unloading the original chunks after a long teleport can take more than 200 ticks.
-        int timeout = expected.length == 0 ? 400 : 200;
         context.waitFor(mc -> {
             Set<BlockPos> found = BlockFinder.INSTANCE.getPositons(block);
             return found != null && found.equals(expectedSet);
-        }, timeout);
+        });
     }
 
     private static void setBlock(TestSingleplayerContext world, BlockPos pos, String block) {

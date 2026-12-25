@@ -16,13 +16,11 @@ public final class TestServerConnection {
     private static final int STABLE_FRAMES = 5;
 
     private final Minecraft mc;
-    private final ClientGameTestContext context;
     private final GameLoop loop;
     private final TestServerContext server;
 
-    TestServerConnection(Minecraft mc, ClientGameTestContext context, GameLoop loop, TestServerContext server) {
+    TestServerConnection(Minecraft mc, GameLoop loop, TestServerContext server) {
         this.mc = mc;
-        this.context = context;
         this.loop = loop;
         this.server = server;
     }
@@ -39,7 +37,10 @@ public final class TestServerConnection {
         return getServerPlayer().serverLevel();
     }
 
-    /** Waits until the server handles everything sent by the client. Takes one tick. */
+    /**
+     * Waits until the server handles everything sent by the client. Takes one tick. Not needed after methods which
+     * already run ticks, such as pressKey: packets sent in a tick are handled by the server in the same tick.
+     */
     public void waitForServerboundPackets() {
         loop.tick();
     }
@@ -53,7 +54,7 @@ public final class TestServerConnection {
     /** Waits until all chunks around the player are loaded and visible part of them is compiled. */
     public void waitForChunksRender() {
         int[] stable = new int[1];
-        context.waitFor(mc -> {
+        loop.waitForAsync(() -> {
             // sections are discovered asynchronously, a single frame with nothing to do is not enough
             stable[0] = areChunksLoaded() && areChunksCompiled() ? stable[0] + 1 : 0;
             return stable[0] >= STABLE_FRAMES;
