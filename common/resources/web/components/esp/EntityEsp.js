@@ -137,13 +137,13 @@ export function createComponent(template) {
             };
 
             const update = (config) => {
-                if (config.tracerMaxDistance == '') {
+                if (config.tracerMaxDistance === '') {
                     config.tracerMaxDistance = null;
                 }
-                if (config.outlineMaxDistance == '') {
+                if (config.outlineMaxDistance === '') {
                     config.outlineMaxDistance = null;
                 }
-                if (config.boundingBoxMaxDistance == '') {
+                if (config.boundingBoxMaxDistance === '') {
                     config.boundingBoxMaxDistance = null;
                 }
                 http.put('/api/entity-esp/' + config.type, config);

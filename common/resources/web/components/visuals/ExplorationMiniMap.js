@@ -26,7 +26,7 @@ export function createComponent(template) {
                 http.delete('/api/exploration-mini-map-markers/all', {});
             },
             update() {
-                if (this.config.scanFromY == '') {
+                if (this.config.scanFromY === '') {
                     this.config.scanFromY = null;
                 }
                 http.post('/api/exploration-mini-map', this.config).then(response => {
