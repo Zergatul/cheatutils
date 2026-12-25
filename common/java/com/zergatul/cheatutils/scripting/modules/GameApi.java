@@ -75,7 +75,7 @@ public class GameApi {
     public final EntitiesApi entities = new EntitiesApi();
 
     @MethodDescription("""
-            Returns true is you are in single player world
+            Returns true if you are in single player world
             """)
     public boolean isSinglePlayer() {
         return mc.getSingleplayerServer() != null;
@@ -415,7 +415,7 @@ public class GameApi {
         }
 
         @MethodDescription("""
-                Returns Minecraft id of entity, or empty string is entity does not exist
+                Returns Minecraft id of entity, or empty string if entity does not exist
                 """)
         public String getType(int entityId) {
             return getStringValue(entityId, entity -> {
