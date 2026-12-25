@@ -273,11 +273,14 @@ export function createComponent(template) {
             };
 
             const saveCode = () => {
+                const config = selectedConfig.value;
+                const newCode = code.value;
                 http.post('/api/block-esp-code', {
-                    blocks: selectedConfig.value.blocks,
-                    code: code.value
+                    blocks: config.blocks,
+                    code: newCode
                 }).then(response => {
                     if (response.ok) {
+                        config.code = newCode;
                         alert('Saved');
                     } else {
                         alert(formatCodeResponse(response));
