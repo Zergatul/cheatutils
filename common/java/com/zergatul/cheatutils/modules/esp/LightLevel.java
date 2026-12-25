@@ -207,7 +207,7 @@ public class LightLevel implements Module {
     }
 
     private void onChunkLoaded(LevelChunk chunk) {
-        if (settings.get().enabled()) {
+        if (!settings.get().enabled()) {
             return;
         }
 
