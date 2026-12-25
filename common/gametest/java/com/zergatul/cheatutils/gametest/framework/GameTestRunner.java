@@ -112,6 +112,7 @@ public final class GameTestRunner {
                 mc.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE);
             }
             restoreOptions();
+            context.restoreSettings(); // some modules handle changes at the end of the next tick
             mc.gui.setScreen(new TitleScreen());
             loop.tick();
         } catch (IOException e) {

@@ -65,8 +65,8 @@ public class McpServerGameTest implements ClientGameTest {
         SettingHandle<McpServerConfig> mcpSettings = McpServer.INSTANCE.getSettings();
         SettingHandle<CoreConfig> coreSettings = Core.INSTANCE.getSettings();
         SettingHandle<StatusOverlayConfig> overlaySettings = StatusOverlay.INSTANCE.getSettings();
-        McpServerConfig previousMcp = mcpSettings.get();
-        CoreConfig previousCore = coreSettings.get();
+        context.restoreAfterTest(mcpSettings);
+        context.restoreAfterTest(coreSettings);
         String previousOverlay = overlaySettings.get().code();
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
@@ -75,11 +75,7 @@ public class McpServerGameTest implements ClientGameTest {
             diagnostics.record("endpoint", endpoint.toString());
             run(diagnostics, mcpSettings, coreSettings, overlaySettings);
         } finally {
-            context.runOnClient(mc -> {
-                mcpSettings.set(previousMcp);
-                coreSettings.set(previousCore);
-                ScriptWorkspace.INSTANCE.save(new ScriptRef(ScriptType.OVERLAY), previousOverlay);
-            });
+            context.runOnClient(mc -> ScriptWorkspace.INSTANCE.save(new ScriptRef(ScriptType.OVERLAY), previousOverlay));
         }
     }
 

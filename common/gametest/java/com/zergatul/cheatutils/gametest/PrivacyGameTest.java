@@ -47,87 +47,83 @@ public class PrivacyGameTest implements ClientGameTest {
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<PrivacyConfig> settings = Privacy.INSTANCE.getSettings();
-        PrivacyConfig previous = settings.get();
+        context.restoreAfterTest(settings);
+        settings.set(PrivacyConfig.defaults());
+        TestSingleplayerContext packWorld = context.worldBuilder().create();
         try {
-            settings.set(PrivacyConfig.defaults());
-            TestSingleplayerContext packWorld = context.worldBuilder().create();
-            try {
-                TestServerConnection connection = packWorld.getConnection();
-                connection.waitForChunksRender();
-                diagnostics.step("Disconnect on loopback resource pack URL", () -> {
-                    packWorld.getServer().runOnServer(server -> connection.getServerPlayer().connection.send(new ClientboundResourcePackPushPacket(
-                            UUID.randomUUID(), "http://127.0.0.1:1/pack.zip", "", false, Optional.empty())));
-                    waitForPrivacyDisconnect(context, diagnostics, "loopback host");
-                });
-            } finally {
-                close(context, packWorld);
-            }
-
-            testSign(context, diagnostics, false);
-            testSign(context, diagnostics, true);
-
-            TestSingleplayerContext anvilWorld = context.worldBuilder().create();
-            try {
-                anvilWorld.getConnection().waitForChunksRender();
-                diagnostics.step("Allow ordinary anvil names and block a nested keybind in a custom name", () -> {
-                    context.runOnClient(mc -> {
-                        var inventory = mc.player.getInventory();
-                        AnvilMenu menu = new AnvilMenu(1, inventory);
-                        mc.gui.setScreen(new AnvilScreen(menu, inventory, Component.empty()));
-                        menu.setItem(0, 1, new ItemStack(Items.STONE));
-                        ItemStack named = new ItemStack(Items.STONE);
-                        named.set(DataComponents.CUSTOM_NAME, Component.literal("Stone"));
-                        menu.setItem(0, 2, named);
-                        if (!mc.getConnection().getConnection().isConnected()) {
-                            throw new AssertionError("Disconnected on a normal anvil name");
-                        }
-                    });
-                    try (var recording = diagnostics.startPacketRecording()) {
-                        context.runOnClient(mc -> {
-                            ItemStack stack = new ItemStack(Items.STONE);
-                            stack.set(DataComponents.CUSTOM_NAME, Component.literal("Name ").append(Component.keybind("key.sneak")));
-                            ((AnvilScreen) mc.gui.screen()).getMenu().setItem(0, 3, stack);
-                        });
-                        waitForPrivacyDisconnect(context, diagnostics, "key.sneak");
-                    }
-                });
-            } finally {
-                close(context, anvilWorld);
-            }
-
-            TestSingleplayerContext world = context.worldBuilder().create();
-            try {
-                TestServerConnection connection = world.getConnection();
-                connection.waitForChunksRender();
-                diagnostics.step("Prompt before resolving a hostname and block loopback on acceptance", () -> {
-                    String url = "http://localhost:1/cheatutils-test-pack.zip";
-                    world.getServer().runOnServer(server -> connection.getServerPlayer().connection.send(new ClientboundResourcePackPushPacket(
-                            UUID.randomUUID(), url, "", false, Optional.empty())));
-                    context.waitFor(mc -> mc.gui.screen() instanceof ConfirmScreen);
-                    String message = context.computeOnClient(mc -> mc.gui.screen().getNarrationMessage().getString());
-                    diagnostics.record("prompt", message);
-                    if (!message.contains(url)) {
-                        throw new AssertionError("Prompt doesn't show the URL: " + message);
-                    }
-                    // Opening the connection object does not connect to the network.
-                    var pendingUrl = context.computeOnClient(mc ->
-                            ((PackConfirmScreenAccessor) mc.gui.screen()).getRequests_Test().getFirst().url());
-                    try {
-                        if (!(pendingUrl.openConnection(Proxy.NO_PROXY) instanceof ResourcePackConnection)) {
-                            throw new AssertionError("Pending pack lost download protection");
-                        }
-                    } catch (IOException e) {
-                        throw new AssertionError(e);
-                    }
-                    diagnostics.screenshot("prompt");
-                    context.clickScreenButton("gui.yes");
-                    waitForPrivacyDisconnect(context, diagnostics, "loopback host");
-                });
-            } finally {
-                close(context, world);
-            }
+            TestServerConnection connection = packWorld.getConnection();
+            connection.waitForChunksRender();
+            diagnostics.step("Disconnect on loopback resource pack URL", () -> {
+                packWorld.getServer().runOnServer(server -> connection.getServerPlayer().connection.send(new ClientboundResourcePackPushPacket(
+                        UUID.randomUUID(), "http://127.0.0.1:1/pack.zip", "", false, Optional.empty())));
+                waitForPrivacyDisconnect(context, diagnostics, "loopback host");
+            });
         } finally {
-            settings.set(previous);
+            close(context, packWorld);
+        }
+
+        testSign(context, diagnostics, false);
+        testSign(context, diagnostics, true);
+
+        TestSingleplayerContext anvilWorld = context.worldBuilder().create();
+        try {
+            anvilWorld.getConnection().waitForChunksRender();
+            diagnostics.step("Allow ordinary anvil names and block a nested keybind in a custom name", () -> {
+                context.runOnClient(mc -> {
+                    var inventory = mc.player.getInventory();
+                    AnvilMenu menu = new AnvilMenu(1, inventory);
+                    mc.gui.setScreen(new AnvilScreen(menu, inventory, Component.empty()));
+                    menu.setItem(0, 1, new ItemStack(Items.STONE));
+                    ItemStack named = new ItemStack(Items.STONE);
+                    named.set(DataComponents.CUSTOM_NAME, Component.literal("Stone"));
+                    menu.setItem(0, 2, named);
+                    if (!mc.getConnection().getConnection().isConnected()) {
+                        throw new AssertionError("Disconnected on a normal anvil name");
+                    }
+                });
+                try (var recording = diagnostics.startPacketRecording()) {
+                    context.runOnClient(mc -> {
+                        ItemStack stack = new ItemStack(Items.STONE);
+                        stack.set(DataComponents.CUSTOM_NAME, Component.literal("Name ").append(Component.keybind("key.sneak")));
+                        ((AnvilScreen) mc.gui.screen()).getMenu().setItem(0, 3, stack);
+                    });
+                    waitForPrivacyDisconnect(context, diagnostics, "key.sneak");
+                }
+            });
+        } finally {
+            close(context, anvilWorld);
+        }
+
+        TestSingleplayerContext world = context.worldBuilder().create();
+        try {
+            TestServerConnection connection = world.getConnection();
+            connection.waitForChunksRender();
+            diagnostics.step("Prompt before resolving a hostname and block loopback on acceptance", () -> {
+                String url = "http://localhost:1/cheatutils-test-pack.zip";
+                world.getServer().runOnServer(server -> connection.getServerPlayer().connection.send(new ClientboundResourcePackPushPacket(
+                        UUID.randomUUID(), url, "", false, Optional.empty())));
+                context.waitFor(mc -> mc.gui.screen() instanceof ConfirmScreen);
+                String message = context.computeOnClient(mc -> mc.gui.screen().getNarrationMessage().getString());
+                diagnostics.record("prompt", message);
+                if (!message.contains(url)) {
+                    throw new AssertionError("Prompt doesn't show the URL: " + message);
+                }
+                // Opening the connection object does not connect to the network.
+                var pendingUrl = context.computeOnClient(mc ->
+                        ((PackConfirmScreenAccessor) mc.gui.screen()).getRequests_Test().getFirst().url());
+                try {
+                    if (!(pendingUrl.openConnection(Proxy.NO_PROXY) instanceof ResourcePackConnection)) {
+                        throw new AssertionError("Pending pack lost download protection");
+                    }
+                } catch (IOException e) {
+                    throw new AssertionError(e);
+                }
+                diagnostics.screenshot("prompt");
+                context.clickScreenButton("gui.yes");
+                waitForPrivacyDisconnect(context, diagnostics, "loopback host");
+            });
+        } finally {
+            close(context, world);
         }
     }
 

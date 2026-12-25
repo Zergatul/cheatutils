@@ -50,7 +50,7 @@ public class EntityEspOverlayGameTest implements ClientGameTest {
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<EntityEspConfig> settings = EntityEsp.INSTANCE.getSettings();
-        EntityEspConfig previous = settings.get();
+        context.restoreAfterTest(settings);
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             TestServerConnection connection = world.getConnection();
             connection.waitForChunksRender();
@@ -149,8 +149,6 @@ public class EntityEspOverlayGameTest implements ClientGameTest {
                 settings.set(EntityEspConfig.defaults().withEntries(ImmutableList.from(near, disabled)));
                 checkColors(context, "no-match", false, false);
             });
-        } finally {
-            settings.set(previous);
         }
     }
 

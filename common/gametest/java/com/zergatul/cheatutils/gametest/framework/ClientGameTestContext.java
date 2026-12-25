@@ -1,5 +1,7 @@
 package com.zergatul.cheatutils.gametest.framework;
 
+import com.zergatul.cheatutils.configs.ImmutableConfig;
+import com.zergatul.cheatutils.configs.SettingHandle;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -10,6 +12,8 @@ import org.apache.commons.lang3.function.FailableConsumer;
 import org.apache.commons.lang3.function.FailableFunction;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -20,6 +24,7 @@ public final class ClientGameTestContext {
     private final Minecraft mc;
     private final GameLoop loop;
     private final TestInput input;
+    private final List<Runnable> restoreActions = new ArrayList<>();
 
     ClientGameTestContext(Minecraft mc, GameLoop loop) {
         this.mc = mc;
@@ -68,6 +73,19 @@ public final class ClientGameTestContext {
     public <T, E extends Throwable> T computeOnClient(FailableFunction<Minecraft, T, E> function) throws E {
         loop.assertClientThread();
         return function.apply(mc);
+    }
+
+    /**
+     * Restores current value of module settings when the test ends, even if it fails. Call it before changing them.
+     * Doesn't compile scripts: if the test saves a script, it should save the previous one back in finally.
+     */
+    public <T extends ImmutableConfig> void restoreAfterTest(SettingHandle<T> settings) {
+        T previous = settings.get();
+        restoreActions.add(() -> settings.set(previous));
+    }
+
+    void restoreSettings() {
+        restoreActions.reversed().forEach(Runnable::run);
     }
 
     public TestInput getInput() {
