@@ -1,6 +1,6 @@
 <div class="module-main" v-if="config">
     <div class="description">
-        Automatically places blocks below the player. Module Automatically selects full blocks from your hotbar. It will not select stairs or slabs.
+        Automatically places blocks below the player. Module automatically selects full blocks from your hotbar. It will not select stairs or slabs.
     </div>
 
     <div class="module-sections">
@@ -19,14 +19,14 @@
 
         <fieldset>
             <legend>
-                Thresold distance
+                Threshold distance
             </legend>
             <div class="flex-row">
                 <span class="field-description">Distance:</span>
                 <input type="text" class="w3" v-model="config.distance" @change="update()">
             </div>
             <div class="section-description">
-                Thresold distance used to determine how far blocks can be placed. Range 0 - 0.5.<br>
+                Threshold distance used to determine how far blocks can be placed. Range 0 - 0.5.<br>
                 0 - means place block only if center of player lie above empty block.
                 0.5 - means place any blocks tangent to circle with radius 0.5 and centered with player center.
             </div>
