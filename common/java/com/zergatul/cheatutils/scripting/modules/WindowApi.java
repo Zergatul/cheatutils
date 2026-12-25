@@ -53,7 +53,7 @@ public class WindowApi {
 
     @MethodDescription("""
             Low level method to make Minecraft think you changed state of mouse button.
-            button=0 for left, =1 for right, =2 for middle.
+            button=1 for left, =2 for middle, =3 for right.
             """)
     public void emulateMouseButtonEvent(int button, boolean pressed) {
         MouseHandlerAccessor handler = (MouseHandlerAccessor) mc.mouseHandler;
@@ -76,13 +76,13 @@ public class WindowApi {
             Low level method to make Minecraft think you changed state of keyboard button.
             Use Java<com.mojang.blaze3d.platform.InputConstants> to get constants from static fields:
             key - one of KEY_* fields
-            scancode - only used when key is -1
+            keycode - one of KEYCODE_* fields, used for shortcuts like Ctrl+C, pass 0 if not needed
             modifiers - bit mask of MOD_* fields
             action - one of RELEASE/PRESS/REPEAT fields
             """)
-    public void emulateKeyPressEvent(int key, int scancode, int modifiers, int action) {
+    public void emulateKeyPressEvent(int key, int keycode, int modifiers, int action) {
         KeyboardHandlerAccessor handler = (KeyboardHandlerAccessor) mc.keyboardHandler;
-        handler.keyPress_CU(window.handle(), action, new KeyEvent(key, scancode, modifiers, action == InputConstants.REPEAT));
+        handler.keyPress_CU(window.handle(), action, new KeyEvent(key, keycode, modifiers, action == InputConstants.REPEAT));
     }
 
     @MethodDescription("""
