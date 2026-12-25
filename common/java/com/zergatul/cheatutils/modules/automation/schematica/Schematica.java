@@ -979,7 +979,7 @@ public class Schematica implements Module {
         }
 
         private boolean isMissing(BlockState chunkState, BlockState finalState) {
-            return chunkState.canBeReplaced() && !finalState.isAir();
+            return chunkState.canBeReplaced() && !finalState.isAir() && chunkState != finalState;
         }
 
         private boolean isWrong(BlockState chunkState, BlockState finalState, SchematicaConfig config) {
