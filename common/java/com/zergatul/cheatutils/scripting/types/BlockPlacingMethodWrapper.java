@@ -48,16 +48,16 @@ public class BlockPlacingMethodWrapper {
     @PropertyDescription("Click on side of horizontal neighbor")
     public static final BlockPlacingMethodWrapper FROM_HORIZONTAL = new BlockPlacingMethodWrapper(BlockPlacingMethod.FROM_HORIZONTAL);
 
-    @PropertyDescription("Click on west side of the block to the east")
+    @PropertyDescription("Click on east side of the block to the west")
     public static final BlockPlacingMethodWrapper FROM_EAST = new BlockPlacingMethodWrapper(BlockPlacingMethod.FROM_EAST);
 
-    @PropertyDescription("Click on east side of the block to the west")
+    @PropertyDescription("Click on west side of the block to the east")
     public static final BlockPlacingMethodWrapper FROM_WEST = new BlockPlacingMethodWrapper(BlockPlacingMethod.FROM_WEST);
 
-    @PropertyDescription("Click on north side of the block to the south")
+    @PropertyDescription("Click on south side of the block to the north")
     public static final BlockPlacingMethodWrapper FROM_SOUTH = new BlockPlacingMethodWrapper(BlockPlacingMethod.FROM_SOUTH);
 
-    @PropertyDescription("Click on south side of the block to the north")
+    @PropertyDescription("Click on north side of the block to the south")
     public static final BlockPlacingMethodWrapper FROM_NORTH = new BlockPlacingMethodWrapper(BlockPlacingMethod.FROM_NORTH);
 
     @PropertyDescription("Click on the block itself, for items like bone meal")
