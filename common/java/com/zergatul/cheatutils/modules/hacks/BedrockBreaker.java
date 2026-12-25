@@ -339,7 +339,8 @@ public class BedrockBreaker implements Module {
         assert mc.player != null;
         assert mc.level != null;
 
-        if (mc.level.getBlockState(bedrockPos).isAir() && !mc.level.getBlockState(pistonPos.relative(pistonDirection)).is(Blocks.MOVING_PISTON)) {
+        // reverse piston removes bedrock when it starts retracting, and stays as moving piston at its own position until it finishes
+        if (mc.level.getBlockState(bedrockPos).isAir() && !mc.level.getBlockState(pistonPos).is(Blocks.MOVING_PISTON)) {
             BedrockBreakerConfig config = settings.get();
             if (config.replace()) {
                 ResourceLocation id = ResourceLocation.tryParse(config.replaceBlockId());
