@@ -72,6 +72,9 @@ public final class GameLoop {
         IntegratedServer server = mc.getSingleplayerServer();
         if (server != null) {
             sync(server, true);
+            // 1.21.1: packets are regular tasks, and the server doesn't run them once the tick is requested.
+            // Without this packets from one client tick can be split between 2 server ticks.
+            ServerGate.compute(server, () -> null);
             ServerGate.tick(server);
             sync(server, false);
         }
