@@ -69,7 +69,6 @@ public class ServerPlugins implements Module {
     }
 
     public void reset() {
-        logInNano = 0;
         state = State.INIT;
         bukkitState = State.INIT;
         plugins = null;
@@ -127,6 +126,7 @@ public class ServerPlugins implements Module {
     }
 
     private void onLogOut() {
+        logInNano = 0;
         reset();
     }
 
