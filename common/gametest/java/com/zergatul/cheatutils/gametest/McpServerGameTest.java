@@ -217,6 +217,12 @@ public class McpServerGameTest implements ClientGameTest {
             check(size[0] == window[0] && size[1] == window[1], "screenshot " + size[0] + "x" + size[1]);
         });
 
+        diagnostics.step("read missing script", () -> {
+            context.runOnClient(mc -> overlaySettings.set(overlaySettings.get().withCode(null)));
+            JsonObject result = structured(callTool("get_script", object("type", "OVERLAY")));
+            check(result.has("code") && result.get("code").isJsonNull(), result.toString());
+        });
+
         diagnostics.step("save and read scripts", () -> {
             String code = "overlay.add(\"mcp\");";
             JsonObject ref = object("type", "OVERLAY");
