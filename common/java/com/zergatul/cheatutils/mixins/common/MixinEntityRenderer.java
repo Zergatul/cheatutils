@@ -27,14 +27,11 @@ public abstract class MixinEntityRenderer {
             double belowNameDistance,
             CallbackInfo info
     ) {
-        if (!EspGlobal.enabled) {
+        if (!EntityEsp.INSTANCE.isEnabled() || !EspGlobal.enabled) {
             return;
         }
 
         EntityEspConfig config = EntityEsp.INSTANCE.getSettings().get();
-        if (!config.isEnabled()) {
-            return;
-        }
 
         for (EntityEspEntry entityConfig : config.entries()) {
             if (entityConfig.enabled() && entityConfig.drawTitles() && entityConfig.isValidEntity(entity)) {
