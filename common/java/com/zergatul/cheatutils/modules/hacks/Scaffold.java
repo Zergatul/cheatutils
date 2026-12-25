@@ -127,6 +127,9 @@ public class Scaffold implements Module {
         }
 
         InteractionHand hand = optional.get();
+        InventorySlot handSlot = hand == InteractionHand.MAIN_HAND ?
+                new InventorySlot(mc.player.getInventory().getSelectedSlot()) :
+                new InventorySlot(EquipmentSlot.OFFHAND);
         ItemStack itemStack = mc.player.getItemInHand(hand);
         Item item = itemStack.getItem();
         //Block block = ((BlockItem) item).getBlock();
@@ -153,7 +156,7 @@ public class Scaffold implements Module {
             for (int i = 9; i < 36; i++) {
                 ItemStack itemStack1 = mc.player.getInventory().getItem(i);
                 if (!itemStack1.isEmpty() && item == itemStack1.getItem()) {
-                    InventoryUtils.moveItemStack(new InventorySlot(i), hand == InteractionHand.MAIN_HAND ? new InventorySlot(mc.player.getInventory().getSelectedSlot()) : new InventorySlot(EquipmentSlot.OFFHAND));
+                    InventoryUtils.moveItemStack(new InventorySlot(i), handSlot);
                     return;
                 }
             }
