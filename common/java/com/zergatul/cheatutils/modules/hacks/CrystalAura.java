@@ -131,7 +131,7 @@ public class CrystalAura implements Module {
 
     private void onConfigChanged(CrystalAuraConfig prev, CrystalAuraConfig curr) {
         ClientTickEndExecutor.INSTANCE.execute(() -> {
-            if (prev.enabled() & curr.enabled()) {
+            if (prev.enabled() != curr.enabled()) {
                 shouldResetState = true;
             }
         });
