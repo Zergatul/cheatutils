@@ -269,7 +269,7 @@ public class AutoBucket implements Module {
     }
 
     private long toLong(BlockPos pos) {
-        return ((long)pos.getX() << 32) | pos.getZ();
+        return ((long) pos.getX() << 32) | (pos.getZ() & 0xFFFFFFFFL);
     }
 
     private interface NoFallMethod {
