@@ -109,7 +109,7 @@ public class MathApi {
         }
 
         public double acos(double value) {
-            return Math.asin(value);
+            return Math.acos(value);
         }
 
         public double atan(double value) {
@@ -144,7 +144,7 @@ public class MathApi {
         }
 
         public double acos(double value) {
-            return Math.toDegrees(Math.asin(value));
+            return Math.toDegrees(Math.acos(value));
         }
 
         public double atan(double value) {
