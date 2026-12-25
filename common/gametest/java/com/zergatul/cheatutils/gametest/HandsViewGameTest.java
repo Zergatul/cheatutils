@@ -32,8 +32,7 @@ public class HandsViewGameTest implements ClientGameTest {
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<HandsViewConfig> settings = HandsView.INSTANCE.getSettings();
-        HandsViewConfig previous = settings.get();
-        CloudStatus previousClouds = context.computeOnClient(mc -> mc.options.cloudStatus().get());
+        context.restoreAfterTest(settings);
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             TestServerConnection connection = world.getConnection();
             context.runOnClient(mc -> mc.options.cloudStatus().set(CloudStatus.OFF));
@@ -78,9 +77,6 @@ public class HandsViewGameTest implements ClientGameTest {
                     throw new AssertionError("Arm is visible with Render Arms off: " + hidden);
                 }
             });
-        } finally {
-            settings.set(previous);
-            context.runOnClient(mc -> mc.options.cloudStatus().set(previousClouds));
         }
     }
 

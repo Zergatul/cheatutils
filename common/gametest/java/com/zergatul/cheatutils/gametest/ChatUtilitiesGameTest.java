@@ -18,7 +18,7 @@ public class ChatUtilitiesGameTest implements ClientGameTest {
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<ChatUtilitiesConfig> settings = ChatUtilities.INSTANCE.getSettings();
-        ChatUtilitiesConfig previous = settings.get();
+        context.restoreAfterTest(settings);
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
 
@@ -59,8 +59,6 @@ public class ChatUtilitiesGameTest implements ClientGameTest {
                 context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
                 context.waitFor(mc -> mc.screen == null);
             });
-        } finally {
-            settings.set(previous);
         }
     }
 

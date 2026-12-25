@@ -34,17 +34,12 @@ public class EntityTitleItemScaleGameTest implements ClientGameTest {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<EntityEspConfig> espSettings = EntityEsp.INSTANCE.getSettings();
         SettingHandle<EntityTitleConfig> titleSettings = EntityTitle.INSTANCE.getSettings();
-        EntityEspConfig previousEsp = espSettings.get();
-        EntityTitleConfig previousTitle = titleSettings.get();
+        context.restoreAfterTest(espSettings);
+        context.restoreAfterTest(titleSettings);
 
         try (TestSingleplayerContext world = context.worldBuilder().allowCommands().create()) {
             world.getConnection().waitForChunksRender();
             run(context, diagnostics, world, espSettings, titleSettings);
-        } finally {
-            context.runOnClient(mc -> {
-                espSettings.set(previousEsp);
-                titleSettings.set(previousTitle);
-            });
         }
     }
 

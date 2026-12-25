@@ -1,12 +1,15 @@
 package com.zergatul.cheatutils.gametest;
 
 import com.zergatul.cheatutils.common.Events;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.modules.FullBrightConfig;
 import com.zergatul.cheatutils.gametest.framework.ClientGameTest;
 import com.zergatul.cheatutils.gametest.framework.ClientGameTestContext;
 import com.zergatul.cheatutils.gametest.framework.TestSingleplayerContext;
 import com.zergatul.cheatutils.gametest.framework.TestWorldBuilder;
 import com.zergatul.cheatutils.gametest.framework.TestWorldSave;
 import com.zergatul.cheatutils.gametest.utility.GameTestDiagnostics;
+import com.zergatul.cheatutils.modules.visuals.FullBright;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -89,6 +92,9 @@ public class FrameworkGameTest implements ClientGameTest {
         context.setFramesPerTick(4);
         context.getInput().holdKey(options -> options.keyUp);
         context.runOnClient(mc -> mc.options.fov().set(100));
+        SettingHandle<FullBrightConfig> settings = FullBright.INSTANCE.getSettings();
+        context.restoreAfterTest(settings);
+        settings.set(FullBrightConfig.defaults().withEnabled(true));
     }
 
     private static void checkTicks(ClientGameTestContext context, TestSingleplayerContext world) {

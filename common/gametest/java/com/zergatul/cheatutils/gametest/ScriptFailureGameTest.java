@@ -27,7 +27,8 @@ public class ScriptFailureGameTest implements ClientGameTest {
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<EventsScriptingConfig> settings = EventsScripting.INSTANCE.getSettings();
-        EventsScriptingConfig previous = settings.get();
+        String previousEvents = settings.get().code();
+        context.restoreAfterTest(settings);
 
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
@@ -71,10 +72,7 @@ public class ScriptFailureGameTest implements ClientGameTest {
                 diagnostics.screenshot("custom-toast");
             });
         } finally {
-            context.runOnClient(mc -> {
-                ScriptWorkspace.INSTANCE.save(new ScriptRef(ScriptType.EVENTS), previous.code());
-                settings.set(previous);
-            });
+            context.runOnClient(mc -> ScriptWorkspace.INSTANCE.save(new ScriptRef(ScriptType.EVENTS), previousEvents));
         }
     }
 }

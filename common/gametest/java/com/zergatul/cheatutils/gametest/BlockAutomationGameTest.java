@@ -33,7 +33,7 @@ public class BlockAutomationGameTest implements ClientGameTest {
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<BlockAutomationConfig> settings = BlockAutomation.INSTANCE.getSettings();
-        BlockAutomationConfig previous = settings.get();
+        context.restoreAfterTest(settings);
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             TestServerConnection connection = world.getConnection();
             BlockPos target = world.getServer().computeOnServer(server -> {
@@ -84,7 +84,6 @@ public class BlockAutomationGameTest implements ClientGameTest {
                 diagnostics.snapshot("after-block-automation");
             });
         } finally {
-            settings.set(previous);
             context.runOnClient(mc -> BlockAutomation.INSTANCE.setScript(null));
         }
     }

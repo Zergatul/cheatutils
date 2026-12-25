@@ -45,7 +45,7 @@ public class VillagerRollerGameTest implements ClientGameTest {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         VillagerRoller roller = VillagerRoller.INSTANCE;
         SettingHandle<VillagerRollerConfig> settings = roller.getSettings();
-        VillagerRollerConfig previous = settings.get();
+        context.restoreAfterTest(settings);
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             TestServerConnection connection = world.getConnection();
             BlockPos lectern = world.getServer().computeOnServer(server -> connection.getServerPlayer().blockPosition().offset(1, 0, -2));
@@ -99,7 +99,6 @@ public class VillagerRollerGameTest implements ClientGameTest {
                 }
             });
         } finally {
-            settings.set(previous);
             context.runOnClient(mc -> {
                 roller.stop();
                 roller.setScript(null);

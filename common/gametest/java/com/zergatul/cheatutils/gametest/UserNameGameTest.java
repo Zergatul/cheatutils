@@ -30,7 +30,7 @@ public class UserNameGameTest implements ClientGameTest {
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<UserNameConfig> settings = UserName.INSTANCE.getSettings();
-        UserNameConfig previous = settings.get();
+        context.restoreAfterTest(settings);
         CompletableFuture<ProfileResult> previousProfile = context.computeOnClient(mc -> ((MinecraftProfileAccessor) mc).getProfileFuture_Test());
         try {
             settings.set(UserNameConfig.defaults());
@@ -60,7 +60,6 @@ public class UserNameGameTest implements ClientGameTest {
             // closing the world waits until integrated server stops, it hangs if server doesn't recognize the owner
             diagnostics.log("World closed");
         } finally {
-            settings.set(previous);
             context.runOnClient(mc -> ((MinecraftProfileAccessor) mc).setProfileFuture_Test(previousProfile));
         }
     }

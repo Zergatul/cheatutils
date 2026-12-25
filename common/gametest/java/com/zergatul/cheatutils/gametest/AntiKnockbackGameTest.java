@@ -24,7 +24,7 @@ public class AntiKnockbackGameTest implements ClientGameTest {
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<MovementHackConfig> settings = Movement.INSTANCE.getSettings();
-        MovementHackConfig previous = settings.get();
+        context.restoreAfterTest(settings);
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             TestServerConnection connection = world.getConnection();
             connection.waitForChunksRender();
@@ -49,8 +49,6 @@ public class AntiKnockbackGameTest implements ClientGameTest {
                     throw new AssertionError("Explosion pushed the player: " + distance);
                 }
             });
-        } finally {
-            settings.set(previous);
         }
     }
 

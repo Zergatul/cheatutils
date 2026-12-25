@@ -23,32 +23,28 @@ public class AutoToolGameTest implements ClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         SettingHandle<AutoToolConfig> settings = AutoTool.INSTANCE.getSettings();
-        AutoToolConfig previous = settings.get();
+        context.restoreAfterTest(settings);
         settings.set(AutoToolConfig.defaults().withEnabled(true));
-        try {
-            TestWorldSave save;
-            BlockPos target;
-            try (TestSingleplayerContext world = context.worldBuilder().create()) {
-                save = world.getWorldSave();
-                target = world.getServer().computeOnServer(server -> {
-                    ServerPlayer player = world.getConnection().getServerPlayer();
-                    player.getInventory().setItem(1, new ItemStack(Items.DIAMOND_PICKAXE));
-                    BlockPos pos = player.blockPosition().south(3);
-                    player.level().setBlock(pos, Blocks.OBSIDIAN.defaultBlockState(), Block.UPDATE_ALL);
-                    return pos;
-                });
-                checkToolSelection(context, world, target);
-                world.getConnection().waitForChunksRender();
-                context.takeScreenshot("auto-tool");
-            }
-
-            try (TestSingleplayerContext world = save.open()) {
-                checkToolSelection(context, world, target);
-            }
-            LogManager.getLogger(AutoToolGameTest.class).info("Verified Auto Tool on client and server before and after rejoining.");
-        } finally {
-            settings.set(previous);
+        TestWorldSave save;
+        BlockPos target;
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            save = world.getWorldSave();
+            target = world.getServer().computeOnServer(server -> {
+                ServerPlayer player = world.getConnection().getServerPlayer();
+                player.getInventory().setItem(1, new ItemStack(Items.DIAMOND_PICKAXE));
+                BlockPos pos = player.blockPosition().south(3);
+                player.level().setBlock(pos, Blocks.OBSIDIAN.defaultBlockState(), Block.UPDATE_ALL);
+                return pos;
+            });
+            checkToolSelection(context, world, target);
+            world.getConnection().waitForChunksRender();
+            context.takeScreenshot("auto-tool");
         }
+
+        try (TestSingleplayerContext world = save.open()) {
+            checkToolSelection(context, world, target);
+        }
+        LogManager.getLogger(AutoToolGameTest.class).info("Verified Auto Tool on client and server before and after rejoining.");
     }
 
     private void checkToolSelection(ClientGameTestContext context, TestSingleplayerContext world, BlockPos target) {

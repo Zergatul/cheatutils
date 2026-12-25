@@ -18,7 +18,7 @@ public class AutoHotbarGameTest implements ClientGameTest {
     public void runTest(ClientGameTestContext context) {
         GameTestDiagnostics diagnostics = new GameTestDiagnostics(context, this);
         SettingHandle<AutoHotbarConfig> settings = AutoHotbar.INSTANCE.getSettings();
-        AutoHotbarConfig previous = settings.get();
+        context.restoreAfterTest(settings);
         settings.set(AutoHotbarConfig.defaults());
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             TestServerConnection connection = world.getConnection();
@@ -38,8 +38,6 @@ public class AutoHotbarGameTest implements ClientGameTest {
                 world.getServer().runOnServer(server -> checkRefill(connection.getServerPlayer()));
                 context.runOnClient(mc -> checkRefill(mc.player));
             });
-        } finally {
-            settings.set(previous);
         }
     }
 
