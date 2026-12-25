@@ -18,7 +18,7 @@ public class BlinkApi {
     @MethodDescription("""
             Stops sending movement packets to server, making it look like you got network lag.
             You can continue moving, but this movements are client-side only.
-            All movement packets are stored in buffer. You can either send all these packets to server by using blink.apply() or discard them by using blick.disable().
+            All movement packets are stored in buffer. You can either send all these packets to server by using blink.apply() or discard them by using blink.disable().
             """)
     @ApiVisibility(ApiType.ACTION)
     public void enable() {
