@@ -437,13 +437,6 @@ module({
 });
 module({
     group: 'visuals',
-    name: 'Death Coordinates',
-    component: 'DeathCoordinates',
-    path: 'death-coordinates',
-    tags: ['death', 'coordinates']
-});
-module({
-    group: 'visuals',
     name: 'No Fog',
     component: 'Fog',
     path: 'no-fog',
