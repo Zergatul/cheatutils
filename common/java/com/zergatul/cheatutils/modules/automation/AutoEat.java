@@ -89,8 +89,8 @@ public class AutoEat {
         assert mc.gameMode != null;
 
         if (state == State.EATING) {
+            state = State.NONE; // should be changed first, otherwise onPlayerReleaseUsingItem cancels release
             mc.gameMode.releaseUsingItem(mc.player);
-            state = State.NONE;
         }
     }
 
