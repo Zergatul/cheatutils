@@ -81,7 +81,7 @@ public class McpHttpHandler implements HttpHandler {
         }
 
         JsonElement inputRaw;
-        try (InputStreamReader reader = new InputStreamReader(exchange.getRequestBody())) {
+        try (InputStreamReader reader = new InputStreamReader(exchange.getRequestBody(), StandardCharsets.UTF_8)) {
             inputRaw = JsonParser.parseReader(reader);
         } catch (JsonParseException e) {
             sendBadRequest(exchange, "Cannot parse JSON");

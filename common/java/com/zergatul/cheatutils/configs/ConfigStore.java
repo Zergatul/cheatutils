@@ -143,8 +143,8 @@ public class ConfigStore {
         }
 
         JsonObject root;
-        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
-            JsonElement element = JsonParser.parseReader(reader);
+        try {
+            JsonElement element = JsonParser.parseString(ConfigFiles.read(file));
             Migrations.run(element);
             if (!element.isJsonObject()) {
                 throw new JsonParseException("Config root is not an object");

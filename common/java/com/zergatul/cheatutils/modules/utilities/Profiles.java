@@ -2,6 +2,7 @@ package com.zergatul.cheatutils.modules.utilities;
 
 import com.google.gson.*;
 import com.zergatul.cheatutils.concurrent.ClientThread;
+import com.zergatul.cheatutils.configs.ConfigFiles;
 import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.configs.ConfigWriterQueue;
 import com.zergatul.cheatutils.modules.Module;
@@ -44,8 +45,8 @@ public class Profiles implements Module {
         File profileConfigFile = getProfileConfigFile();
         if (profileConfigFile.exists()) {
             Gson gson = new GsonBuilder().create();
-            try (FileReader reader = new FileReader(profileConfigFile)) {
-                ProfileConfig config = gson.fromJson(reader, ProfileConfig.class);
+            try {
+                ProfileConfig config = gson.fromJson(ConfigFiles.read(profileConfigFile), ProfileConfig.class);
                 if (isValidProfileName(config.name)) {
                     current = config.name;
                 }

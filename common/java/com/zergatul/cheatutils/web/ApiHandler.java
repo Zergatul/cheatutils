@@ -7,7 +7,6 @@ import org.apache.commons.io.IOUtils;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.URLDecoder;
-import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 
 public class ApiHandler implements HttpHandler {
@@ -18,7 +17,7 @@ public class ApiHandler implements HttpHandler {
     public void handle(HttpExchange exchange) throws IOException {
         String[] parts = exchange.getRequestURI().getRawPath().split("/");
         for (int i = 0; i < parts.length; i++) {
-            parts[i] = URLDecoder.decode(parts[i], Charset.defaultCharset());
+            parts[i] = URLDecoder.decode(parts[i], StandardCharsets.UTF_8);
         }
 
         WebApiBase api = WebApiRegistry.INSTANCE.get(parts[2]);

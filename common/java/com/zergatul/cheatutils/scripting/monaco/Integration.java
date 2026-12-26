@@ -31,7 +31,7 @@ import com.zergatul.scripting.lexer.*;
 
 import java.awt.*;
 import java.io.IOException;
-import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -67,7 +67,7 @@ public class Integration {
                     String path = exchange.getRequestURI().getPath();
                     if (path.equals(prefix + "tokenize")) {
                         byte[] data = exchange.getRequestBody().readAllBytes();
-                        TokenizeRequest request = gson.fromJson(new String(data, Charset.defaultCharset()), TokenizeRequest.class);
+                        TokenizeRequest request = gson.fromJson(new String(data, StandardCharsets.UTF_8), TokenizeRequest.class);
 
                         AnalysisResult result = new Analyzer().analyze(request.code, resolver.resolve(request.type));
                         HighlightingProvider provider = new HighlightingProvider(result.lexerOutput(), result.binderOutput());
@@ -75,7 +75,7 @@ public class Integration {
                         Json.sendResponse(exchange, provider.get().stream().map(MonacoSemanticToken::new).toList());
                     } else if (path.equals(prefix + "color-strings")) {
                         byte[] data = exchange.getRequestBody().readAllBytes();
-                        String code = gson.fromJson(new String(data, Charset.defaultCharset()), String.class);
+                        String code = gson.fromJson(new String(data, StandardCharsets.UTF_8), String.class);
 
                         Lexer lexer = new Lexer(new LexerInput(code));
                         LexerOutput lexerOutput = lexer.lex();
@@ -94,7 +94,7 @@ public class Integration {
                         Json.sendResponse(exchange, entries);
                     } else if (path.equals(prefix + "diagnostics")) {
                         byte[] data = exchange.getRequestBody().readAllBytes();
-                        DiagnosticsRequest request = gson.fromJson(new String(data, Charset.defaultCharset()), DiagnosticsRequest.class);
+                        DiagnosticsRequest request = gson.fromJson(new String(data, StandardCharsets.UTF_8), DiagnosticsRequest.class);
 
                         BinderOutput binderOutput = new Analyzer().analyze(request.code, resolver.resolve(request.type)).binderOutput();
 
@@ -117,7 +117,7 @@ public class Integration {
                         Json.sendResponse(exchange, SemanticTokenModifier.values());
                     } else if (path.equals(prefix + "hover")) {
                         byte[] data = exchange.getRequestBody().readAllBytes();
-                        HoverRequest request = gson.fromJson(new String(data, Charset.defaultCharset()), HoverRequest.class);
+                        HoverRequest request = gson.fromJson(new String(data, StandardCharsets.UTF_8), HoverRequest.class);
 
                         BinderOutput binderOutput = new Analyzer().analyze(request.code, resolver.resolve(request.type)).binderOutput();
 
@@ -125,14 +125,14 @@ public class Integration {
                         Json.sendResponse(exchange, response);
                     } else if (path.equals(prefix + "definition")) {
                         byte[] data = exchange.getRequestBody().readAllBytes();
-                        HoverRequest request = gson.fromJson(new String(data, Charset.defaultCharset()), HoverRequest.class);
+                        HoverRequest request = gson.fromJson(new String(data, StandardCharsets.UTF_8), HoverRequest.class);
 
                         BinderOutput binderOutput = new Analyzer().analyze(request.code, resolver.resolve(request.type)).binderOutput();
 
                         Json.sendResponse(exchange, new DefinitionProvider().get(binderOutput, request.line, request.column), TextRange.class);
                     } else if (path.equals(prefix + "completion")) {
                         byte[] data = exchange.getRequestBody().readAllBytes();
-                        CompletionRequest request = gson.fromJson(new String(data, Charset.defaultCharset()), CompletionRequest.class);
+                        CompletionRequest request = gson.fromJson(new String(data, StandardCharsets.UTF_8), CompletionRequest.class);
 
                         CompilationParameters parameters = resolver.resolve(request.type);
                         BinderOutput binderOutput = new Analyzer().analyze(request.code, parameters).binderOutput();
