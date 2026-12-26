@@ -4,6 +4,7 @@ import com.google.common.base.Throwables;
 import com.google.common.jimfs.Configuration;
 import com.google.common.jimfs.Jimfs;
 import com.google.gson.GsonBuilder;
+import com.mojang.blaze3d.platform.GlDebug;
 import com.zergatul.cheatutils.gametest.mixins.MinecraftLoopAccessor;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
@@ -95,10 +96,14 @@ public final class GameTestRunner {
 
             ClientGameTestContext context = new ClientGameTestContext(mc, loop);
             try {
+                List<String> messages = GlDebug.getLastOpenGlDebugMessages();
                 ClientGameTest test = (ClientGameTest) Class.forName(PACKAGE + name).getConstructor().newInstance();
                 test.runTest(context);
                 if (mc.level != null) {
                     failure = new AssertionError("Test did not close the world");
+                } else if (!GlDebug.getLastOpenGlDebugMessages().equals(messages)) {
+                    // default debug verbosity includes only errors
+                    failure = new AssertionError("OpenGL errors: " + GlDebug.getLastOpenGlDebugMessages());
                 }
             } catch (Throwable e) {
                 failure = e;
