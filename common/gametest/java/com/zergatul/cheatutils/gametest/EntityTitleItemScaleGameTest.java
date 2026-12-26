@@ -12,6 +12,7 @@ import com.zergatul.cheatutils.gametest.utility.GameTestDiagnostics;
 import com.zergatul.cheatutils.modules.esp.EntityTitle;
 import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
 import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Locale;
@@ -21,7 +22,11 @@ import java.util.Locale;
  * On 1.21.1 GUI items are rendered as models, so {@code RenderingContext} only scales the pose
  * (1.21.11 renders scaled items to a texture through a picture-in-picture renderer).
  * <p>
- * Inspect the screenshots. The zombie stands to the right and has a title with the enchanted sword ("Sh5"), shield and helmet:
+ * The second zombie has one item without decorations. It checks that vanilla can draw the first item of
+ * a title after our text (health) changed OpenGL state, otherwise the test fails because of OpenGL errors.
+ * <p>
+ * Inspect the screenshots. The zombie on the right has a title with the enchanted sword ("Sh5"), helmet and shield,
+ * the zombie on the left has only the iron sword:
  * <ul>
  *     <li>{@code item-scale-default}: Item Scale 0 uses the GUI scale (2 in the game test client), icons are normal GUI size.</li>
  *     <li>{@code item-scale-8}: icons four times larger and sharp (no blurry upscaling), spaced by their size,
@@ -61,13 +66,21 @@ public class EntityTitleItemScaleGameTest implements ClientGameTest {
                             "HandItems:[{id:\"minecraft:diamond_sword\",count:1,components:{\"minecraft:enchantments\":{levels:{\"minecraft:sharpness\":5}}}},{id:\"minecraft:shield\",count:1}]," +
                             "ArmorItems:[{},{},{},{id:\"minecraft:iron_helmet\",count:1}]}",
                     pos.x + 2.5, pos.y, pos.z - 5));
-            context.waitFor(mc -> !mc.level.getEntitiesOfClass(Zombie.class, mc.player.getBoundingBox().inflate(10)).isEmpty());
+            world.getServer().runCommand(String.format(Locale.ROOT,
+                    "summon minecraft:zombie %.3f %.3f %.3f {NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]," +
+                            "HandItems:[{id:\"minecraft:iron_sword\",count:1},{}]}",
+                    pos.x - 2.5, pos.y, pos.z - 5));
+            context.waitFor(mc -> mc.level.getEntitiesOfClass(Zombie.class, mc.player.getBoundingBox().inflate(10)).stream()
+                    .anyMatch(zombie -> zombie.getMainHandItem().is(Items.IRON_SWORD)));
+            context.waitFor(mc -> mc.level.getEntitiesOfClass(Zombie.class, mc.player.getBoundingBox().inflate(10)).stream()
+                    .anyMatch(zombie -> zombie.getMainHandItem().isEnchanted() && !zombie.getOffhandItem().isEmpty()));
             context.runOnClient(mc -> {
                 espSettings.set(EntityEspConfig.defaults().withEntries(ImmutableList.from(
                         EntityEspEntry.defaults(Zombie.class)
                                 .withEnabled(true)
                                 .withDrawTracers(false)
                                 .withDrawTitles(true)
+                                .withShowHp(true)
                                 .withShowEquippedItems(true))));
                 titleSettings.update(c -> c.withItemScale(0));
             });
