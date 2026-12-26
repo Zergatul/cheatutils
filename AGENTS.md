@@ -2,7 +2,7 @@
 
 Branch `1.20.1` targets Minecraft 1.20.1 for two loaders: Fabric and Forge. There is no NeoForge project. Shared code is in `common/`. `fabric/` and `forge/` are separate Gradle projects, there is no root build.
 
-This branch is behind the newer ones (`1.21.1`, `1.21.11`, `26.x`). Many classes there have different packages or structure, so check that a class exists here before relying on knowledge from another branch.
+Structure of the code follows branch `1.21.1`, which is the closest one to port from. Differences caused by the older Minecraft version are marked with `// 1.20.1:` comments.
 
 ## Minecraft sources
 
@@ -43,7 +43,14 @@ Forge for 1.20.1 ships Mixin 0.8.5 without MixinExtras. Don't use MixinExtras an
 
 When porting an injector, note that Mixin 0.8.5 has no injector order, and its `checkTargetForNode` rejects static handlers in non-static methods.
 
-Common mixins have to be registered in both `fabric/src/main/resources/cheatutils.mixins.json` and `forge/src/main/resources/cheatutils.mixins.json`.
+Common mixins are registered in `common/resources/cheatutils.common.mixins.json`, mixins for optional mods in `cheatutils.sodium.mixins.json` and `cheatutils.iris.mixins.json`. Loader specific mixins are in `cheatutils.fabric.mixins.json` and `cheatutils.forge.mixins.json`.
+
+Mixin 0.8.5 also doesn't support injectors in interface mixins and non-public methods there, use a public or package-private `@Overwrite` instead. In constructors `@Inject` works only at `RETURN`, and `@ModifyArgs` doesn't work on Forge.
+
+Newer branches use MixinExtras in common mixins. When porting one:
+
+- `@ModifyExpressionValue` on an invocation becomes a static `@ModifyInvocationResult`. Capture operands of the invocation with `@InvokeArgument` or `@InvokeReceiver`, and arguments of the method being injected into with `@MethodArgument` instead of `@Local(argsOnly = true)`.
+- `@WrapWithCondition` becomes a static `@WrapInvocationInsideIfCondition`.
 
 ## Gradle
 
@@ -55,14 +62,18 @@ Do not run Fabric and Forge builds at the same time in the same checkout. Both b
 
 Verify changes on the loader you are working on, Fabric by default. Build both when changing mixins, access wideners/transformers or loader specific code.
 
-## Testing
+## Testing Minecraft behavior
 
-There are no JUnit or game tests in this branch, so `gradlew test` doesn't check anything. Run the relevant smoke tests from `fabric/`:
+Choose the smallest test that exercises the behavior.
 
-- `scriptingSmokeTest` compiles and executes scripts.
-- `httpApiSmokeTest` covers HTTP API routing and responses.
-- `schematicaFormatSmokeTest` covers schematic formats and transformations.
+- `test` runs ordinary JUnit tests for logic independent of Fabric Loader.
+- `clientTest` runs JUnit with Fabric Loader and mixins. Use `ClientSession` for controlled ticks, joins, disconnects and dimension changes.
+- `runClientGameTest` launches Minecraft in an isolated directory with real rendering, input and an integrated server using our own test framework.
 
-`EventExecutorSmokeTest` and `ConfigMigrationSmokeTest` in `common/test` have no Gradle tasks.
+`test` and `clientTest` are Fabric-only. Game tests work on both loaders. Run them on the loader you are working on, Fabric by default. Also run relevant tests on Forge when changing its code or any mixin or event that depends on code it patches.
 
-These tests don't launch Minecraft. Ask the user to verify rendering, mixins and in-game behavior.
+When a change would otherwise need an in-game check, try a game test before asking the user to verify it. Tests run in development environment with Mojang names, so they don't check refmaps and obfuscated names of production builds.
+
+Before writing, modifying, running or debugging game tests, read [Game Testing](docs/GameTesting.md).
+
+Never run two `runClientGameTest` invocations concurrently in the same checkout, even for different tests or loaders.
