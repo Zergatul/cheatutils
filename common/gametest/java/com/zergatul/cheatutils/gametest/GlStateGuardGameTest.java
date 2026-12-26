@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.GlStateManager;
 import com.zergatul.cheatutils.collections.ImmutableList;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.configs.modules.*;
+import com.zergatul.cheatutils.font.FontRendererType;
 import com.zergatul.cheatutils.font.StylizedText;
 import com.zergatul.cheatutils.gametest.framework.ClientGameTest;
 import com.zergatul.cheatutils.gametest.framework.ClientGameTestContext;
@@ -54,7 +55,8 @@ import java.util.List;
  * <ul>
  *     <li>{@code world}: light level numbers and tracers on the ground, a yellow outline and tracer on the chest,
  *     a white outline and tracer on the zombie with its title (name, HP, sword and helmet with "Pr4"),
- *     a magenta overlay and green outline on the cow, the cyan "Test Marker", two status overlay lines at the bottom right.</li>
+ *     a magenta overlay and green outline on the cow, the cyan "Test Marker", two status overlay lines
+ *     with vanilla font at the bottom right.</li>
  *     <li>{@code world-scrambled}: identical to {@code world}.</li>
  *     <li>{@code minimap}: the exploration minimap over the entity title and marker, the HUD and the status overlay still visible.</li>
  *     <li>{@code chest}: the container summary to the right of the chest screen.</li>
@@ -189,7 +191,8 @@ public class GlStateGuardGameTest implements ClientGameTest {
                     true);
             WorldMarkers.INSTANCE.getSettings().update(c -> c.withEnabled(true).withEntries(ImmutableList.from(marker)));
 
-            StatusOverlay.INSTANCE.getSettings().update(c -> c.withEnabled(true));
+            // Iris has special requirements for vertex consumers which are used to draw vanilla font
+            StatusOverlay.INSTANCE.getSettings().update(c -> c.withEnabled(true).withFont(c.font().withRenderer(FontRendererType.VANILLA)));
             StatusOverlay.INSTANCE.setScript(() -> {
                 StatusOverlay.INSTANCE.addText(StylizedText.of("Status overlay line 1", 0xFFFFFF));
                 StatusOverlay.INSTANCE.addText(StylizedText.of("Status overlay line 2", 0xFF8080));

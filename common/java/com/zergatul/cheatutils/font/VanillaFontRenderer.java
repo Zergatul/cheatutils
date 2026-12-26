@@ -208,7 +208,7 @@ public class VanillaFontRenderer extends FontRenderer {
         }
     }
 
-    private static class FontVertexConsumer implements VertexConsumer {
+    public static class FontVertexConsumer implements VertexConsumer {
 
         private final FloatList list;
         private int index;

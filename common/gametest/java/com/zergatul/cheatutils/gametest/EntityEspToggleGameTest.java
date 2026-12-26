@@ -1,7 +1,7 @@
 package com.zergatul.cheatutils.gametest;
 
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.zergatul.cheatutils.collections.ImmutableList;
 import com.zergatul.cheatutils.configs.SettingHandle;
 import com.zergatul.cheatutils.configs.modules.EntityEspConfig;
@@ -106,54 +106,15 @@ public class EntityEspToggleGameTest implements ClientGameTest {
         mc.getEntityRenderDispatcher().getRenderer(entity).render(entity, 0, 1, new PoseStack(), type -> {
             // Forge and NeoForge have their own types: forge_text, neoforge_text
             hasText[0] |= type.toString().matches("RenderType\\[(forge_|neoforge_)?text.*");
-            return new EmptyVertexConsumer();
+            // nothing is drawn. Iris doesn't support custom vertex consumers here
+            BufferBuilder buffer = new BufferBuilder(256);
+            buffer.begin(type.mode(), type.format());
+            return buffer;
         }, LightTexture.FULL_BRIGHT);
         return hasText[0];
     }
 
     private static List<Zombie> zombies(Minecraft mc) {
         return mc.level.getEntitiesOfClass(Zombie.class, mc.player.getBoundingBox().inflate(20));
-    }
-
-    private static class EmptyVertexConsumer implements VertexConsumer {
-
-        @Override
-        public VertexConsumer vertex(double x, double y, double z) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer color(int red, int green, int blue, int alpha) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer uv(float u, float v) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer overlayCoords(int u, int v) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer uv2(int u, int v) {
-            return this;
-        }
-
-        @Override
-        public VertexConsumer normal(float x, float y, float z) {
-            return this;
-        }
-
-        @Override
-        public void endVertex() {}
-
-        @Override
-        public void defaultColor(int red, int green, int blue, int alpha) {}
-
-        @Override
-        public void unsetDefaultColor() {}
     }
 }
