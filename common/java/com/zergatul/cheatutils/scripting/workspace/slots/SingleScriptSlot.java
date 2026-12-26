@@ -11,12 +11,11 @@ import com.zergatul.cheatutils.scripting.workspace.ScriptSlot;
 import com.zergatul.scripting.analysis.AnalysisResult;
 import com.zergatul.scripting.analysis.Analyzer;
 import com.zergatul.scripting.compiler.CompilationParameters;
-import com.zergatul.scripting.compiler.CompilationResult;
+import com.zergatul.scripting.compiler.InstanceCompilationResult;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Objects;
 
 public abstract class SingleScriptSlot extends ScriptSlot {
 
@@ -55,13 +54,13 @@ public abstract class SingleScriptSlot extends ScriptSlot {
             return ScriptSaveResult.success();
         }
 
-        CompilationResult result = compileScript(code);
-        if (result.getProgram() != null) {
+        InstanceCompilationResult result = compileScript(code);
+        if (result.isSuccess()) {
             onProgramChanged(result.getProgram());
             return ScriptSaveResult.success();
         }
         onProgramChanged(null);
-        return ScriptSaveResult.fail(Objects.requireNonNull(result.getDiagnostics()));
+        return ScriptSaveResult.fail(result.getDiagnostics());
     }
 
     @Override
@@ -82,22 +81,22 @@ public abstract class SingleScriptSlot extends ScriptSlot {
             return ScriptSaveResult.success();
         }
 
-        CompilationResult result = compileScript(code);
+        InstanceCompilationResult result = compileScript(code);
         instance.lastAttemptAt = Instant.now();
         instance.lastAttemptCode = code;
-        instance.lastAttemptDiagnostics = result.getDiagnostics();
+        instance.lastAttemptDiagnostics = result.isSuccess() ? null : result.getDiagnostics();
 
-        if (result.getProgram() != null) {
+        if (result.isSuccess()) {
             instance.code = code;
             ScriptExecutionManager.instance.cancel(instance.ref);
             onCodeChanged(code);
             onProgramChanged(result.getProgram());
             return ScriptSaveResult.success();
         }
-        return ScriptSaveResult.fail(Objects.requireNonNull(result.getDiagnostics()));
+        return ScriptSaveResult.fail(result.getDiagnostics());
     }
 
-    protected CompilationResult compileScript(String code) {
+    protected InstanceCompilationResult compileScript(String code) {
         return ScriptCompilerRegistry.INSTANCE.compile(scriptType, code);
     }
 

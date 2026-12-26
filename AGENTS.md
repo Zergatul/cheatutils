@@ -37,7 +37,7 @@ Both loaders run obfuscated in production: Fabric uses intermediary names, Forge
 
 Forge for 1.20.1 ships Mixin 0.8.5 without MixinExtras. Don't use MixinExtras and don't add it as a dependency. Use the injectors from `mixin-plugin` (package `com.zergatul.mixin`) instead. They must not use Mixin API newer than 0.8.5, and must also work on the newer Mixin that comes with recent Fabric Loader versions.
 
-Some injectors have different names in newer branches: `@WrapMethodInsideIfCondition` here is `@WrapInvocationInsideIfCondition` there.
+When porting an injector, note that Mixin 0.8.5 has no injector order, and its `checkTargetForNode` rejects static handlers in non-static methods.
 
 Common mixins have to be registered in both `fabric/src/main/resources/cheatutils.mixins.json` and `forge/src/main/resources/cheatutils.mixins.json`.
 

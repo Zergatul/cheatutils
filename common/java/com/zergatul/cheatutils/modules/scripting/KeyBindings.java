@@ -16,7 +16,7 @@ import com.zergatul.cheatutils.scripting.workspace.ScriptSaveResult;
 import com.zergatul.cheatutils.scripting.workspace.ScriptWorkspace;
 import com.zergatul.cheatutils.scripting.workspace.slots.KeyBindingScriptSlot;
 import com.zergatul.scripting.DiagnosticMessage;
-import com.zergatul.scripting.compiler.CompilationResult;
+import com.zergatul.scripting.compiler.InstanceCompilationResult;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
@@ -86,9 +86,9 @@ public class KeyBindings implements Module {
         validateNewScript(name, code);
 
         if (!addIfCompilationFails) {
-            CompilationResult result = ScriptCompilerRegistry.INSTANCE.compile(ScriptType.KEYBINDING, code);
-            if (result.getProgram() == null) {
-                return Objects.requireNonNull(result.getDiagnostics());
+            InstanceCompilationResult result = ScriptCompilerRegistry.INSTANCE.compile(ScriptType.KEYBINDING, code);
+            if (!result.isSuccess()) {
+                return result.getDiagnostics();
             }
         }
 
@@ -123,10 +123,10 @@ public class KeyBindings implements Module {
             return result.isSuccess() ? List.of() : result.getDiagnostics();
         }
 
-        CompilationResult compilation = ScriptCompilerRegistry.INSTANCE.compile(ScriptType.KEYBINDING, code);
-        if (compilation.getProgram() == null) {
+        InstanceCompilationResult compilation = ScriptCompilerRegistry.INSTANCE.compile(ScriptType.KEYBINDING, code);
+        if (!compilation.isSuccess()) {
             slot().save(oldName, code);
-            return Objects.requireNonNull(compilation.getDiagnostics());
+            return compilation.getDiagnostics();
         }
 
         KeyBindingScriptsConfig.ScriptEntry entry = ConfigStore.instance.getConfig().keyBindingScriptsConfig.scripts.stream()

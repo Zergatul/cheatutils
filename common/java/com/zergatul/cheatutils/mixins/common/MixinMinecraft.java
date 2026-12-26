@@ -7,7 +7,7 @@ import com.zergatul.cheatutils.configs.PerformanceConfig;
 import com.zergatul.cheatutils.modules.automation.VillagerRoller;
 import com.zergatul.cheatutils.modules.esp.EspGlobal;
 import com.zergatul.cheatutils.modules.hacks.InvMove;
-import com.zergatul.mixin.WrapMethodInsideIfCondition;
+import com.zergatul.mixin.WrapInvocationInsideIfCondition;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -119,7 +119,7 @@ public abstract class MixinMinecraft {
         }
     }
 
-    @WrapMethodInsideIfCondition(
+    @WrapInvocationInsideIfCondition(
             method = "handleKeybinds",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;continueAttack(Z)V"))
     private static boolean onShouldContinueAttack(Minecraft instance, boolean down) {

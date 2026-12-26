@@ -10,13 +10,12 @@ import com.zergatul.cheatutils.scripting.ScriptExecutionManager;
 import com.zergatul.cheatutils.scripting.ScriptType;
 import com.zergatul.cheatutils.scripting.workspace.ScriptRef;
 import com.zergatul.scripting.DiagnosticMessage;
-import com.zergatul.scripting.compiler.CompilationResult;
+import com.zergatul.scripting.compiler.InstanceCompilationResult;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Objects;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -48,9 +47,9 @@ public class Exec implements Module {
         event.cancel();
 
         String code = event.getMessage().substring(1);
-        CompilationResult result = ScriptCompilerRegistry.INSTANCE.compile(ScriptType.KEYBINDING, code);
-        if (result.getProgram() == null) {
-            for (DiagnosticMessage message : Objects.requireNonNull(result.getDiagnostics())) {
+        InstanceCompilationResult result = ScriptCompilerRegistry.INSTANCE.compile(ScriptType.KEYBINDING, code);
+        if (!result.isSuccess()) {
+            for (DiagnosticMessage message : result.getDiagnostics()) {
                 systemMessage(message.message, 0xFFFF8080);
             }
             return;

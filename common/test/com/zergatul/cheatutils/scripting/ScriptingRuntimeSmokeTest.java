@@ -19,7 +19,7 @@ import com.zergatul.cheatutils.scripting.events.BlockPosConsumer;
 import com.zergatul.cheatutils.scripting.workspace.ScriptSlot;
 import com.zergatul.cheatutils.scripting.workspace.ScriptWorkspace;
 import com.zergatul.cheatutils.scripting.workspace.slots.MultiScriptSlot;
-import com.zergatul.scripting.compiler.CompilationResult;
+import com.zergatul.scripting.compiler.InstanceCompilationResult;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -647,24 +647,24 @@ public class ScriptingRuntimeSmokeTest {
     }
 
     private static void requireCompilationSuccess(ScriptType type, String code) {
-        CompilationResult result = ScriptCompilerRegistry.INSTANCE.compile(type, code);
-        if (result.getProgram() == null) {
+        InstanceCompilationResult result = ScriptCompilerRegistry.INSTANCE.compile(type, code);
+        if (!result.isSuccess()) {
             throw new IllegalStateException(type + " API compatibility compilation failed: " + result.getDiagnostics());
         }
     }
 
     private static void requireCompilationFailure(ScriptType type, String code) {
-        CompilationResult result = ScriptCompilerRegistry.INSTANCE.compile(type, code);
-        if (result.getProgram() != null || result.getDiagnostics() == null || result.getDiagnostics().isEmpty()) {
+        InstanceCompilationResult result = ScriptCompilerRegistry.INSTANCE.compile(type, code);
+        if (result.isSuccess() || result.getDiagnostics().isEmpty()) {
             throw new IllegalStateException(type + " API visibility check unexpectedly compiled.");
         }
     }
 
-    private static <T> T getProgram(CompilationResult result) {
-        if (result.getDiagnostics() != null) {
+    private static <T> T getProgram(InstanceCompilationResult result) {
+        if (!result.isSuccess()) {
             throw new IllegalStateException("Scripting runtime smoke compilation failed: " + result.getDiagnostics());
         }
-        return Objects.requireNonNull(result.getProgram());
+        return result.getProgram();
     }
 
     private static void verifyClassLoader(Object program) {
