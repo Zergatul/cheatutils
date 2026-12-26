@@ -126,6 +126,7 @@ public class Modules {
 
         register(ClientTickEndExecutor.INSTANCE);
         register(InGameTickEndExecutor.INSTANCE);
+        register(MainLoopEndExecutor.INSTANCE);
 
         // new order independent modules
         //==========================================
