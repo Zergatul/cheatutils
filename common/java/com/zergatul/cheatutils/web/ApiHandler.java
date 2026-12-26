@@ -71,6 +71,8 @@ public class ApiHandler implements HttpHandler {
     }
 
     private void processPost(WebApiBase api, HttpExchange exchange) throws Throwable {
+        WebHelper.requireJsonOrSameOrigin(exchange);
+
         String body = IOUtils.toString(exchange.getRequestBody(), StandardCharsets.UTF_8);
         String response = api.post(body);
 
@@ -87,6 +89,8 @@ public class ApiHandler implements HttpHandler {
         if (parts.length < 4) {
             throw new ApiException("PUT requires id", HttpResponseCodes.BAD_REQUEST);
         }
+
+        WebHelper.requireJsonOrSameOrigin(exchange);
 
         String body = IOUtils.toString(exchange.getRequestBody(), StandardCharsets.UTF_8);
         String response = api.put(parts[3], body);
