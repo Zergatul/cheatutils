@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "cheatutils_gametest",
+  "version": "0.0.0",
+  "name": "CheatUtils game tests",
+  "license": "MIT",
+  "environment": "client",
+  "mixins": [
+    "cheatutils.gametest.mixins.json"
+  ],
+  "depends": {
+    "cheatutils": "*"
+  }
+}
