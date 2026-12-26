@@ -75,6 +75,7 @@ public class ApiHandler implements HttpHandler {
         apis.add(new DebuggingApi());
         apis.add(new CommitsApi());
         apis.add(new ProfilesApi());
+        apis.add(new NotificationsApi());
 
         apis.add(new SimpleConfigApi<>("full-bright", FullBrightConfig.class) {
             @Override
@@ -884,7 +885,7 @@ public class ApiHandler implements HttpHandler {
     private void processPost(RequestPath path, ApiBase api, HttpExchange exchange) throws HttpException, IOException {
         requireNoId(path, "POST");
         if (api.requiresJsonContentType()) {
-            WebHelper.requireJsonContentType(exchange);
+            WebHelper.requireJsonOrSameOrigin(exchange);
         }
         String response = api.post(WebHelper.readBody(exchange));
         WebHelper.sendJson(exchange, HttpResponseCodes.OK, response);
@@ -893,7 +894,7 @@ public class ApiHandler implements HttpHandler {
     private void processPut(RequestPath path, ApiBase api, HttpExchange exchange) throws HttpException, IOException {
         String id = requireId(path, "PUT");
         if (api.requiresJsonContentType()) {
-            WebHelper.requireJsonContentType(exchange);
+            WebHelper.requireJsonOrSameOrigin(exchange);
         }
         String response = api.put(id, WebHelper.readBody(exchange));
         WebHelper.sendJson(exchange, HttpResponseCodes.OK, response);

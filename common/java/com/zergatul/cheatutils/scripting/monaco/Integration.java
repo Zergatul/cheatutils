@@ -88,7 +88,7 @@ public class Integration {
             }
 
             requireMethod(exchange, "POST");
-            WebHelper.requireJsonContentType(exchange);
+            WebHelper.requireJsonOrSameOrigin(exchange);
             switch (endpoint) {
                 case "tokenize" -> tokenize(exchange);
                 case "color-strings" -> colorStrings(exchange);

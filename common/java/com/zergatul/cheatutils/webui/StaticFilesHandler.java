@@ -9,6 +9,7 @@ import org.apache.logging.log4j.Logger;
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 public class StaticFilesHandler implements HttpHandler {
 
@@ -16,14 +17,15 @@ public class StaticFilesHandler implements HttpHandler {
 
     private static final Logger LOGGER = LogManager.getLogger(StaticFilesHandler.class);
 
-    private final Path fileSystemRoot;
+    // Empty list means files are served from resources.
+    private final List<Path> fileSystemRoots;
 
     public StaticFilesHandler() {
-        this(getFileSystemRoot());
+        this(getFileSystemRoots());
     }
 
-    StaticFilesHandler(Path fileSystemRoot) {
-        this.fileSystemRoot = fileSystemRoot == null ? null : fileSystemRoot.toAbsolutePath().normalize();
+    StaticFilesHandler(List<Path> fileSystemRoots) {
+        this.fileSystemRoots = fileSystemRoots.stream().map(root -> root.toAbsolutePath().normalize()).toList();
     }
 
     @Override
@@ -61,11 +63,21 @@ public class StaticFilesHandler implements HttpHandler {
     }
 
     private InputStream open(String filename) throws IOException, ApiException {
-        if (fileSystemRoot == null) {
+        if (fileSystemRoots.isEmpty()) {
             return loadFromResource("web/" + filename);
         }
 
-        Path realRoot = fileSystemRoot.toRealPath();
+        for (Path root : fileSystemRoots) {
+            InputStream stream = openFile(root, filename);
+            if (stream != null) {
+                return stream;
+            }
+        }
+        return null;
+    }
+
+    private static InputStream openFile(Path root, String filename) throws IOException, ApiException {
+        Path realRoot = root.toRealPath();
         Path path = realRoot.resolve(filename).normalize();
         if (!path.startsWith(realRoot)) {
             throw new ApiException("Invalid static file path", HttpResponseCodes.BAD_REQUEST);
@@ -100,14 +112,17 @@ public class StaticFilesHandler implements HttpHandler {
         return filename;
     }
 
-    private static Path getFileSystemRoot() {
+    private static List<Path> getFileSystemRoots() {
         String configured = System.getProperty(WEB_DIRECTORY_PROPERTY);
         if (configured != null && !configured.isBlank()) {
-            return Path.of(configured);
+            return List.of(Path.of(configured));
         }
         if (ModEnvironment.isProduction) {
-            return null;
+            return List.of();
         }
-        return Path.of(System.getProperty("user.dir"), "../../common/resources/web");
+        Path repository = Path.of(System.getProperty("user.dir"), "../..");
+        return List.of(
+                repository.resolve("common/resources/web"),
+                repository.resolve("cheatutils-web/web"));
     }
 }

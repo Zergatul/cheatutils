@@ -114,7 +114,6 @@ module({
     name: 'Block ESP',
     component: 'BlockESP',
     path: 'block-esp',
-    oldPaths: ['blocks'],
     tags: ['blocks', 'esp', 'xray']
 });
 module({
@@ -122,7 +121,6 @@ module({
     name: 'Entity ESP',
     component: 'EntityESP',
     path: 'entity-esp',
-    oldPaths: ['entities'],
     tags: ['entity', 'entities', 'esp']
 });
 module({
@@ -172,7 +170,6 @@ module({
     name: 'Entity Titles',
     component: 'EntityTitle',
     path: 'entity-titles',
-    oldPaths: ['entity-title'],
     tags: ['entity', 'title', 'health']
 });
 
@@ -354,7 +351,6 @@ module({
     name: 'Advanced Tooltips',
     component: 'AdvancedTooltips',
     path: 'adv-tooltips',
-    oldPaths: ['advanced-tooltips'],
     tags: ['advanced', 'tooltips']
 });
 module({
@@ -449,7 +445,6 @@ module({
     name: 'Key Bindings',
     component: 'KeyBindingScripts',
     path: 'key-bindings',
-    oldPaths: ['scripts'],
     tags: ['key', 'bindings', 'scripting']
 });
 module({
@@ -471,7 +466,6 @@ module({
     name: 'Block Automation',
     component: 'BlockAutomation',
     path: 'block-automation',
-    oldPaths: ['scripted-block-placer'],
     tags: ['scripted', 'block', 'placer', 'automation']
 });
 module({

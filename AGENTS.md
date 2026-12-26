@@ -16,6 +16,10 @@ Read decompiled Minecraft sources directly from the project-local jars below. Do
 
 If a jar is missing, run `gradlew genSources` (Fabric) or a Gradle sync/build (Forge) in that loader's folder.
 
+## Web app
+
+Shared web files come from the `cheatutils-web` submodule, `common/resources/web` contains only `modules.js` and module components. Builds merge both into `web/` and fail on duplicates, so keep each relative path in only one of them. Changes in the submodule affect all Minecraft versions.
+
 ## Java 17
 
 Code must compile with Java 17. Newer branches use Java 21 or 25, so when porting replace pattern matching in `switch`, `List.getFirst()`/`getLast()`/`reversed()`, `Math.clamp()` and other newer language features and APIs.

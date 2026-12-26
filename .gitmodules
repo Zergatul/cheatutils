@@ -4,3 +4,6 @@
 [submodule "mixin-plugin"]
 	path = mixin-plugin
 	url = https://github.com/Zergatul/mixins.git
+[submodule "cheatutils-web"]
+	path = cheatutils-web
+	url = https://github.com/Zergatul/cheatutils-web.git

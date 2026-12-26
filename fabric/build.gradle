@@ -47,6 +47,8 @@ dependencies {
     compileOnly("org.jspecify:jspecify:1.0.0")
 }
 
+apply from: '../common/web.gradle'
+
 loom {
     accessWidenerPath = file('src/main/resources/cheatutils.classtweaker')
 }

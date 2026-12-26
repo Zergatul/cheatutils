@@ -72,6 +72,7 @@ public class HttpApiSmokeTest {
                 new CommitsApi(),
                 new ProfilesApi(),
                 new WorldDownloadApi(),
+                new NotificationsApi(),
                 new SmokeConfigApi(),
                 new SmokeValidationApi())));
         server.createContext("/llm/cheatutils-llm-guide.md", new LargeLanguageModelGuideHandler());
@@ -87,6 +88,11 @@ public class HttpApiSmokeTest {
             HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
             verifyStaticFiles(client, siteUri);
+            verifyStaticFilesFromSeveralDirectories(client);
+            verifySameOriginRequests(client, siteUri);
+            require(send(client, baseUri.resolve("notifications"), "GET", null),
+                    HttpResponseCodes.OK,
+                    "{\n  \"latestId\": 0,\n  \"notifications\": []\n}");
             verifyLlmDocumentation(client, siteUri);
             verifyCodeApi(client, baseUri.resolve("code/"));
             verifyWorkspaceApi(client, baseUri);
@@ -173,6 +179,58 @@ public class HttpApiSmokeTest {
         requireError(send(client, siteUri, "POST", ""),
                 HttpResponseCodes.METHOD_NOT_ALLOWED,
                 "Method not allowed");
+    }
+
+    private static void verifyStaticFilesFromSeveralDirectories(HttpClient client) throws Exception {
+        Path local = Files.createTempDirectory("cheatutils-http-local-");
+        Path shared = Files.createTempDirectory("cheatutils-http-shared-");
+        Files.writeString(local.resolve("modules.js"), "local-modules", StandardCharsets.UTF_8);
+        Files.writeString(local.resolve("both.js"), "local-both", StandardCharsets.UTF_8);
+        Files.writeString(shared.resolve("both.js"), "shared-both", StandardCharsets.UTF_8);
+        Files.writeString(shared.resolve("index.html"), "shared-index", StandardCharsets.UTF_8);
+
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/", new StaticFilesHandler(List.of(local, shared)));
+        server.start();
+        try {
+            URI uri = URI.create("http://localhost:" + server.getAddress().getPort() + "/");
+            require(send(client, uri, "GET", null), HttpResponseCodes.OK, "shared-index");
+            require(send(client, uri.resolve("modules.js"), "GET", null), HttpResponseCodes.OK, "local-modules");
+            require(send(client, uri.resolve("both.js"), "GET", null), HttpResponseCodes.OK, "local-both");
+            require(send(client, uri.resolve("missing.js"), "GET", null), HttpResponseCodes.NOT_FOUND, "File not found.");
+        } finally {
+            server.stop(0);
+            deleteTree(local);
+            deleteTree(shared);
+        }
+    }
+
+    private static void verifySameOriginRequests(HttpClient client, URI siteUri) throws Exception {
+        String origin = "http://" + siteUri.getAuthority();
+        String[] endpoints = { "api/core", "api/code/tokenize" };
+        String[] bodies = { "{\"port\":5005,\"advancedScripting\":false}", "{\"code\":\"\",\"type\":\"OVERLAY\"}" };
+        for (int i = 0; i < endpoints.length; i++) {
+            URI uri = siteUri.resolve(endpoints[i]);
+            HttpResponse<String> response = sendWithOrigin(client, uri, bodies[i], origin);
+            if (response.statusCode() != HttpResponseCodes.OK) {
+                throw new IllegalStateException("Same origin request has been rejected: " + response.body());
+            }
+            for (String other : new String[] { "http://example.com", "null", origin + "0", "https://" + siteUri.getAuthority() }) {
+                requireError(sendWithOrigin(client, uri, bodies[i], other),
+                        HttpResponseCodes.BAD_REQUEST,
+                        "Content-Type must be application/json");
+            }
+        }
+    }
+
+    private static HttpResponse<String> sendWithOrigin(HttpClient client, URI uri, String body, String origin) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(uri)
+                .timeout(Duration.ofSeconds(5))
+                .header("Content-Type", "text/plain;charset=UTF-8")
+                .header("Origin", origin)
+                .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+                .build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
     }
 
     private static void verifyLlmDocumentation(HttpClient client, URI siteUri) throws Exception {

@@ -53,9 +53,19 @@ public class WebHelper {
         }
     }
 
-    public static void requireJsonContentType(HttpExchange exchange) throws ApiException {
+    /**
+     * Prevents other websites from sending requests on behalf of the user. Browsers don't allow them to set JSON
+     * content type without our approval. Shared web app doesn't set content type, but its requests have our Origin.
+     */
+    public static void requireJsonOrSameOrigin(HttpExchange exchange) throws ApiException {
         String contentType = exchange.getRequestHeaders().getFirst("Content-Type");
-        if (contentType == null || !contentType.toLowerCase(Locale.ROOT).startsWith("application/json")) {
+        if (contentType != null && contentType.toLowerCase(Locale.ROOT).startsWith("application/json")) {
+            return;
+        }
+
+        String origin = exchange.getRequestHeaders().getFirst("Origin");
+        String host = exchange.getRequestHeaders().getFirst("Host");
+        if (origin == null || host == null || !origin.equalsIgnoreCase("http://" + host)) {
             throw new ApiException("Content-Type must be application/json", HttpResponseCodes.BAD_REQUEST);
         }
     }
