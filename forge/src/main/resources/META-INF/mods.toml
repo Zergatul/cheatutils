@@ -10,7 +10,7 @@ displayName="${mod_name}"
 displayURL="https://www.curseforge.com/minecraft/mc-mods/cheatutils"
 logoFile="web/images/favicon.png"
 authors="${mod_authors}"
-description="Open http://localhost:5005/ in your browser to access mod settings."
+description='''${mod_description}'''
 
 [[dependencies.${mod_id}]]
     modId="forge"

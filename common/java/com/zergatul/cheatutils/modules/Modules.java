@@ -1,90 +1,144 @@
 package com.zergatul.cheatutils.modules;
 
-import com.zergatul.cheatutils.concurrent.ClientTickEndExecutor;
-import com.zergatul.cheatutils.concurrent.InGameTickEndExecutor;
-import com.zergatul.cheatutils.concurrent.MainLoopEndExecutor;
+import com.zergatul.cheatutils.concurrent.*;
 import com.zergatul.cheatutils.controllers.*;
 import com.zergatul.cheatutils.modules.automation.*;
+import com.zergatul.cheatutils.modules.automation.schematica.Schematica;
 import com.zergatul.cheatutils.modules.esp.*;
+import com.zergatul.cheatutils.modules.esp.block.BlockEsp;
+import com.zergatul.cheatutils.modules.esp.block.BlockFinder;
+import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
 import com.zergatul.cheatutils.modules.hacks.*;
+import com.zergatul.cheatutils.modules.hacks.fly.FlyHack;
 import com.zergatul.cheatutils.modules.scripting.*;
 import com.zergatul.cheatutils.modules.utilities.*;
 import com.zergatul.cheatutils.modules.visuals.*;
 import com.zergatul.cheatutils.scripting.ScriptExecutionManager;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
+import com.zergatul.cheatutils.scripting.ScriptRuntimeFailureHandler;
+import com.zergatul.cheatutils.scripting.workspace.ScriptWorkspace;
 
 public class Modules {
 
-    private static final Logger LOGGER = LogManager.getLogger(Modules.class);
-
     public static void register() {
-        register(ScriptExecutionManager.instance);
-        register(KeyBindings.instance);
-        register(ChunkController.instance);
-        register(NetworkPacketsController.instance);
-        register(TeleportDetectorController.instance);
-        register(SpeedCounterController.instance);
-        register(MainLoopEndExecutor.instance);
-        register(BlockEventsProcessor.instance);
-        register(BlockFinder.instance);
-        register(FakeRotation.instance);
+        register(ScriptExecutionManager.INSTANCE);
+        register(ScriptRuntimeFailureHandler.INSTANCE);
+        // reloads scripts on Events.ProfileLoaded
+        register(ScriptWorkspace.INSTANCE);
 
-        register(AutoTotem.instance);
-        register(KillAura.instance);
-        register(AutoEat.instance);
-        register(NoFall.instance);
-        register(Scaffold.instance);
+        //Order dependent modules -> legacy method, use Event.event.add(function, priority) for new modules, use the priority value instead
+        //==========================
 
-        register(LockInputs.instance);
-        register(AutoCraft.instance);
-        register(BlockEsp.instance);
-        register(EntityEsp.instance);
-        register(ProjectilePath.instance);
-        register(EndCityChunks.instance);
-        register(EventsScripting.instance);
-        register(AutoBucket.instance);
-        register(WorldDownloadController.instance);
-        register(EntityTitle.instance);
-        register(ContainerButtonsController.instance);
-        register(TeleportHack.instance);
-        register(WorldMarkers.instance);
-        register(TpsCounterController.instance);
-        register(BlockAutomation.instance);
+        //===========================
 
-        // register(FakeLag.instance);
-        register(FlyHack.instance);
-        register(FreeCam.instance);
-        register(AutoFish.instance);
-        register(ChunkOverlayController.instance);
-        register(StatusOverlay.instance);
-        register(AutoCriticals.instance);
-        register(LightLevel.instance);
-        register(ElytraFly.instance);
-        register(AdvancedTooltips.instance);
-        register(Zoom.instance);
-        register(ShulkerTooltip.instance);
-        register(ArmorOverlay.instance);
-        register(Fog.instance);
-        register(AutoAttack.instance);
-        register(Exec.instance);
-        register(VillagerRoller.instance);
-        register(AutoHotbar.instance);
-        register(AreaMine.instance);
-        register(ServerPlugins.instance);
-        register(ContainerSummary.instance);
-        register(Schematica.instance);
-        register(AimAssist.instance);
+        register(FakeRotation.INSTANCE);
+        register(BlockEventsProcessor.INSTANCE);
+        register(SpeedCounterController.INSTANCE);
+        register(BlockFinder.INSTANCE);
+        register(PreRenderGuiExecutor.INSTANCE);
 
-        register(ClientTickEndExecutor.instance);
-        register(InGameTickEndExecutor.instance);
+        register(AutoTotem.INSTANCE);
+        register(AutoEat.INSTANCE);
+        register(NoFall.INSTANCE);
+        register(Scaffold.INSTANCE);
+        register(ElytraBounce.INSTANCE);
+        register(ParkourAssist.INSTANCE);
+
+        register(AutoCraft.INSTANCE);
+        register(BlockEsp.INSTANCE);
+        register(ProjectilePath.INSTANCE);
+        register(EndCityChunks.INSTANCE);
+        register(AutoBucket.INSTANCE);
+        register(WorldDownload.INSTANCE);
+        register(EntityTitle.INSTANCE);
+        register(TeleportHack.INSTANCE);
+        register(WorldMarkers.INSTANCE);
+        register(TpsCounterController.INSTANCE);
+        register(BlockAutomation.INSTANCE);
+        register(PlayerInfoController.INSTANCE);
+
+        register(FlyHack.INSTANCE);
+        register(FreeCam.INSTANCE);
+        register(AutoFish.INSTANCE);
+        register(ChunkOverlayController.INSTANCE);
+        register(StatusOverlay.INSTANCE);
+        register(AutoCriticals.INSTANCE);
+        register(LightLevel.INSTANCE);
+        register(ElytraFly.INSTANCE);
+        register(AdvancedTooltips.INSTANCE);
+        register(Zoom.INSTANCE);
+        register(ShulkerTooltip.INSTANCE);
+        register(ArmorOverlay.INSTANCE);
+        register(Fog.INSTANCE);
+        register(AutoAttack.INSTANCE);
+
+        register(Exec.INSTANCE);
+        register(VillagerRoller.INSTANCE);
+        register(AutoHotbar.INSTANCE);
+        register(AreaMine.INSTANCE);
+        register(ServerPlugins.INSTANCE);
+        register(BedrockBreaker.INSTANCE);
+        register(RenderUtilities.INSTANCE);
+        register(Containers.INSTANCE);
+        register(AntiHunger.INSTANCE);
+        register(Schematica.INSTANCE);
+        register(AimAssist.INSTANCE);
+        register(LockInputs.INSTANCE);
+        register(LogoutSpots.INSTANCE);
+        register(AutoTool.INSTANCE);
+        register(AirPlace.INSTANCE);
+        register(ContainerSummary.INSTANCE);
+        register(CrystalAura.INSTANCE);
+        register(FullBright.INSTANCE);
+        register(InvMove.INSTANCE);
+        register(HitboxSize.INSTANCE);
+        register(BetterStatusEffects.INSTANCE);
+        register(BoatHack.INSTANCE);
+        register(Blink.INSTANCE);
+        register(PigHack.INSTANCE);
+        register(AutoDrop.INSTANCE);
+        register(EditorConfig.INSTANCE);
+        register(BobHurt.INSTANCE);
+        register(AntiRespawnReset.INSTANCE);
+        register(FastBreak.INSTANCE);
+        register(Reach.INSTANCE);
+        register(Performance.INSTANCE);
+        register(McpServer.INSTANCE);
+        register(StepUp.INSTANCE);
+        register(BlockEntityDistance.INSTANCE);
+        register(HandsView.INSTANCE);
+        register(Core.INSTANCE);
+        register(ChatUtilities.INSTANCE);
+        register(ContainerButtons.INSTANCE);
+        register(Chunks.INSTANCE);
+        register(NewChunks.INSTANCE);
+        register(UserName.INSTANCE);
+        register(MiniMap.INSTANCE);
+        register(ElytraTunnel.INSTANCE);
+        register(Movement.INSTANCE);
+        register(Debugging.INSTANCE);
+        register(TridentHack.INSTANCE);
+        register(FakeWeather.INSTANCE);
+        register(NoWeather.INSTANCE);
+
+        register(EventsScripting.INSTANCE);
+
+        register(Privacy.INSTANCE);
+
+        register(ClientTickEndExecutor.INSTANCE);
+        register(InGameTickEndExecutor.INSTANCE);
+
+        // new order independent modules
+        //==========================================
+        register(AfterPlayerAiStepExecutor.INSTANCE);
+        register(AfterSendPlayerPosExecutor.INSTANCE);
+        register(KillAura.INSTANCE);
+
+        register(AutoStunner.INSTANCE);
+        //===========================================
+
+        // last: its render handlers run after the ones of other modules
+        register(EntityEsp.INSTANCE);
     }
 
-    private static void register(Module module) {
-        LOGGER.debug("Registered module {}", module.getClass().getName());
-    }
-
-    private static void register(Object instance) {
-        LOGGER.debug("Registered controller {}", instance.getClass().getName());
-    }
+    private static void register(Object instance) {}
 }

@@ -1,14 +1,15 @@
 package com.zergatul.cheatutils.mixins.fabric;
 
-import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.common.events.RenderGuiEvent;
-import com.zergatul.cheatutils.common.events.RenderWorldLastEvent;
-import com.zergatul.cheatutils.fabric.GuiOverlays;
+import com.zergatul.cheatutils.helpers.MixinGuiHelper;
+import com.zergatul.cheatutils.modules.visuals.ArmorOverlay;
+import com.zergatul.cheatutils.modules.visuals.BetterStatusEffects;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -19,57 +20,61 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinGui {
 
     @Shadow
-    private int screenWidth;
+    @Final
+    private Minecraft minecraft;
 
     @Shadow
-    private int screenHeight;
+    protected abstract Player getCameraPlayer();
 
     @Shadow
-    protected abstract int getVehicleMaxHearts(LivingEntity livingEntity);
+    protected abstract int getVisibleVehicleHeartRows(int p_93013_);
 
     @Shadow
     protected abstract LivingEntity getPlayerVehicleWithHealth();
 
-    @Shadow protected abstract Player getCameraPlayer();
+    @Shadow
+    protected abstract int getVehicleMaxHearts(LivingEntity p_93023_);
 
-    @Shadow protected abstract int getVisibleVehicleHeartRows(int i);
-
-    @Inject(at = @At("HEAD"), method = "render(Lnet/minecraft/client/gui/GuiGraphics;F)V")
-    private void onBeforeRender(GuiGraphics graphics, float partialTick, CallbackInfo info) {
-        if (RenderWorldLastEvent.last != null) {
-            Events.PreRenderGui.trigger(new RenderGuiEvent(graphics, RenderWorldLastEvent.last));
-        }
+    @Inject(at = @At("HEAD"), method = "render")
+    private void onBeforeRender(GuiGraphics graphics, float partialTicks, CallbackInfo info) {
+        MixinGuiHelper.onBeforeRender(graphics);
     }
 
-    @Inject(at = @At("TAIL"), method = "render(Lnet/minecraft/client/gui/GuiGraphics;F)V")
-    private void onAfterRender(GuiGraphics graphics, float partialTick, CallbackInfo info) {
-        if (RenderWorldLastEvent.last != null) {
-            Events.PostRenderGui.trigger(new RenderGuiEvent(graphics, RenderWorldLastEvent.last));
-        }
+    @Inject(at = @At("RETURN"), method = "render")
+    private void onAfterRender(GuiGraphics graphics, float partialTicks, CallbackInfo info) {
+        MixinGuiHelper.onAfterRender(graphics);
     }
 
-    @Inject(
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/util/profiling/ProfilerFiller;pop()V"),
-            method = "renderPlayerHealth(Lnet/minecraft/client/gui/GuiGraphics;)V")
-    private void onAfterRenderHealth(GuiGraphics graphics, CallbackInfo info) {
-        // copy from original code
+    @Inject(at = @At("TAIL"), method = "renderPlayerHealth")
+    private void onRenderPlayerHealth(GuiGraphics graphics, CallbackInfo info) {
         Player player = this.getCameraPlayer();
-        int o = this.screenHeight - 39;
-        int t = o - 10;
-
-        LivingEntity livingEntity = this.getPlayerVehicleWithHealth();
-        int x = this.getVehicleMaxHearts(livingEntity);
-        if (x == 0) {
-            t -= 10;
+        if (player == null) {
+            return;
         }
 
-        int y = player.getMaxAirSupply();
-        int z = Math.min(player.getAirSupply(), y);
-        if (player.isEyeInFluid(FluidTags.WATER) || z < y) {
-            int aa = this.getVisibleVehicleHeartRows(x) - 1;
-            t += aa * 10;
+        if (ArmorOverlay.INSTANCE.getSettings().get().enabled()) {
+            int j1 = graphics.guiHeight() - 39;
+            int j2 = j1 - 10;
+            LivingEntity livingentity = this.getPlayerVehicleWithHealth();
+            int l2 = this.getVehicleMaxHearts(livingentity);
+            if (l2 == 0) {
+                j2 -= 10;
+            }
+
+            int k3 = this.getVisibleVehicleHeartRows(l2) - 1;
+            j2 -= k3 * 10;
+
+            int i3 = player.getMaxAirSupply();
+            int j3 = Math.min(player.getAirSupply(), i3);
+            if (player.isEyeInFluid(FluidTags.WATER) || j3 < i3) {
+                j2 -= 10;
+            }
+
+            ArmorOverlay.INSTANCE.render(graphics, player, graphics.guiWidth() / 2 + 28, j2 - 6);
         }
 
-        GuiOverlays.render(graphics, this.screenWidth, this.screenHeight, t);
+        if (BetterStatusEffects.INSTANCE.getSettings().get().enabled()) {
+            BetterStatusEffects.INSTANCE.render(graphics, player, graphics.guiHeight() - 50 - 2 * this.minecraft.font.lineHeight - 25);
+        }
     }
 }

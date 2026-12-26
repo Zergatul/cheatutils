@@ -14,20 +14,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinCamera {
 
     @Shadow(aliases = "Lnet/minecraft/client/Camera;setRotation(FF)V")
-    protected abstract void setRotation(float p_90573_, float p_90574_);
+    protected abstract void setRotation(float yRot, float xRot);
 
     @Shadow(aliases = "Lnet/minecraft/client/Camera;setPosition(DDD)V")
-    protected abstract void setPosition(double p_90585_, double p_90586_, double p_90587_);
+    protected abstract void setPosition(double x, double t, double z);
 
     @Inject(
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V", ordinal = 0),
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getViewYRot(F)F", ordinal = 0),
             method = "setup(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/entity/Entity;ZZF)V",
             cancellable = true)
-    private void onSetup(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float particalTicks, CallbackInfo info) {
-        FreeCam controller = FreeCam.instance;
-        if (FreeCam.instance.isActive()) {
-            setRotation(controller.getYRot(), controller.getXRot());
-            setPosition(controller.getX(), controller.getY(), controller.getZ());
+    private void onSetup(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partialTicks, CallbackInfo info) {
+        FreeCam freeCam = FreeCam.INSTANCE;
+        if (freeCam.isActive()) {
+            setRotation(freeCam.getYRot(), freeCam.getXRot());
+            setPosition(freeCam.getX(), freeCam.getY(), freeCam.getZ());
             info.cancel();
         }
     }

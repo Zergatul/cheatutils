@@ -20,13 +20,7 @@ public class SnapshotChunk {
     private final BitStorage heightmap;
     private final LevelChunkSection[] sections;
 
-    private SnapshotChunk(
-            Dimension dimension,
-            ChunkPos pos,
-            LevelHeightAccessor levelHeightAccessor,
-            BitStorage heightmap,
-            LevelChunkSection[] sections
-    ) {
+    private SnapshotChunk(Dimension dimension, ChunkPos pos, LevelHeightAccessor levelHeightAccessor, BitStorage heightmap, LevelChunkSection[] sections) {
         this.dimension = dimension;
         this.pos = pos;
         this.levelHeightAccessor = levelHeightAccessor;
@@ -47,8 +41,8 @@ public class SnapshotChunk {
     }
 
     public BlockState getBlockState(int x, int y, int z) {
-        int sectionIndex = (y - getMinY()) >> 4;
-        return sections[sectionIndex].getBlockState(x, y & 0x0F, z);
+        int index = (y - levelHeightAccessor.getMinBuildHeight()) >> 4;
+        return sections[index].getBlockState(x, y & 0x0F, z);
     }
 
     public Dimension getDimension() {
@@ -56,6 +50,9 @@ public class SnapshotChunk {
     }
 
     public static SnapshotChunk from(LevelChunk chunk) {
+        // we just copy references for all objects since they are immutable
+        // except LevelChunkSection.states
+        // and heightmap
         ChunkAccessAccessor accessor = (ChunkAccessAccessor) chunk;
         LevelHeightAccessor levelHeightAccessor = accessor.getLevelHeightAccessor_CU();
         Heightmap surfaceHeightmap = accessor.getHeightmaps_CU().get(Heightmap.Types.WORLD_SURFACE);

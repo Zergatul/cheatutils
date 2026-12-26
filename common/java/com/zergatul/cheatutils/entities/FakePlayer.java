@@ -1,19 +1,27 @@
 package com.zergatul.cheatutils.entities;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.zergatul.cheatutils.mixins.common.accessors.LivingEntityAccessor;
 import com.zergatul.cheatutils.mixins.common.accessors.WalkAnimationStateAccessor;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderBuffers;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public class FakePlayer extends RemotePlayer {
 
-    public static final List<FakePlayer> list = new ArrayList<>();
+    private static final List<FakePlayer> list = new ArrayList<>();
 
     private final ItemStack mainHand;
     private final ItemStack offHand;
@@ -72,7 +80,7 @@ public class FakePlayer extends RemotePlayer {
     }
 
     @Override
-    public ItemStack getItemBySlot(EquipmentSlot slot) {
+    public @NotNull ItemStack getItemBySlot(EquipmentSlot slot) {
         return switch (slot) {
             case MAINHAND -> mainHand;
             case OFFHAND -> offHand;
@@ -86,5 +94,31 @@ public class FakePlayer extends RemotePlayer {
     @Override
     public void remove(RemovalReason reason) {
         list.remove(this);
+    }
+
+    public static void render(Minecraft mc, Camera camera, RenderBuffers renderBuffers, PoseStack poseStack, RenderEntityCallback callback) {
+        if (list.isEmpty()) {
+            return;
+        }
+        LocalPlayer player = mc.player;
+        if (player == null) {
+            return;
+        }
+
+        MultiBufferSource.BufferSource source = renderBuffers.bufferSource();
+        Vec3 view = camera.getPosition();
+        double x = view.x;
+        double y = view.y;
+        double z = view.z;
+        for (FakePlayer fake : list) {
+            if (fake.distanceToSqr(player) > 1) {
+                callback.renderEntity(fake, x, y, z, 1, poseStack, source);
+            }
+        }
+    }
+
+    @FunctionalInterface
+    public interface RenderEntityCallback {
+        void renderEntity(Entity entity, double x, double y, double z, float partialTicks, PoseStack pose, MultiBufferSource.BufferSource source);
     }
 }

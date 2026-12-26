@@ -1,157 +1,212 @@
 package com.zergatul.cheatutils.modules.scripting;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.zergatul.cheatutils.blocks.BlockPlacingMethod;
+import com.zergatul.cheatutils.blocks.itemuse.ItemSource;
+import com.zergatul.cheatutils.blocks.itemuse.ItemUseRequest;
+import com.zergatul.cheatutils.blocks.itemuse.PlacementRules;
+import com.zergatul.cheatutils.calculators.ItemUseCalculator;
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.common.Registries;
-import com.zergatul.cheatutils.common.events.RenderWorldLastEvent;
-import com.zergatul.cheatutils.configs.BlockAutomationConfig;
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.modules.utilities.RenderUtilities;
-import com.zergatul.cheatutils.render.LineRenderer;
+import com.zergatul.cheatutils.concurrent.ClientThread;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.Settings;
+import com.zergatul.cheatutils.configs.modules.BlockAutomationConfig;
+import com.zergatul.cheatutils.configs.utility.InteractionConfig;
+import com.zergatul.cheatutils.scripting.ScriptActivation;
+import com.zergatul.cheatutils.scripting.ScriptType;
 import com.zergatul.cheatutils.scripting.events.BlockPosConsumer;
-import com.zergatul.cheatutils.utils.BlockPlacingMethod;
-import com.zergatul.cheatutils.utils.BlockUtils;
-import com.zergatul.cheatutils.utils.NearbyBlockEnumerator;
-import com.zergatul.cheatutils.utils.SlotSelector;
+import com.zergatul.cheatutils.scripting.workspace.ScriptRef;
+import com.zergatul.cheatutils.web.CodeWebApiBase;
+import com.zergatul.cheatutils.web.WebApiBase;
+import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+import java.util.function.Predicate;
+
+/**
+ * Runs user script for positions around the player, script tells what to do at the position through
+ * {@link com.zergatul.cheatutils.scripting.modules.BlockAutomationApi}. Everything else (scan, aiming, item selection,
+ * breaking) is done by {@link ItemUseCalculator}, the same way as Schematica.
+ */
+@NullMarked
 public class BlockAutomation {
 
-    public static final BlockAutomation instance = new BlockAutomation();
+    public static final BlockAutomation INSTANCE = new BlockAutomation();
 
+    private final SettingHandle<BlockAutomationConfig> settings = Settings.get(BlockAutomationConfig.class);
     private final Minecraft mc = Minecraft.getInstance();
-    private final SlotSelector slotSelector = new SlotSelector();
-    private @Nullable BlockPosConsumer script;
-    private String blockId;
-    private BlockPlacingMethod method;
-    private BlockUtils.PlaceBlockPlan debugPlan;
-    private volatile boolean debugStep;
+    private @Nullable ScriptActivation<BlockPosConsumer> script; // client thread
+    private @Nullable ItemUseRequest request; // set by script during position evaluation
+    private @Nullable CachedCalculator cachedCalculator;
 
     private BlockAutomation() {
-        Events.ClientTickEnd.add(this::onClientTickEnd);
-        Events.RenderWorldLast.add(this::onRenderWorldLast);
+        Events.AfterPlayerAiStep.add(this::onAfterPlayerAiStep);
+        Events.ClientPlayerLoggingOut.add(this::onPlayerLoggingOut);
+
+        WebApiRegistry.INSTANCE.register(new ConfigWebApi());
+        WebApiRegistry.INSTANCE.register(new CodeWebApi());
+    }
+
+    public SettingHandle<BlockAutomationConfig> getSettings() {
+        return settings;
     }
 
     public void setScript(@Nullable BlockPosConsumer script) {
-        this.script = script;
+        ClientThread.assertCurrent();
+        ScriptActivation<BlockPosConsumer> previous = this.script;
+        if (previous != null) {
+            previous.deactivate();
+        }
+        this.script = script == null ? null : new ScriptActivation<>(new ScriptRef(ScriptType.BLOCK_AUTOMATION), script);
     }
 
-    public void useItem(String blockId, BlockPlacingMethod method) {
-        this.blockId = blockId;
-        this.method = method;
+    // script API, the last call during position evaluation wins
+
+    public void useItem(Predicate<ItemStack> predicate, BlockPlacingMethod method) {
+        request = createUseRequest(matching(predicate), method);
     }
 
-    public void placeOne() {
-        debugStep = true;
+    public void useItem(ItemSource source, BlockPlacingMethod method) {
+        request = createUseRequest(source, method);
     }
 
-    private void onClientTickEnd() {
-        BlockAutomationConfig config = ConfigStore.instance.getConfig().blockAutomationConfig;
-        if (!config.enabled) {
+    public void placeBlock(BlockState state) {
+        request = state.isAir() ? null : ItemUseRequest.PlaceBlock.of(state);
+    }
+
+    public void breakBlock(Predicate<ItemStack> predicate) {
+        request = new ItemUseRequest.BreakBlock(matching(predicate));
+    }
+
+    public void breakBlock(ItemSource source) {
+        request = new ItemUseRequest.BreakBlock(source);
+    }
+
+    private void onAfterPlayerAiStep() {
+        BlockAutomationConfig config = settings.get();
+        ScriptActivation<BlockPosConsumer> script = this.script;
+        if (!config.enabled() || script == null || !script.isActive()) {
+            stop();
             return;
         }
 
-        if (mc.player == null || mc.level == null) {
+        if (mc.level == null || mc.player == null || mc.gameMode == null) {
+            stop();
             return;
         }
 
-        if (script == null) {
-            return;
+        getCalculator(mc.level, mc.gameMode, mc.player, config.interaction()).tick(true);
+    }
+
+    private void onPlayerLoggingOut() {
+        // calculator holds references to level and player, BlockBreaking clears its state on level unload
+        cachedCalculator = null;
+        request = null;
+    }
+
+    /** {@link com.zergatul.cheatutils.blocks.itemuse.ItemUseRequestProvider} for the calculator */
+    private @Nullable ItemUseRequest getRequest(BlockPos pos) {
+        ScriptActivation<BlockPosConsumer> script = this.script;
+        if (script == null || !script.isActive()) {
+            return null;
         }
 
-        Vec3 eyePos = mc.player.getEyePosition(1);
-        for (BlockPos pos : NearbyBlockEnumerator.getPositions(eyePos, config.maxRange)) {
-            BlockState state = mc.level.getBlockState(pos);
-            if (!state.canBeReplaced()) {
-                continue;
-            }
+        request = null;
+        if (!script.run("block evaluation", () -> script.program.accept(pos.getX(), pos.getY(), pos.getZ()))) {
+            // script is deactivated, calculator is stopped in the next tick
+            request = null;
+            return null;
+        }
 
-            blockId = null;
-            script.accept(pos.getX(), pos.getY(), pos.getZ());
+        ItemUseRequest result = request;
+        request = null;
+        return result;
+    }
 
-            if (blockId == null) {
-                continue;
-            }
+    private ItemSource matching(Predicate<ItemStack> predicate) {
+        // predicate is user code, it can be called later during item selection
+        ScriptActivation<BlockPosConsumer> activation = script;
+        return new ItemSource.Matching(stack -> activation != null && activation.test("item selection", () -> predicate.test(stack)));
+    }
 
-            Block block = Registries.BLOCKS.getValue(new ResourceLocation(blockId));
-            if (block == Blocks.AIR) {
-                continue;
-            }
+    private static ItemUseRequest createUseRequest(ItemSource source, BlockPlacingMethod method) {
+        if (method == BlockPlacingMethod.ITEM_USE) {
+            return new ItemUseRequest.UseOnBlock(source);
+        }
+        return new ItemUseRequest.PlaceBlock(source, null, PlacementRules.forMethod(method));
+    }
 
-            int slot = slotSelector.selectBlock(config, block);
-            if (slot < 0) {
-                continue;
-            }
+    // calculator is reused between ticks, so it can keep working on the same position
+    private ItemUseCalculator getCalculator(ClientLevel level, MultiPlayerGameMode gameMode, LocalPlayer player, InteractionConfig config) {
+        CachedCalculator cached = cachedCalculator;
+        if (cached != null && cached.level() == level && cached.gameMode() == gameMode && cached.player() == player && cached.config().equals(config)) {
+            return cached.calculator();
+        }
 
-            BlockUtils.PlaceBlockPlan plan = BlockUtils.getPlacingPlan(pos, config.attachToAir, method);
-            if (plan != null) {
-                if (config.debugMode && !debugStep) {
-                    debugPlan = plan;
-                } else {
-                    debugPlan = null;
-                    debugStep = false;
-                    mc.player.getInventory().selected = slot;
-                    BlockUtils.applyPlacingPlan(plan, config.useShift);
-                }
-                return;
+        if (cached != null) {
+            cached.calculator().stop();
+        }
+
+        ItemUseCalculator calculator = ItemUseCalculator.create(level, gameMode, player, this::getRequest, config);
+        cachedCalculator = new CachedCalculator(level, gameMode, player, config, calculator);
+        return calculator;
+    }
+
+    private void stop() {
+        CachedCalculator cached = cachedCalculator;
+        if (cached != null) {
+            cached.calculator().stop();
+            cachedCalculator = null;
+        }
+        request = null;
+    }
+
+    private record CachedCalculator(
+            ClientLevel level,
+            MultiPlayerGameMode gameMode,
+            LocalPlayer player,
+            InteractionConfig config,
+            ItemUseCalculator calculator) {}
+
+    private class ConfigWebApi extends WebApiBase {
+
+        @Override
+        public String getRoute() {
+            return "block-automation";
+        }
+
+        @Override
+        public String get() {
+            return gson.toJson(settings.get());
+        }
+
+        @Override
+        public String post(String body) {
+            BlockAutomationConfig.UpdateOptions options = gson.fromJson(body, BlockAutomationConfig.UpdateOptions.class);
+            if (options != null) {
+                settings.update(config -> config.withOptions(options));
             }
+            return get();
         }
     }
 
-    private void onRenderWorldLast(RenderWorldLastEvent event) {
-        BlockAutomationConfig config = ConfigStore.instance.getConfig().blockAutomationConfig;
-        if (config.enabled && config.debugMode && debugPlan != null) {
-            // draw neighbour block
-            LineRenderer renderer = RenderUtilities.instance.getLineRenderer();
-            renderer.begin(event, false);
+    private static final class CodeWebApi extends CodeWebApiBase {
 
-            double x1 = debugPlan.neighbour().getX();
-            double y1 = debugPlan.neighbour().getY();
-            double z1 = debugPlan.neighbour().getZ();
-            double x2 = x1 + 1;
-            double y2 = y1 + 1;
-            double z2 = z1 + 1;
-            renderer.cuboid(x1, y1, z1, x2, y2, z2, 1f, 1f, 1f, 1f);
-            renderer.end();
+        @Override
+        public String getRoute() {
+            return "block-automation-code";
+        }
 
-            // draw target block
-            renderer.begin(event, false);
-            RenderSystem.setShaderColor(0.7f, 1f, 0.7f, 1f);
-
-            x1 = debugPlan.destination().getX() + 0.05;
-            y1 = debugPlan.destination().getY() + 0.05;
-            z1 = debugPlan.destination().getZ() + 0.05;
-            x2 = x1 + 0.9;
-            y2 = y1 + 0.9;
-            z2 = z1 + 0.9;
-            renderer.cuboid(x1, y1, z1, x2, y2, z2, 1f, 1f, 1f, 1f);
-            renderer.end();
-
-            // draw target point
-            renderer.begin(event, false);
-            RenderSystem.setShaderColor(1f, 1f, 0.7f, 1f);
-
-            for (Direction direction : Direction.values()) {
-                Vec3 p1 = debugPlan.target().relative(direction, 0.1);
-                Vec3 p2 = debugPlan.target().relative(direction, -0.1);
-                renderer.line(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, 1f, 1f, 1f, 1f);
-            }
-            renderer.end();
-
-            // reset color
-            RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        @Override
+        protected ScriptType getScriptType() {
+            return ScriptType.BLOCK_AUTOMATION;
         }
     }
 }

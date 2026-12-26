@@ -1,7 +1,18 @@
 package com.zergatul.cheatutils.utils;
 
 public class MathUtils {
+
     public static int clamp(int value, int min, int max) {
+        if (value < min) {
+            return min;
+        }
+        if (value > max) {
+            return max;
+        }
+        return value;
+    }
+
+    public static long clamp(long value, long min, long max) {
         if (value < min) {
             return min;
         }
@@ -43,8 +54,8 @@ public class MathUtils {
         }
     }
 
-    public static double deltaAngle180(double angle1, double angle2) {
-        double result = (angle1 - angle2) % 360;
+    public static float deltaAngle180(float angle1, float angle2) {
+        float result = (angle1 - angle2) % 360;
         if (result < -180) {
             result += 360;
         }

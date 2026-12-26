@@ -2,8 +2,8 @@ package com.zergatul.cheatutils.font;
 
 import com.zergatul.cheatutils.utils.ColorUtils;
 
-import java.awt.Color;
-import java.util.ArrayList;
+import java.awt.*;
+import java.util.*;
 import java.util.stream.IntStream;
 
 public class StylizedText {
@@ -31,13 +31,13 @@ public class StylizedText {
     public static StylizedText createSafe(String[] parameters) {
         if (parameters.length == 0 || parameters.length % 2 != 0) {
             return empty();
+        } else {
+            StylizedText text = empty();
+            for (int i = 0; i < parameters.length; i += 2) {
+                text.append(parameters[i + 1], parseColorSafe(parameters[i]));
+            }
+            return text;
         }
-
-        StylizedText text = empty();
-        for (int i = 0; i < parameters.length; i += 2) {
-            text.append(parameters[i + 1], parseColorSafe(parameters[i]));
-        }
-        return text;
     }
 
     public void append(String value, int color) {

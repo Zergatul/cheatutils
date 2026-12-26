@@ -1,79 +1,44 @@
 package com.zergatul.cheatutils.modules.hacks;
 
-import com.zergatul.cheatutils.accessors.ServerboundMovePlayerPacketAccessor;
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.NoFallConfig;
-import com.zergatul.cheatutils.controllers.NetworkPacketsController;
+import com.zergatul.cheatutils.common.Events;
+import com.zergatul.cheatutils.common.events.ModifyPlayerMovementEvent;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.Settings;
+import com.zergatul.cheatutils.configs.modules.NoFallConfig;
 import com.zergatul.cheatutils.modules.Module;
+import com.zergatul.cheatutils.modules.hacks.fly.FlyHack;
+import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 public class NoFall implements Module {
 
-    public static final NoFall instance = new NoFall();
+    public static final NoFall INSTANCE = new NoFall();
 
+    private final SettingHandle<NoFallConfig> settings = Settings.get(NoFallConfig.class);
     private final Minecraft mc = Minecraft.getInstance();
-    //private long lastPacketJumpTime = 0;
 
     private NoFall() {
-        NetworkPacketsController.instance.addClientPacketHandler(this::onClientPacket);
+        Events.ModifyPlayerMovement.add(this::onModifyPlayerMovement);
+
+        WebApiRegistry.INSTANCE.register("no-fall", settings, NoFallConfig.class);
     }
 
-    private void onClientPacket(NetworkPacketsController.ClientPacketArgs args) {
-        if (args.packet instanceof ServerboundMovePlayerPacket packet) {
-            /*if (packet instanceof JumpPacket) {
-                return;
-            }*/
-
-            NoFallConfig config = ConfigStore.instance.getConfig().noFallConfig;
-            if (!config.enabled) {
-                return;
-            }
-
-            /*if (config.method.equals(NoFallConfig.METHOD_ON_GROUND))*/ {
-                if (ConfigStore.instance.getConfig().flyHackConfig.enabled) {
-                    return;
-                }
-
-                if (mc.player.isFallFlying()) {
-                    // flying with elytra
-                    return;
-                }
-
-                if (mc.player.getDeltaMovement().y < -0.5) {
-                    ((ServerboundMovePlayerPacketAccessor) packet).setOnGround_CU(true);
-                }
-            }
-
-            /*if (config.method.equals(NoFallConfig.METHOD_PACKET_JUMP)) {
-                if (packet.hasPosition() && !packet.isOnGround()) {
-                    //long time = System.nanoTime();
-                    //if (lastPacketJumpTime == 0 || time - lastPacketJumpTime >= 100000000) { // 100ms
-                        //lastPacketJumpTime = time;
-                    JumpPacket p;
-                    NetworkPacketsController.instance.sendPacket(p = new JumpPacket(
-                            packet.getX(0),
-                            packet.getY(0) + 0.0001,
-                            packet.getZ(0),
-                            packet.isOnGround()));
-                    //}
-
-                    NetworkPacketsController.instance.sendPacket(p = new JumpPacket(
-                            packet.getX(0),
-                            packet.getY(0),
-                            packet.getZ(0),
-                            packet.isOnGround()));
-
-                    System.out.println("MiniJump > " + p.getY(0));
-                }
-            }*/
-        }
+    public SettingHandle<NoFallConfig> getSettings() {
+        return settings;
     }
 
-    /*private static class JumpPacket extends ServerboundMovePlayerPacket.Pos {
-
-        public JumpPacket(double x, double y, double z, boolean onGround) {
-            super(x, y, z, onGround);
+    public boolean isActive() {
+        if (!settings.get().enabled() || mc.player == null) {
+            return false;
         }
-    }*/
+
+        return FlyHack.INSTANCE.getSettings().get().enabled() ||
+                (!mc.player.isFallFlying() && mc.player.getDeltaMovement().y < -0.5);
+    }
+
+    private void onModifyPlayerMovement(ModifyPlayerMovementEvent event) {
+        if (isActive()) {
+            event.onGround = true;
+        }
+    }
 }

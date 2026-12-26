@@ -4,70 +4,68 @@ import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
 import com.mojang.authlib.GameProfile;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.zergatul.cheatutils.collections.ImmutableList;
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.common.Registries;
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.EntityTitleConfig;
-import com.zergatul.cheatutils.configs.EntityEspConfig;
-import com.zergatul.cheatutils.font.GlyphFontRenderer;
-import com.zergatul.cheatutils.font.StylizedText;
-import com.zergatul.cheatutils.font.StylizedTextChunk;
-import com.zergatul.cheatutils.font.TextBounds;
-import com.zergatul.cheatutils.mixins.common.accessors.ProjectileAccessor;
-import com.zergatul.cheatutils.render.GlStates;
-import com.zergatul.cheatutils.render.ItemRenderHelper;
-import com.zergatul.cheatutils.render.Primitives;
+import com.zergatul.cheatutils.concurrent.ClientTickEndExecutor;
+import com.zergatul.cheatutils.configs.*;
+import com.zergatul.cheatutils.configs.modules.EntityEspEntry;
+import com.zergatul.cheatutils.configs.modules.EntityTitleConfig;
+import com.zergatul.cheatutils.entities.EntityLike;
+import com.zergatul.cheatutils.font.*;
 import com.zergatul.cheatutils.common.events.RenderGuiEvent;
 import com.zergatul.cheatutils.common.events.RenderWorldLastEvent;
+import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
+import com.zergatul.cheatutils.modules.esp.entity.EntityEspScriptRuntime;
+import com.zergatul.cheatutils.modules.visuals.LogoutSpots;
+import com.zergatul.cheatutils.ui.*;
+import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.TamableAnimal;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.entity.*;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 import org.joml.Vector4f;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.awt.*;
+import java.time.Duration;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 
-public class EntityTitle {
+@NullMarked
+public class EntityTitle implements FontBackendHolder {
 
-    public static final EntityTitle instance = new EntityTitle();
+    public static final EntityTitle INSTANCE = new EntityTitle();
 
+    private final SettingHandle<EntityTitleConfig> settings = Settings.get(EntityTitleConfig.class);
     private final Minecraft mc = Minecraft.getInstance();
+    private final ArrayList<StylizedTextChunk> buffer = new ArrayList<>();
+    private final StringBuilder builder = new StringBuilder();
 
     private final LoadingCache<UUID, Optional<String>> usernameCache = CacheBuilder
             .newBuilder()
-            .expireAfterWrite(1, TimeUnit.HOURS)
+            .expireAfterWrite(Duration.of(1, ChronoUnit.HOURS))
             .build(new CacheLoader<>() {
                 @Override
                 public Optional<String> load(UUID uuid) {
                     CompletableFuture.runAsync(() -> {
-                        GameProfile playerProfile = new GameProfile(uuid, null);
-                        playerProfile = Minecraft.getInstance().getMinecraftSessionService().fillProfileProperties(playerProfile, false);
-                        if (playerProfile.getName() == null) {
+                        GameProfile profile = Minecraft.getInstance().getMinecraftSessionService().fillProfileProperties(new GameProfile(uuid, null), false);
+                        if (profile.getName() == null) {
                             usernameCache.put(uuid, Optional.of(uuid.toString()));
                         } else {
-                            usernameCache.put(uuid, Optional.of(playerProfile.getName()));
+                            usernameCache.put(uuid, Optional.of(profile.getName()));
                         }
                     });
                     return Optional.of("loading...");
@@ -75,31 +73,56 @@ public class EntityTitle {
             });
 
     private final List<EntityEntry> entities = new ArrayList<>();
-    private final ArrayList<StylizedTextChunk> textBuffer = new ArrayList<>();
-    private final StringBuilder textBuilder = new StringBuilder();
-    private GlyphFontRenderer fontRenderer;
-    private GlyphFontRenderer enchFontRenderer;
+
+    private boolean titleFontChanged;
+    private @Nullable CompletableFuture<FontBackend> titleFontBackendFuture;
+    private @Nullable FontRenderer titleFontRenderer;
+
+    private boolean enchantmentFontChanged;
+    private @Nullable CompletableFuture<FontBackend> enchantmentFontBackendFuture;
+    private @Nullable FontRenderer enchantmentFontRenderer;
 
     private EntityTitle() {
-        Events.RenderWorldLast.add(this::onRenderWorld, 20);
+        Events.AfterRenderWorld.add(this::onRenderWorld);
         Events.PreRenderGui.add(this::onRenderGui);
+        settings.observe(this::onConfigChanged);
+
+        WebApiRegistry.INSTANCE.register("entity-title", settings, EntityTitleConfig.class);
+
+        FontBackendHolders.add(this);
     }
 
-    public void onFontChange(EntityTitleConfig config) {
-        RenderSystem.recordRenderCall(() -> {
-            if (fontRenderer != null) {
-                fontRenderer.dispose();
-            }
-            fontRenderer = new GlyphFontRenderer(new Font("Consolas", Font.PLAIN, config.fontSize), config.antiAliasing);
-        });
+    public SettingHandle<EntityTitleConfig> getSettings() {
+        return settings;
     }
 
-    public void onEnchantmentFontChange(EntityTitleConfig config) {
-        RenderSystem.recordRenderCall(() -> {
-            if (enchFontRenderer != null) {
-                enchFontRenderer.dispose();
+    @Override
+    public boolean uses(FontBackend backend) {
+        if (titleFontRenderer != null && titleFontRenderer.uses(backend)) {
+            return true;
+        }
+        if (enchantmentFontRenderer != null && enchantmentFontRenderer.uses(backend)) {
+            return true;
+        }
+        return false;
+    }
+
+    private void onConfigChanged(SettingNotificationReason reason, EntityTitleConfig prev, EntityTitleConfig curr) {
+        ClientTickEndExecutor.INSTANCE.execute(() -> {
+            switch (reason) {
+                case INITIAL -> {
+                    titleFontChanged = true;
+                    enchantmentFontChanged = true;
+                }
+                case PROFILE_LOAD, UPDATE -> {
+                    if (!prev.titleFont().equals(curr.titleFont())) {
+                        titleFontChanged = true;
+                    }
+                    if (!prev.enchantmentFont().equals(curr.enchantmentFont())) {
+                        enchantmentFontChanged = true;
+                    }
+                }
             }
-            enchFontRenderer = new GlyphFontRenderer(new Font("Consolas", Font.PLAIN, config.enchFontSize), config.enchAntiAliasing);
         });
     }
 
@@ -109,11 +132,11 @@ public class EntityTitle {
             return;
         }
 
-        if (!EspGlobal.enabled) {
+        if (!EntityEsp.INSTANCE.isEnabled() || !EspGlobal.enabled) {
             return;
         }
 
-        ImmutableList<EntityEspConfig> entityConfigs = ConfigStore.instance.getConfig().entities.configs;
+        ImmutableList<EntityEspEntry> entityConfigs = EntityEsp.INSTANCE.getSettings().get().entries();
 
         Vec3 view = event.getCamera().getPosition();
         for (Entity entity : mc.level.entitiesForRendering()) {
@@ -126,73 +149,104 @@ public class EntityTitle {
 
             boolean drawTitles = false;
             boolean showDefaultNames = false;
-            boolean useRawNames = false;
             boolean showHp = false;
             boolean showEquippedItems = false;
+            boolean useRaw = false;
             boolean showOwner = false;
-            for (EntityEspConfig entityConfig : entityConfigs) {
-                if (!entityConfig.enabled || !entityConfig.drawTitles) {
+            StylizedText title = null;
+            for (EntityEspEntry entityConfig : entityConfigs) {
+                if (!entityConfig.enabled() || !entityConfig.drawTitles()) {
                     continue;
                 }
                 if (!entityConfig.isValidEntity(entity)) {
                     continue;
                 }
 
-                if (distanceSqr < entityConfig.maxDistance * entityConfig.maxDistance) {
+                if (distanceSqr < entityConfig.maxDistance() * entityConfig.maxDistance()) {
                     drawTitles = true;
-                    showDefaultNames |= entityConfig.showDefaultNames;
-                    useRawNames |= entityConfig.useRawNames;
-                    showHp |= entityConfig.showHp;
-                    showEquippedItems |= entityConfig.showEquippedItems;
-                    showOwner |= entityConfig.showOwner;
+                    showDefaultNames |= entityConfig.showDefaultNames();
+                    useRaw |= entityConfig.useRawNames();
+                    showHp |= entityConfig.showHp();
+                    showEquippedItems |= entityConfig.showEquippedItems();
+                    showOwner |= entityConfig.showOwner();
+                    if (title == null) {
+                        title = EntityEspScriptRuntime.INSTANCE.getTitleOverride(entityConfig, entity);
+                    }
                 }
             }
 
             if (drawTitles) {
                 pos = pos.add(-view.x, -view.y + entity.getBbHeight(), -view.z);
                 entities.add(new EntityEntry(
-                        entity,
+                        EntityLike.fromEntity(entity),
                         pos,
                         distanceSqr,
                         showDefaultNames,
-                        useRawNames,
+                        useRaw,
                         showHp,
                         showEquippedItems,
-                        showOwner));
+                        showOwner,
+                        title,
+                        null));
             }
         }
+
+        addDisconnectedPlayers(view);
 
         entities.sort((e1, e2) -> -Double.compare(e1.distanceSqr, e2.distanceSqr));
     }
 
-    public void onRenderGui(RenderGuiEvent event) {
-        if (fontRenderer == null) {
-            return;
-        }
-
+    private void onRenderGui(RenderGuiEvent event) {
         if (!EspGlobal.enabled) {
             return;
         }
+        if (entities.isEmpty()) {
+            return;
+        }
 
-        double scale = mc.getWindow().getGuiScale();
-        double invScale = 1 / scale;
-        double scaledHalfWidth = mc.getWindow().getWidth() * invScale / 2;
-        double scaledHalfHeight = mc.getWindow().getHeight() * invScale / 2;
+        EntityTitleConfig config = settings.get();
+
+        if (titleFontChanged) {
+            titleFontBackendFuture = FontLibrary.INSTANCE.createBackend(config.titleFont().asFontParameters());
+            // titleFontRenderer = null; // more smooth transition, but shows prev font for few frames?
+            titleFontChanged = false;
+        }
+
+        if (enchantmentFontChanged) {
+            enchantmentFontBackendFuture = FontLibrary.INSTANCE.createBackend(config.enchantmentFont().asFontParameters());
+            // enchantmentFontRenderer = null; // more smooth transition, but shows prev font for few frames?
+            enchantmentFontChanged = false;
+        }
+
+        if (titleFontBackendFuture != null) {
+            if (titleFontBackendFuture.isDone()) {
+                titleFontRenderer = titleFontBackendFuture.join().createFontRenderer(config.titleFont().asFontRenderDetails());
+                titleFontBackendFuture = null;
+            }
+        }
+        if (enchantmentFontBackendFuture != null) {
+            if (enchantmentFontBackendFuture.isDone()) {
+                enchantmentFontRenderer = enchantmentFontBackendFuture.join().createFontRenderer(config.enchantmentFont().asFontRenderDetails());
+                enchantmentFontBackendFuture = null;
+            }
+        }
+        if (titleFontRenderer == null) {
+            return;
+        }
+
+        int scale = (int) mc.getWindow().getGuiScale(); // currently it is always integer
+        int scrWidth = mc.getWindow().getWidth();
+        int scrHeight = mc.getWindow().getHeight();
+        int halfScrWidth = scrWidth / 2;
+        int halfScrHeight = scrHeight / 2;
+
+        Matrix4f matrix = new Matrix4f();
+        matrix.ortho(-halfScrWidth, scrWidth - halfScrWidth, scrHeight - halfScrHeight, -halfScrHeight, -1, 1);
+
+        RenderingContext context = new RenderingContext(event.graphics(), matrix, halfScrWidth, halfScrHeight, config.itemScale());
+
         List<ItemStack> items = new ArrayList<>();
         List<List<EnchantmentEntry>> enchantments = new ArrayList<>();
-        List<TextBounds[]> enchantmentBounds = new ArrayList<>();
-        List<Integer> enchantmentWidths = new ArrayList<>();
-        List<Integer> enchantmentTextWidths = new ArrayList<>();
-
-        float[] shaderColor = RenderSystem.getShaderColor();
-        float shaderRed = shaderColor[0];
-        float shaderGreen = shaderColor[1];
-        float shaderBlue = shaderColor[2];
-        float shaderAlpha = shaderColor[3];
-
-        PoseStack poseStack = event.getGuiGraphics().pose();
-        poseStack.pushPose();
-        poseStack.last().pose().translate((float)scaledHalfWidth, (float)scaledHalfHeight, 0);
 
         for (EntityEntry entry : entities) {
             Vector4f v1 = event.getWorldPoseMatrix().transform(new Vector4f((float)entry.position.x, (float)entry.position.y, (float)entry.position.z, 1));
@@ -201,225 +255,186 @@ public class EntityTitle {
                 continue; // behind
             }
 
-            double xc = v2.x / v2.w * scaledHalfWidth;
-            double yc = -v2.y / v2.w * scaledHalfHeight;
+            int xc = Math.round(v2.x / v2.w * halfScrWidth);
+            int yc = Math.round(-v2.y / v2.w * halfScrHeight);
 
-            StylizedText text = getEntityText(entry);
+            StylizedText text = getEntityText(config, entry);
+            FlexColumnElement flex = new FlexColumnElement().setGap(context.getScale());
+
             if (text != null) {
-                TextBounds bounds = fontRenderer.getTextSize(text);
-                double width = bounds.width() * invScale;
-                double height = bounds.height() * invScale;
-
-                double xp = xc - width / 2;
-                yc -= height;
-                double yp = yc;
-
-                double horizontalPadding = scale;
-                double verticalPadding = scale;
-                double rx1 = xp - horizontalPadding * invScale;
-                double rx2 = xp + width + horizontalPadding * invScale;
-                double ry1 = yp + (bounds.top() - verticalPadding) * invScale;
-                double ry2 = yp + height - (bounds.bottom() - verticalPadding) * invScale;
-                Primitives.fill(poseStack, rx1, ry1, rx2, ry2, Color.BLACK.getRGB() & 0x40000000);
-
-                RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-                fontRenderer.drawText(poseStack, text, (float)xp, (float)yp, invScale);
+                flex.append(
+                        new DivisionElement()
+                                .setMargin(context.getScale())
+                                .setBackgroundColor(Color.BLACK.getRGB() & 0x40000000)
+                                .setContent(
+                                        new TextElement(titleFontRenderer, text)
+                                                .setCompactHeight(true)));
             }
 
             if (entry.showOwner) {
-                UUID owner = getOwner(entry.entity);
+                UUID owner = entry.entityLike.getOwner();
                 if (owner != null) {
-                    Optional<String> nameOpt = usernameCache.getUnchecked(owner);
-                    if (nameOpt.isPresent()) {
-                        String ownerText = "Owner: " + nameOpt.get();
-                        TextBounds bounds = fontRenderer.getTextSize(ownerText);
-                        double width = bounds.width() * invScale;
-                        double height = bounds.height() * invScale;
-
-                        double xp = xc - width / 2;
-                        yc -= height;
-                        double yp = yc;
-
-                        double horizontalPadding = scale;
-                        double verticalPadding = scale;
-                        double rx1 = xp - horizontalPadding * invScale;
-                        double rx2 = xp + width + horizontalPadding * invScale;
-                        double ry1 = yp + (bounds.top() - verticalPadding) * invScale;
-                        double ry2 = yp + height - (bounds.bottom() - verticalPadding) * invScale;
-                        Primitives.fill(poseStack, rx1, ry1, rx2, ry2, Color.BLACK.getRGB() & 0x40000000);
-
-                        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-                        fontRenderer.drawText(poseStack, ownerText, (float)xp, (float)yp, invScale);
-                    }
+                    usernameCache.getUnchecked(owner).ifPresent(s -> {
+                        flex.insertAt(0, new DivisionElement()
+                                .setMargin(context.getScale())
+                                .setBackgroundColor(Color.BLACK.getRGB() & 0x40000000)
+                                .setContent(
+                                        new TextElement(titleFontRenderer, StylizedText.of("Owner: " + s))
+                                                .setCompactHeight(true)));
+                    });
                 }
             }
 
-            if (entry.showEquippedItems && enchFontRenderer != null && entry.entity instanceof LivingEntity livingEntity) {
-                ItemStack mainHand = livingEntity.getItemBySlot(EquipmentSlot.MAINHAND);
-                ItemStack head = livingEntity.getItemBySlot(EquipmentSlot.HEAD);
-                ItemStack chest = livingEntity.getItemBySlot(EquipmentSlot.CHEST);
-                ItemStack legs = livingEntity.getItemBySlot(EquipmentSlot.LEGS);
-                ItemStack feet = livingEntity.getItemBySlot(EquipmentSlot.FEET);
-                ItemStack offhand = livingEntity.getItemBySlot(EquipmentSlot.OFFHAND);
+            if (entry.showEquippedItems && enchantmentFontRenderer != null) {
+                entry.entityLike.collectEquipment(items);
 
-                items.clear();
-                if (!mainHand.isEmpty()) {
-                    items.add(mainHand);
-                }
-                if (!head.isEmpty()) {
-                    items.add(head);
-                }
-                if (!chest.isEmpty()) {
-                    items.add(chest);
-                }
-                if (!legs.isEmpty()) {
-                    items.add(legs);
-                }
-                if (!feet.isEmpty()) {
-                    items.add(feet);
-                }
-                if (!offhand.isEmpty()) {
-                    items.add(offhand);
-                }
+                if (!items.isEmpty()) {
+                    LivingEntity owner = entry.entityLike.getEquipmentOwner();
 
-                if (items.size() > 0) {
+                    int maxEnchantments = 0;
                     enchantments.clear();
-                    enchantmentWidths.clear();
-                    enchantmentTextWidths.clear();
-                    enchantmentBounds.clear();
                     for (ItemStack item : items) {
                         List<EnchantmentEntry> entries = getEnchantments(item);
                         enchantments.add(entries);
-
-                        TextBounds[] bounds = new TextBounds[entries.size()];
-                        int maxWidth = 16;
-                        int maxTextWidth = 0;
-                        for (int i = 0; i < bounds.length; i++) {
-                            EnchantmentEntry ee = entries.get(i);
-                            bounds[i] = enchFontRenderer.getTextSize(ee.text + ee.level);
-                            int width = Mth.ceil(bounds[i].width() * invScale);
-                            if (width > maxWidth) {
-                                maxWidth = width;
-                            }
-                            if (width > maxTextWidth) {
-                                maxTextWidth = width;
-                            }
+                        if (entries.size() > maxEnchantments) {
+                            maxEnchantments = entries.size();
                         }
-
-                        enchantmentWidths.add(maxWidth);
-                        enchantmentTextWidths.add(maxTextWidth);
-                        enchantmentBounds.add(bounds);
                     }
 
-                    double width = 0;
-                    for (int ew : enchantmentWidths) {
-                        width += ew;
-                    }
-                    double height = 16;
-
-                    double xp = xc - width / 2 + scaledHalfWidth;
-                    yc -= height;
-                    double yp = yc + scaledHalfHeight;
-
-                    GlStates.setupOverlayRenderState(true, false);
-
-                    double xpl = xp;
+                    TableElement table = new TableElement(1 + maxEnchantments, items.size());
+                    //table.setBorderWidth(1);
                     for (int i = 0; i < items.size(); i++) {
-                        double xCenterOffset = enchantmentTextWidths.get(i) > 16 ? (enchantmentTextWidths.get(i) - 16) / 2d : 0;
-                        ItemRenderHelper.renderItem(livingEntity, items.get(i), xpl + xCenterOffset, yp, 0);
-                        xpl += enchantmentWidths.get(i);
-                    }
-
-                    xpl = xp - scaledHalfWidth;
-                    for (int i = 0; i < items.size(); i++) {
-                        List<EnchantmentEntry> entries = enchantments.get(i);
-                        TextBounds[] bounds = enchantmentBounds.get(i);
-                        double ypl = yp - scaledHalfHeight;
-                        double xCenterOffset = enchantmentTextWidths.get(i) < 16 ? (16 - enchantmentTextWidths.get(i)) / 2d : 0;
-                        for (int j = entries.size() - 1; j >= 0; j--) {
-                            EnchantmentEntry e = entries.get(j);
-                            ypl -= bounds[j].height() * invScale;
-
-                            TextBounds bound = enchFontRenderer.getTextSize(e.text);
-                            RenderSystem.setShaderColor(
-                                    e.color.getRed() / 255f,
-                                    e.color.getGreen() / 255f,
-                                    e.color.getBlue() / 255f,
-                                    e.color.getAlpha() / 255f);
-                            enchFontRenderer.drawText(poseStack, e.text, (float)(xpl + xCenterOffset), (float)ypl, invScale);
-
-                            RenderSystem.setShaderColor(0f, 1f, 1f, 1f);
-                            enchFontRenderer.drawText(poseStack, Integer.toString(e.level), (float) (xpl + bound.width() * invScale + xCenterOffset), (float)ypl, invScale);
+                        List<EnchantmentEntry> itemEnchantments = enchantments.get(i);
+                        for (int j = 0; j < itemEnchantments.size(); j++) {
+                            table.setContent(maxEnchantments - itemEnchantments.size() + j, i,
+                                    new TextElement(enchantmentFontRenderer, itemEnchantments.get(j).getText()));
                         }
-                        xpl += enchantmentWidths.get(i);
+                        table.setContent(maxEnchantments, i, new ItemStackElement(owner, items.get(i)));
                     }
+
+                    flex.insertAt(0, table);
                 }
             }
-        }
 
-        poseStack.popPose();
-        RenderSystem.setShaderColor(shaderRed, shaderGreen, shaderBlue, shaderAlpha);
+            context.render(flex, xc, yc - scale, HorizontalAlign.CENTER, VerticalAlign.BOTTOM);
+        }
     }
 
-    private StylizedText getEntityText(EntityEntry entry) {
+    private void addDisconnectedPlayers(Vec3 view) {
+        List<EntityLike> players = LogoutSpots.INSTANCE.getDisconnectedPlayers();
+        if (players.isEmpty()) {
+            return;
+        }
+
+        boolean drawTitles = false;
+        boolean showDefaultNames = false;
+        boolean showHp = false;
+        boolean showEquippedItems = false;
+        boolean useRaw = false;
+        boolean showOwner = false;
+
+        for (EntityEspEntry entityConfig : EntityEsp.INSTANCE.getSettings().get().entries()) {
+            if (!entityConfig.enabled() || !entityConfig.drawTitles()) {
+                continue;
+            }
+            if (entityConfig.type().isAssignableFrom(RemotePlayer.class)) {
+                drawTitles = true;
+                showDefaultNames |= entityConfig.showDefaultNames();
+                useRaw |= entityConfig.useRawNames();
+                showHp |= entityConfig.showHp();
+                showEquippedItems |= entityConfig.showEquippedItems();
+                showOwner |= entityConfig.showOwner();
+            }
+        }
+
+        if (drawTitles) {
+            for (EntityLike player : players) {
+                Vec3 pos = player.getPosition().add(-view.x, -view.y + player.getHeight(), -view.z);
+                entities.add(new EntityEntry(
+                        player,
+                        pos,
+                        player.getPosition().distanceToSqr(view),
+                        showDefaultNames,
+                        useRaw,
+                        showHp,
+                        showEquippedItems,
+                        showOwner,
+                        null,
+                        player.getTitleSuffix()));
+            }
+        }
+    }
+
+    private @Nullable StylizedText getEntityText(EntityTitleConfig config, EntityEntry entry) {
+        if (entry.title != null) {
+            return entry.title;
+        }
+
         Component component;
         if (entry.showDefaultNames) {
-            component = entry.entity.getDisplayName();
+            component = entry.entityLike.getDisplayName();
         } else {
-            component = entry.entity.hasCustomName() || entry.entity instanceof Player ? entry.entity.getDisplayName() : null;
+            component = entry.entityLike.hasCustomName() ? entry.entityLike.getDisplayName() : null;
         }
 
-        StylizedText result = null;
+        StylizedText text = null;
         if (component != null) {
-            if (entry.useRawNames) {
+            if (entry.useRaw) {
                 String value = component.getString();
                 if (!value.isEmpty()) {
-                    result = StylizedText.of(value);
+                    text = StylizedText.of(value);
                 }
             } else {
-                textBuffer.clear();
-                textBuilder.setLength(0);
+                buffer.clear();
+                builder.delete(0, builder.length());
+                FormattedCharSequence sequence = component.getVisualOrderText();
                 ColorHolder last = new ColorHolder();
-                component.getVisualOrderText().accept((index, style, character) -> {
-                    int color = style.getColor() != null ? style.getColor().getValue() | 0xFF000000 : Color.WHITE.getRGB();
+                sequence.accept((unknown, style, character) -> {
+                    int color = style.getColor() != null ? (style.getColor().getValue() | 0xFF000000) : Color.WHITE.getRGB();
                     if (last.color != color) {
-                        if (textBuilder.length() > 0) {
-                            textBuffer.add(new StylizedTextChunk(textBuilder.toString(), last.color));
-                            textBuilder.setLength(0);
+                        if (!builder.isEmpty()) {
+                            buffer.add(new StylizedTextChunk(builder.toString(), last.color));
+                            builder.delete(0, builder.length());
                         }
-                        last.color = color;
                     }
-                    textBuilder.append((char)character);
+                    last.color = color;
+                    builder.append((char) character);
                     return true;
                 });
-                if (textBuilder.length() > 0) {
-                    textBuffer.add(new StylizedTextChunk(textBuilder.toString(), last.color));
+                if (!builder.isEmpty()) {
+                    buffer.add(new StylizedTextChunk(builder.toString(), last.color));
                 }
-                if (!textBuffer.isEmpty()) {
-                    result = StylizedText.empty();
-                    result.chunks.addAll(textBuffer);
+                if (!buffer.isEmpty()) {
+                    text = new StylizedText();
+                    text.chunks.addAll(buffer);
                 }
             }
         }
 
-        if (entry.showHp && entry.entity instanceof LivingEntity living) {
-            if (result == null) {
-                result = new StylizedText();
-                result.append("♥", 0xFFFF5555);
+        if (entry.showHp && entry.entityLike.hasHealth()) {
+            if (text == null) {
+                text = new StylizedText();
+                text.append(config.hpPrefix(), 0xFFFF5555);
             } else {
-                result.append(" ♥", 0xFFFF5555);
+                text.append(" " + config.hpPrefix(), 0xFFFF5555);
             }
+            text.append(String.valueOf(entry.entityLike.getHealth()), Color.WHITE.getRGB());
 
-            int hp = (int) living.getHealth();
-            result.append(Integer.toString(hp), Color.WHITE.getRGB());
-
-            int absorption = (int) living.getAbsorptionAmount();
+            int absorption = entry.entityLike.getAbsorption();
             if (absorption > 0) {
-                result.append("+" + absorption, Color.YELLOW.getRGB());
+                text.append("+" + absorption, Color.YELLOW.getRGB());
             }
         }
 
-        return result == null || result.length() == 0 ? null : result;
+        if (entry.suffix != null) {
+            if (text == null) {
+                text = entry.suffix;
+            } else {
+                text.append(entry.suffix);
+            }
+        }
+
+        return text;
     }
 
     private List<EnchantmentEntry> getEnchantments(ItemStack itemStack) {
@@ -427,97 +442,81 @@ public class EntityTitle {
             return List.of();
         }
 
-        List<EnchantmentEntry> enchantments = new ArrayList<>();
-        ListTag list = itemStack.getEnchantmentTags();
-        for(int i = 0; i < list.size(); ++i) {
-            CompoundTag compound = list.getCompound(i);
-            ResourceLocation id = EnchantmentHelper.getEnchantmentId(compound);
-            int level = EnchantmentHelper.getEnchantmentLevel(compound);
-            enchantments.add(new EnchantmentEntry(id, level));
-        }
+        List<EnchantmentEntry> result = new ArrayList<>();
+        EnchantmentHelper.getEnchantments(itemStack).forEach((enchantment, level) -> {
+            result.add(new EnchantmentEntry(BuiltInRegistries.ENCHANTMENT.getKey(enchantment), level));
+        });
 
-        enchantments.sort(Comparator.comparingInt(e -> e.priority));
-        return enchantments;
-    }
-
-    private UUID getOwner(Entity entity) {
-        if (entity instanceof TamableAnimal animal) {
-            return animal.getOwnerUUID();
-        }
-        if (entity instanceof AbstractHorse horse) {
-            return horse.getOwnerUUID();
-        }
-        if (entity instanceof Projectile projectile) {
-            ProjectileAccessor projectileMixin = (ProjectileAccessor) projectile;
-            return projectileMixin.getOwnerUUID_CU();
-        }
-        // fox?
-        return null;
+        result.sort(Comparator.comparingInt(e -> e.priority));
+        return result;
     }
 
     private record EntityEntry(
-            Entity entity,
+            EntityLike entityLike,
             Vec3 position,
             double distanceSqr,
             boolean showDefaultNames,
-            boolean useRawNames,
+            boolean useRaw,
             boolean showHp,
             boolean showEquippedItems,
-            boolean showOwner) {}
-
-    private static class ColorHolder {
-        public int color;
-    }
+            boolean showOwner,
+            @Nullable StylizedText title,
+            @Nullable StylizedText suffix
+    ) {}
 
     private static class EnchantmentEntry {
 
-        private static final Map<Enchantment, EnchantmentDisplayEntry> displayMap = Map.ofEntries(
-                Map.entry(Enchantments.ALL_DAMAGE_PROTECTION, new EnchantmentDisplayEntry("Pr")),
-                Map.entry(Enchantments.FIRE_PROTECTION, new EnchantmentDisplayEntry("FP")),
-                Map.entry(Enchantments.BLAST_PROTECTION, new EnchantmentDisplayEntry("BP")),
-                Map.entry(Enchantments.PROJECTILE_PROTECTION, new EnchantmentDisplayEntry("PP")),
+        private static final Map<ResourceLocation, EnchantmentDisplayEntry> displayMap = Map.ofEntries(
+                Map.entry(key(Enchantments.ALL_DAMAGE_PROTECTION), new EnchantmentDisplayEntry("Pr")),
+                Map.entry(key(Enchantments.FIRE_PROTECTION), new EnchantmentDisplayEntry("FP")),
+                Map.entry(key(Enchantments.BLAST_PROTECTION), new EnchantmentDisplayEntry("BP")),
+                Map.entry(key(Enchantments.PROJECTILE_PROTECTION), new EnchantmentDisplayEntry("PP")),
 
-                Map.entry(Enchantments.THORNS, new EnchantmentDisplayEntry("Th")),
+                Map.entry(key(Enchantments.THORNS), new EnchantmentDisplayEntry("Th")),
 
-                Map.entry(Enchantments.FALL_PROTECTION, new EnchantmentDisplayEntry("Fe")),
-                Map.entry(Enchantments.RESPIRATION, new EnchantmentDisplayEntry("Re")),
-                Map.entry(Enchantments.AQUA_AFFINITY, new EnchantmentDisplayEntry("Aq")),
-                Map.entry(Enchantments.DEPTH_STRIDER, new EnchantmentDisplayEntry("De")),
-                Map.entry(Enchantments.FROST_WALKER, new EnchantmentDisplayEntry("Fr")),
-                Map.entry(Enchantments.SOUL_SPEED, new EnchantmentDisplayEntry("So")),
-                Map.entry(Enchantments.SWIFT_SNEAK, new EnchantmentDisplayEntry("Sn")),
+                Map.entry(key(Enchantments.FALL_PROTECTION), new EnchantmentDisplayEntry("Fe")),
+                Map.entry(key(Enchantments.RESPIRATION), new EnchantmentDisplayEntry("Re")),
+                Map.entry(key(Enchantments.AQUA_AFFINITY), new EnchantmentDisplayEntry("Aq")),
+                Map.entry(key(Enchantments.DEPTH_STRIDER), new EnchantmentDisplayEntry("De")),
+                Map.entry(key(Enchantments.FROST_WALKER), new EnchantmentDisplayEntry("Fr")),
+                Map.entry(key(Enchantments.SOUL_SPEED), new EnchantmentDisplayEntry("So")),
+                Map.entry(key(Enchantments.SWIFT_SNEAK), new EnchantmentDisplayEntry("Sn")),
 
-                Map.entry(Enchantments.SHARPNESS, new EnchantmentDisplayEntry("Sh")),
-                Map.entry(Enchantments.SMITE, new EnchantmentDisplayEntry("Sm")),
-                Map.entry(Enchantments.BANE_OF_ARTHROPODS, new EnchantmentDisplayEntry("Ar")),
-                Map.entry(Enchantments.FIRE_ASPECT, new EnchantmentDisplayEntry("Fi")),
-                Map.entry(Enchantments.KNOCKBACK, new EnchantmentDisplayEntry("Kn")),
-                Map.entry(Enchantments.MOB_LOOTING, new EnchantmentDisplayEntry("Lo")),
-                Map.entry(Enchantments.SWEEPING_EDGE, new EnchantmentDisplayEntry("Sw")),
+                Map.entry(key(Enchantments.SHARPNESS), new EnchantmentDisplayEntry("Sh")),
+                Map.entry(key(Enchantments.SMITE), new EnchantmentDisplayEntry("Sm")),
+                Map.entry(key(Enchantments.BANE_OF_ARTHROPODS), new EnchantmentDisplayEntry("Ar")),
+                Map.entry(key(Enchantments.FIRE_ASPECT), new EnchantmentDisplayEntry("Fi")),
+                Map.entry(key(Enchantments.KNOCKBACK), new EnchantmentDisplayEntry("Kn")),
+                Map.entry(key(Enchantments.MOB_LOOTING), new EnchantmentDisplayEntry("Lo")),
+                Map.entry(key(Enchantments.SWEEPING_EDGE), new EnchantmentDisplayEntry("Sw")),
 
-                Map.entry(Enchantments.SILK_TOUCH, new EnchantmentDisplayEntry("Si")),
-                Map.entry(Enchantments.BLOCK_FORTUNE, new EnchantmentDisplayEntry("Fo")),
-                Map.entry(Enchantments.BLOCK_EFFICIENCY, new EnchantmentDisplayEntry("Ef")),
+                Map.entry(key(Enchantments.SILK_TOUCH), new EnchantmentDisplayEntry("Si")),
+                Map.entry(key(Enchantments.BLOCK_FORTUNE), new EnchantmentDisplayEntry("Fo")),
+                Map.entry(key(Enchantments.BLOCK_EFFICIENCY), new EnchantmentDisplayEntry("Ef")),
 
-                Map.entry(Enchantments.POWER_ARROWS, new EnchantmentDisplayEntry("Po")),
-                Map.entry(Enchantments.PUNCH_ARROWS, new EnchantmentDisplayEntry("Pu")),
-                Map.entry(Enchantments.INFINITY_ARROWS, new EnchantmentDisplayEntry("In")),
-                Map.entry(Enchantments.FLAMING_ARROWS, new EnchantmentDisplayEntry("Fl")),
-                Map.entry(Enchantments.FISHING_LUCK, new EnchantmentDisplayEntry("Lc")),
-                Map.entry(Enchantments.FISHING_SPEED, new EnchantmentDisplayEntry("Lr")),
-                Map.entry(Enchantments.LOYALTY, new EnchantmentDisplayEntry("Lo")),
-                Map.entry(Enchantments.IMPALING, new EnchantmentDisplayEntry("Im")),
-                Map.entry(Enchantments.RIPTIDE, new EnchantmentDisplayEntry("Ri")),
-                Map.entry(Enchantments.CHANNELING, new EnchantmentDisplayEntry("Ch")),
-                Map.entry(Enchantments.MULTISHOT, new EnchantmentDisplayEntry("Mu")),
-                Map.entry(Enchantments.QUICK_CHARGE, new EnchantmentDisplayEntry("Qu")),
-                Map.entry(Enchantments.PIERCING, new EnchantmentDisplayEntry("Pi")),
+                Map.entry(key(Enchantments.POWER_ARROWS), new EnchantmentDisplayEntry("Po")),
+                Map.entry(key(Enchantments.PUNCH_ARROWS), new EnchantmentDisplayEntry("Pu")),
+                Map.entry(key(Enchantments.INFINITY_ARROWS), new EnchantmentDisplayEntry("In")),
+                Map.entry(key(Enchantments.FLAMING_ARROWS), new EnchantmentDisplayEntry("Fl")),
+                Map.entry(key(Enchantments.FISHING_LUCK), new EnchantmentDisplayEntry("Lc")),
+                Map.entry(key(Enchantments.FISHING_SPEED), new EnchantmentDisplayEntry("Lr")),
+                Map.entry(key(Enchantments.LOYALTY), new EnchantmentDisplayEntry("Lo")),
+                Map.entry(key(Enchantments.IMPALING), new EnchantmentDisplayEntry("Im")),
+                Map.entry(key(Enchantments.RIPTIDE), new EnchantmentDisplayEntry("Ri")),
+                Map.entry(key(Enchantments.CHANNELING), new EnchantmentDisplayEntry("Ch")),
+                Map.entry(key(Enchantments.MULTISHOT), new EnchantmentDisplayEntry("Mu")),
+                Map.entry(key(Enchantments.QUICK_CHARGE), new EnchantmentDisplayEntry("Qu")),
+                Map.entry(key(Enchantments.PIERCING), new EnchantmentDisplayEntry("Pi")),
 
-                Map.entry(Enchantments.UNBREAKING, new EnchantmentDisplayEntry("Un")),
+                Map.entry(key(Enchantments.UNBREAKING), new EnchantmentDisplayEntry("Un")),
 
-                Map.entry(Enchantments.MENDING, new EnchantmentDisplayEntry("Me")),
-                Map.entry(Enchantments.VANISHING_CURSE, new EnchantmentDisplayEntry("Va", Color.RED)),
-                Map.entry(Enchantments.BINDING_CURSE, new EnchantmentDisplayEntry("Bi", Color.RED)));
+                Map.entry(key(Enchantments.MENDING), new EnchantmentDisplayEntry("Me")),
+                Map.entry(key(Enchantments.VANISHING_CURSE), new EnchantmentDisplayEntry("Va", Color.RED)),
+                Map.entry(key(Enchantments.BINDING_CURSE), new EnchantmentDisplayEntry("Bi", Color.RED)));
+
+        private static ResourceLocation key(Enchantment enchantment) {
+            return BuiltInRegistries.ENCHANTMENT.getKey(enchantment);
+        }
 
         public final String text;
         public final int level;
@@ -525,24 +524,23 @@ public class EntityTitle {
         public final int priority;
 
         public EnchantmentEntry(ResourceLocation id, int level) {
-            Enchantment enchantment = Registries.ENCHANTMENTS.getValue(id);
-            if (enchantment != null) {
-                EnchantmentDisplayEntry entry = displayMap.get(enchantment);
-                if (entry != null) {
-                    text = entry.text;
-                    color = entry.color;
-                    priority = entry.priority;
-                } else {
-                    text = id.toString();
-                    color = Color.YELLOW;
-                    priority = 100;
-                }
+            EnchantmentDisplayEntry entry = displayMap.get(id);
+            if (entry != null) {
+                text = entry.text;
+                color = entry.color;
+                priority = entry.priority;
             } else {
-                text = id.toString() + level;
+                text = id.toString();
                 color = Color.YELLOW;
-                priority = 200;
+                priority = 100;
             }
             this.level = level;
+        }
+
+        public StylizedText getText() {
+            StylizedText stylizedText = StylizedText.of(text, color.getRGB());
+            stylizedText.append(Integer.toString(level), 0xFF00FFFF);
+            return stylizedText;
         }
     }
 
@@ -557,5 +555,9 @@ public class EntityTitle {
         public EnchantmentDisplayEntry(String text) {
             this(text, Color.WHITE, ++index);
         }
+    }
+
+    private static class ColorHolder {
+        public int color;
     }
 }

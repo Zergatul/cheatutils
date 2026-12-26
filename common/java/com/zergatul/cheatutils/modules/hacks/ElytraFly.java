@@ -1,36 +1,45 @@
 package com.zergatul.cheatutils.modules.hacks;
 
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.ElytraHackConfig;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.Settings;
+import com.zergatul.cheatutils.configs.modules.ElytraHackConfig;
 import com.zergatul.cheatutils.modules.Module;
+import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.Input;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.MoverType;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 public class ElytraFly implements Module {
 
-    public static final ElytraFly instance = new ElytraFly();
+    public static final ElytraFly INSTANCE = new ElytraFly();
 
+    private final SettingHandle<ElytraHackConfig> settings = Settings.get(ElytraHackConfig.class);
     private final Minecraft mc = Minecraft.getInstance();
     private boolean applySpeedLimit;
     private boolean applyFly;
 
     private ElytraFly() {
-        Events.ClientTickStart.add(this::onClientTickStart);
-        Events.ClientTickEnd.add(this::onClientTickEnd);
+        Events.InGameTickStart.add(this::onClientTickStart);
+        Events.BeforePlayerAiStep.add(this::onBeforePlayerAiStep);
+        Events.AfterPlayerAiStep.add(this::onAfterPlayerAiStep);
+        Events.InGameTickEnd.add(this::onClientTickEnd);
+
+        WebApiRegistry.INSTANCE.register("elytra-hack", settings, ElytraHackConfig.class);
     }
 
-    public Vec3 onBeforeMove(MoverType type, Vec3 delta) {
-        if (type == MoverType.SELF && applySpeedLimit) {
-            ElytraHackConfig config = ConfigStore.instance.getConfig().elytraHackConfig;
+    public SettingHandle<ElytraHackConfig> getSettings() {
+        return settings;
+    }
+
+    public Vec3 onModifyDeltaMove(Vec3 delta) {
+        assert mc.player != null;
+
+        if (applySpeedLimit) {
+            ElytraHackConfig config = settings.get();
             double speed = delta.length() * 20;
-            if (speed > config.maxSpeed) {
-                delta = delta.normalize().scale(config.maxSpeed / 20);
+            if (speed > config.maxSpeed()) {
+                delta = delta.normalize().scale(config.maxSpeed() / 20);
             }
 
             mc.player.setDeltaMovement(delta);
@@ -39,27 +48,8 @@ public class ElytraFly implements Module {
         return delta;
     }
 
-    public void onBeforeAiStep() {
-        ElytraHackConfig config = ConfigStore.instance.getConfig().elytraHackConfig;
-        if (applyFly) {
-            mc.player.stopFallFlying();
-            mc.player.getAbilities().flying = true;
-            mc.player.getAbilities().setFlyingSpeed((float) (config.maxSpeed / 100));
-        }
-    }
-
     public float onModifyFlyingHorizontalMultiplier(float value) {
         return applyFly ? 1 / 0.6f : value;
-    }
-
-    public void onAfterAiStep() {
-        if (applyFly) {
-            if (mc.player.getAbilities().flying) {
-                mc.player.startFallFlying();
-            }
-            mc.player.getAbilities().flying = false;
-            applyFly = false;
-        }
     }
 
     public boolean shouldPlaySound() {
@@ -67,22 +57,18 @@ public class ElytraFly implements Module {
     }
 
     private void onClientTickStart() {
-        ElytraHackConfig config = ConfigStore.instance.getConfig().elytraHackConfig;
-        if (!config.enabled) {
+        ElytraHackConfig config = settings.get();
+        if (!config.enabled()) {
             return;
         }
         if (mc.player == null) {
-            return;
-        }
-        ItemStack chest = mc.player.getItemBySlot(EquipmentSlot.CHEST);
-        if (chest.getItem() != Items.ELYTRA) {
             return;
         }
         if (!mc.player.isFallFlying()) {
             return;
         }
 
-        switch (config.method) {
+        switch (config.method()) {
             case ElytraHackConfig.CREATIVE_FLY -> {
                 applyFly = true;
                 applySpeedLimit = true;
@@ -91,14 +77,14 @@ public class ElytraFly implements Module {
                 Vec3 delta = mc.player.getDeltaMovement();
                 Input input = mc.player.input;
                 if (input.jumping) {
-                    delta = delta.add(0, config.vanillaFlyVerticalAcceleration / 20, 0);
+                    delta = delta.add(0, config.vanillaFlyVerticalAcceleration() / 20, 0);
                 }
                 if (input.shiftKeyDown) {
-                    delta = delta.subtract(0, config.vanillaFlyVerticalAcceleration / 20, 0);
+                    delta = delta.subtract(0, config.vanillaFlyVerticalAcceleration() / 20, 0);
                 }
 
                 float yaw = (float) Math.toRadians(mc.player.getYRot());
-                Vec3 forward = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw)).scale(config.vanillaFlyHorizontalAcceleration / 20);
+                Vec3 forward = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw)).scale(config.vanillaFlyHorizontalAcceleration() / 20);
                 if (input.up) {
                     delta = delta.add(forward);
                 }
@@ -108,6 +94,29 @@ public class ElytraFly implements Module {
                 mc.player.setDeltaMovement(delta);
                 applySpeedLimit = true;
             }
+        }
+    }
+
+    private void onBeforePlayerAiStep() {
+        assert mc.player != null;
+
+        ElytraHackConfig config = settings.get();
+        if (applyFly) {
+            mc.player.stopFallFlying();
+            mc.player.getAbilities().flying = true;
+            mc.player.getAbilities().setFlyingSpeed((float) (config.maxSpeed() / 100));
+        }
+    }
+
+    private void onAfterPlayerAiStep() {
+        assert mc.player != null;
+
+        if (applyFly) {
+            if (mc.player.getAbilities().flying) {
+                mc.player.startFallFlying();
+            }
+            mc.player.getAbilities().flying = false;
+            applyFly = false;
         }
     }
 

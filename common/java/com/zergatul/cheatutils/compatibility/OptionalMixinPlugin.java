@@ -15,39 +15,25 @@ import java.util.Set;
 public abstract class OptionalMixinPlugin implements IMixinConfigPlugin {
 
     private final Logger logger = LogManager.getLogger(OptionalMixinPlugin.class);
-    private volatile Boolean enabled;
+    private volatile Boolean isEnabled;
 
+    @Override
+    public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        // 1.20.1: log4j doesn't have Lazy, detection result doesn't change, so it is fine to run it twice
+        Boolean value = isEnabled;
+        if (value == null) {
+            isEnabled = value = isEnabled();
+        }
+        return value;
+    }
+
+    // below overrides are still required for Forge/NeoForge
     @Override
     public void onLoad(String mixinPackage) {}
 
     @Override
     public String getRefMapperConfig() {
         return null;
-    }
-
-    @Override
-    public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        Boolean value = enabled;
-        if (value == null) {
-            synchronized (this) {
-                value = enabled;
-                if (value == null) {
-                    value = detectMod();
-                    enabled = value;
-                }
-            }
-        }
-        return value;
-    }
-
-    private boolean detectMod() {
-        try {
-            MixinService.getService().getBytecodeProvider().getClassNode(getDetectionClassName());
-            logger.info("{} detected, applying {} mixins", getModName(), Constants.MOD_ID);
-            return true;
-        } catch (ClassNotFoundException | IOException e) {
-            return false;
-        }
     }
 
     @Override
@@ -64,6 +50,16 @@ public abstract class OptionalMixinPlugin implements IMixinConfigPlugin {
     @Override
     public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {}
 
-    protected abstract String getDetectionClassName();
     protected abstract String getModName();
+    protected abstract String getDetectionClassName();
+
+    private boolean isEnabled() {
+        try {
+            MixinService.getService().getBytecodeProvider().getClassNode(getDetectionClassName());
+            logger.info("{} detected, applying {} mixins", getModName(), Constants.MOD_ID);
+            return true;
+        } catch (ClassNotFoundException | IOException e) {
+            return false;
+        }
+    }
 }

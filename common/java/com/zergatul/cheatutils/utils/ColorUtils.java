@@ -24,7 +24,7 @@ public class ColorUtils {
                 }
                 return null;
             }
-            return 0xFF000000 |
+            return  0xFF000000 |
                     Integer.parseInt(str.substring(1, 3), 16) << 16 |
                     Integer.parseInt(str.substring(3, 5), 16) << 8 |
                     Integer.parseInt(str.substring(5, 7), 16);
@@ -43,7 +43,7 @@ public class ColorUtils {
                 }
                 return null;
             }
-            return Integer.parseInt(str.substring(7, 9), 16) << 24 |
+            return  Integer.parseInt(str.substring(7, 9), 16) << 24 |
                     Integer.parseInt(str.substring(1, 3), 16) << 16 |
                     Integer.parseInt(str.substring(3, 5), 16) << 8 |
                     Integer.parseInt(str.substring(5, 7), 16);
@@ -96,6 +96,26 @@ public class ColorUtils {
                     Integer.parseInt(str.substring(7, 9), 16));
         }
         return null;
+    }
+
+    public static float r(int color) {
+        return ((color >>> 16) & 0xFF) / 255F;
+    }
+
+    public static float g(int color) {
+        return ((color >>> 8) & 0xFF) / 255F;
+    }
+
+    public static float b(int color) {
+        return (color & 0xFF) / 255F;
+    }
+
+    public static float a(int color) {
+        return ((color >>> 24) & 0xFF) / 255F;
+    }
+
+    public static String asHexRGB(int color) {
+        return String.format("#%06X", color);
     }
 
     public static Color inverse(Color color) {

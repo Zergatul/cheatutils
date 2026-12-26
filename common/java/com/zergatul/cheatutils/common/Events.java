@@ -1,82 +1,162 @@
 package com.zergatul.cheatutils.common;
 
 import com.zergatul.cheatutils.common.events.*;
-import com.zergatul.cheatutils.controllers.SnapshotChunk;
-import com.zergatul.cheatutils.render.gl.GlStateTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
+import org.joml.Vector2ic;
 
+import java.util.function.Consumer;
+
+/**
+ * Adding event handler accepts priority. Handlers run in ascending priority order.
+ */
 public class Events {
-    public static final SimpleEventHandler Close = new SimpleEventHandler();
-    public static final ParameterizedEventHandler<IKeyBindingRegistry> RegisterKeyBindings = new ParameterizedEventHandler<>();
+    // to better understand sequence of events they are ordered in trigger order
+
+    // client thread, outside the config store lock: after a profile was published (including the initial one at the first client tick)
+    public static final SimpleEventHandler ProfileLoaded = new SimpleEventHandler();
+
+    // Minecraft.runTick() : begin
+    public static final SimpleEventHandler BeforeProcessQueuedPackets = new SimpleEventHandler();
+    // Minecraft.runAllTasks() : begin
+
+    // not all packets are handled from client thread
+    // some non-essential system packets are handled from Netty thread
+    // examples:
+    // - login handshake packets
+    // - ClientboundKeepAlivePacket
+    // - ClientboundChunkBatchFinishedPacket
+    public static final S2CPacketEventHandler BeforeHandlePacketClientThread = new S2CPacketEventHandler();
+
+    public static final ParameterizedEventHandler<Entity> EntityAdded = new ParameterizedEventHandler<>();
+    public static final ParameterizedEventHandler<Entity> EntityRemoved = new ParameterizedEventHandler<>();
+    // Minecraft.runAllTasks() : end
+    public static final SimpleEventHandler AfterProcessQueuedPackets = new SimpleEventHandler();
+
+    public static final SimpleEventHandler ClientTickStart = new SimpleEventHandler();
+    public static final SimpleEventHandler InGameTickStart = new SimpleEventHandler();
+    // GameRenderer.pick(1)
+    public static final ParameterizedEventHandler<Float> RenderTickStart = new ParameterizedEventHandler<>();
+    // GameRenderer.pick(partial)
+    public static final ParameterizedEventHandler<GetFieldOfViewEvent> GetFieldOfView = new ParameterizedEventHandler<>();
+    public static final SimpleEventHandler BeforeRenderWorld = new SimpleEventHandler();
+    public static final ParameterizedEventHandler<RenderWorldLastEvent> AfterRenderWorld = new ParameterizedEventHandler<>();
+    // GetFieldOfView again
+    public static final ParameterizedEventHandler<RenderGuiEvent> PreRenderGui = new ParameterizedEventHandler<>();
+    public static final ParameterizedEventHandler<RenderGuiEvent> PostRenderGui = new ParameterizedEventHandler<>();
+
     public static final SimpleEventHandler BeforeHandleKeyBindings = new SimpleEventHandler();
+    public static final ParameterizedEventHandler<BlockPos> StartDestroyBlock = new ParameterizedEventHandler<>();
+    public static final ParameterizedEventHandler<ContinueDestroyBlockEvent> ContinueDestroyBlock = new ParameterizedEventHandler<>();
     public static final SimpleEventHandler AfterHandleKeyBindings = new SimpleEventHandler();
+
+    public static final SimpleEventHandler BeforeEntitiesTick = new SimpleEventHandler();
+
+    public static final SimpleEventHandler BeforePlayerAiStep = new SimpleEventHandler();
+    public static final SimpleEventHandler ModifyPlayerInput = new SimpleEventHandler();
+    // player position is calculated here
+    public static final SimpleEventHandler AfterPlayerAiStep = new SimpleEventHandler();
+
     public static final SimpleEventHandler BeforeSendPlayerPos = new SimpleEventHandler();
+    public static final ParameterizedEventHandler<ModifyPlayerMovementEvent> ModifyPlayerMovement = new ParameterizedEventHandler<>();
+    // send player position to the server
     public static final SimpleEventHandler AfterSendPlayerPos = new SimpleEventHandler();
+
+    public static final SimpleEventHandler ClientTickEnd = new SimpleEventHandler();
+    public static final SimpleEventHandler InGameTickEnd = new SimpleEventHandler();
+
+    // can be triggered from almost any place
+    // this event runs only from main thread
+    // although some events are getting sent from Netty thread, they are mostly system-level events
+    // and are not particularly interesting by most modules
+    // examples:
+    // - login handshake packets
+    // - ServerboundKeepAlivePacket
+    // - ServerboundChunkBatchReceivedPacket
+    public static final C2SPacketEventHandler BeforeSendPacketClientThread = new C2SPacketEventHandler();
+
+    // processes all packets in Netty thread
+    // runs after BeforeSendPacketClientThread
+    //public static final LitePacketEventHandler BeforeSendPacketNettyThread = new LitePacketEventHandler();
+
+    // runs after each frame rendered, close to the main game loop
+    public static final SimpleEventHandler MainLoopFrameEnd = new SimpleEventHandler();
+
+
     public static final ParameterizedEventHandler<Connection> ClientPlayerLoggingIn = new ParameterizedEventHandler<>();
     public static final SimpleEventHandler ClientPlayerLoggingOut = new SimpleEventHandler();
-    public static final SimpleEventHandler ChunkLoaded = new SimpleEventHandler();
-    public static final SimpleEventHandler ChunkUnloaded = new SimpleEventHandler();
     public static final ParameterizedEventHandler<LevelChunk> RawChunkLoaded = new ParameterizedEventHandler<>();
     public static final ParameterizedEventHandler<LevelChunk> RawChunkUnloaded = new ParameterizedEventHandler<>();
     public static final ParameterizedEventHandler<BlockUpdateEvent> RawBlockUpdated = new ParameterizedEventHandler<>();
-    public static final ParameterizedEventHandler<SnapshotChunk> SnapshotChunkLoaded = new ParameterizedEventHandler<>();
-    public static final ParameterizedEventHandler<ChunkPos> SnapshotChunkUnloaded = new ParameterizedEventHandler<>();
-    public static final ParameterizedEventHandler<BlockUpdateEvent> SnapshotBlockUpdated = new ParameterizedEventHandler<>();
-    public static final ParameterizedEventHandler<LevelChunk> SmartChunkLoaded = new ParameterizedEventHandler<>();
-    public static final ParameterizedEventHandler<LevelChunk> SmartChunkUnloaded = new ParameterizedEventHandler<>();
-    public static final ParameterizedEventHandler<BlockUpdateEvent> BlockUpdated = new ParameterizedEventHandler<>();
-    public static final SimpleEventHandler ClientTickStart = new SimpleEventHandler();
-    public static final SimpleEventHandler InGameTickStart = new SimpleEventHandler();
-    public static final SimpleEventHandler ClientTickEnd = new SimpleEventHandler();
-    public static final SimpleEventHandler InGameTickEnd = new SimpleEventHandler();
-    public static final ParameterizedEventHandler<RenderWorldLastEvent> RenderWorldLastRaw = new ParameterizedEventHandler<>();
-    public static final ParameterizedEventHandler<RenderWorldLastEvent> RenderWorldLast = new ParameterizedEventHandler<>();
+
+
     public static final CancelableEventHandler<PreRenderGuiOverlayEvent> PreRenderGuiOverlay = new CancelableEventHandler<>();
-    public static final ParameterizedEventHandler<RenderGuiEvent> PreRenderGui = new ParameterizedEventHandler<>();
-    public static final ParameterizedEventHandler<RenderGuiEvent> PostRenderGui = new ParameterizedEventHandler<>();
+
     public static final CancelableEventHandler<MouseScrollEvent> MouseScroll = new CancelableEventHandler<>();
-    public static final ParameterizedEventHandler<RenderTickStartEvent> RenderTickStart = new ParameterizedEventHandler<>();
-    public static final SimpleEventHandler MainLoopFrameEnd = new SimpleEventHandler();
-    public static final SimpleEventHandler WorldUnload = new SimpleEventHandler();
+
+    public static final SimpleEventHandler LevelUnload = new SimpleEventHandler();
     public static final SimpleEventHandler DimensionChange = new SimpleEventHandler();
     public static final ParameterizedEventHandler<GatherTooltipComponentsEvent> GatherTooltipComponents = new ParameterizedEventHandler<>();
-    public static final ParameterizedEventHandler<AbstractClientPlayer> PlayerAdded = new ParameterizedEventHandler<>();
-    public static final ParameterizedEventHandler<GetFieldOfViewEvent> GetFieldOfView = new ParameterizedEventHandler<>();
+
     public static final CancelableEventHandler<PreRenderTooltipEvent> PreRenderTooltip = new CancelableEventHandler<>();
-    public static final ParameterizedEventHandler<ContainerRenderLabelsEvent> ContainerRenderLabels = new ParameterizedEventHandler<>();
+    public static final ParameterizedEventHandler<Vector2ic> TooltipPositioned = new ParameterizedEventHandler<>();
+    public static final SimpleEventHandler PostRenderTooltip = new SimpleEventHandler();
+    public static final ParameterizedEventHandler<ScreenRenderEvent> AfterScreenRendered = new ParameterizedEventHandler<>();
     public static final ParameterizedEventHandler<SetupFogEvent> SetupFog = new ParameterizedEventHandler<>();
     public static final CancelableEventHandler<SendChatEvent> SendChat = new CancelableEventHandler<>();
+
     public static final ParameterizedEventHandler<Entity> EntityInteract = new ParameterizedEventHandler<>();
     public static final ParameterizedEventHandler<BlockPos> BeforeInstaMine = new ParameterizedEventHandler<>();
+    public static final SimpleEventHandler WindowResize = new SimpleEventHandler();
+    public static final ParameterizedEventHandler<Component> ChatMessageAdded = new ParameterizedEventHandler<>();
+    public static final SimpleEventHandler Close = new SimpleEventHandler();
+    public static final ParameterizedEventHandler<ContainerClickEvent> ContainerMenuClick = new ParameterizedEventHandler<>();
+    public static final CancelableEventHandler<ContainerScreenCalculateHoveredSlotEvent> ContainerCalculateHoveredSlot = new CancelableEventHandler<>();
     public static final CancelableEventHandler<PlayerReleaseUsingItemEvent> PlayerReleaseUsingItem = new CancelableEventHandler<>();
     public static final CancelableEventHandler<PlayerTurnByMouseEvent> PlayerTurnByMouse = new CancelableEventHandler<>();
+    public static final ParameterizedEventHandler<PlayerInfoUpdateEvent> PlayerInfoUpdated = new ParameterizedEventHandler<>();
+    public static final ParameterizedEventHandler<ContainerScreenRenderEvent> ContainerScreenAfterRenderContents = new ParameterizedEventHandler<>();
+
+    //Attack Events ======================
+    public static final CancelableEventHandler<BeforeAttackEvent> BeforeAttack = new CancelableEventHandler<>();
+    public static final SimpleEventHandler AfterAttack = new SimpleEventHandler();
+    public static final SimpleEventHandler BeforeStartAttack = new SimpleEventHandler();
+    public static final SimpleEventHandler AfterStartAttack = new SimpleEventHandler();
+    //=====================================
 
     static {
         ClientTickStart.add(() -> {
-            Minecraft minecraft = Minecraft.getInstance();
-            if (minecraft != null && minecraft.level != null && minecraft.player != null) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level != null && mc.player != null) {
                 InGameTickStart.trigger();
             }
         });
         ClientTickEnd.add(() -> {
-            Minecraft minecraft = Minecraft.getInstance();
-            if (minecraft != null && minecraft.level != null && minecraft.player != null) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level != null && mc.player != null) {
                 InGameTickEnd.trigger();
             }
         });
-        RenderWorldLastRaw.add(event -> {
-            GlStateTracker.save();
-            try {
-                RenderWorldLast.trigger(event);
-            } finally {
-                GlStateTracker.restore();
-            }
-        });
+    }
+
+    /**
+     * binds 2 functions to the beforeAttack and afterAttack event respectively.
+     * Tries to ensure that the order of module execution is preserved <br>
+     * Example: <br>
+     * if there are 2 actions bound:
+     * <p>
+     * breachSwap and criticals, it should function like this:
+     * <p>
+     * {@code BreachSwapBefore -> CriticalsBefore -> Vanilla code -> CriticalsAfter -> BreachSwapAfter} <br>
+     * This ensures that the cleanup for each module always gets the same state as its initial condition
+     */
+
+    public static void AttackEventHandler(Consumer<BeforeAttackEvent> beforeAttackFunction, Runnable afterAttackFunction, int priority) {
+        BeforeAttack.add(beforeAttackFunction, priority);
+        AfterAttack.add(afterAttackFunction, -priority);
     }
 }

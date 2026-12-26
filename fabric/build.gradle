@@ -1,4 +1,4 @@
-import java.nio.file.Paths
+import net.fabricmc.loom.api.LoomGradleExtensionAPI
 
 plugins {
     id 'fabric-loom' version '1.8.12'
@@ -6,16 +6,14 @@ plugins {
     id 'cheatutils'
 }
 
-def customMixinAnnotationProcessor = file('../mixin-plugin/annotation-processor/build/libs/annotation-processor.jar')
-
 ext.mod_version = cheatutils.getModVersion()
 
-sourceCompatibility = JavaVersion.VERSION_17
-targetCompatibility = JavaVersion.VERSION_17
-
-archivesBaseName = project.archives_base_name
 version = project.mod_version
 group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
 
 repositories {
     // Add repositories to retrieve artifacts from in here.
@@ -23,6 +21,20 @@ repositories {
     // Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
     // See https://docs.gradle.org/current/userguide/declaring_repositories.html
     // for more information about repositories.
+}
+
+loom {
+    accessWidenerPath = file('src/main/resources/cheatutils.classtweaker')
+
+    runs {
+        configureEach {
+            // use runClient gradle task to verify mixins in dev environment
+            //property("mixin.debug.export", "true")
+            property("mixin.debug.countInjections", "true")
+            property("mixin.debug.verbose", "true")
+            property("cheatutils.strictMixins", "true")
+        }
+    }
 }
 
 dependencies {
@@ -37,21 +49,16 @@ dependencies {
     annotationProcessor "net.fabricmc:sponge-mixin:0.12.5+mixin.0.8.5"
     annotationProcessor "org.ow2.asm:asm:9.6"
     annotationProcessor "org.ow2.asm:asm-tree:9.6"
-    annotationProcessor files(customMixinAnnotationProcessor)
-
-    // Uncomment the following line to enable the deprecated Fabric API modules.
-    // These are included in the Fabric API production distribution and allow you to update your mod to the latest modules at a later more convenient time.
-
-    // modImplementation "net.fabricmc.fabric-api:fabric-api-deprecated:${project.fabric_version}"
+    annotationProcessor files('../mixin-plugin/annotation-processor/build/libs/annotation-processor.jar')
 
     compileOnly("org.jspecify:jspecify:1.0.0")
+    // Minecraft doesn't bring jspecify
+    testCompileOnly("org.jspecify:jspecify:1.0.0")
+    testImplementation "org.junit.jupiter:junit-jupiter:5.11.4"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
 apply from: '../common/web.gradle'
-
-loom {
-    accessWidenerPath = file('src/main/resources/cheatutils.classtweaker')
-}
 
 sourceSets {
     main {
@@ -64,11 +71,63 @@ sourceSets {
             srcDir '../common/resources'
         }
     }
-    test {
+    codegen {
         java {
-            srcDir '../common/test'
+            srcDir '../common/codegen'
         }
     }
+
+    compatStubs {
+        java {
+            srcDir '../common/compat-stubs/java'
+        }
+
+        compileClasspath = configurations.compileClasspath
+    }
+
+    // tests running inside Fabric Loader with mixins applied, see ClientTestEnvironment
+    clientTest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+sourceSets.main.compileClasspath += sourceSets.compatStubs.output
+
+apply from: '../common/gametest.gradle'
+
+loom {
+    runs {
+        clientGameTest {
+            inherit client
+            source sourceSets.gametest
+            runDir = 'build/run/clientGameTest'
+            gameTestProperties.each { key, value -> property(key, value) }
+        }
+    }
+    mods {
+        cheatutils {
+            sourceSet sourceSets.main
+        }
+        cheatutils_gametest {
+            sourceSet sourceSets.gametest
+        }
+    }
+}
+
+registerGameTestRun('runClientGameTest')
+
+configurations {
+    // Loom adds Minecraft to test classpaths only
+    clientTestCompileClasspath.extendsFrom testCompileClasspath
+    clientTestRuntimeClasspath.extendsFrom testRuntimeClasspath
+}
+
+dependencies {
+    clientTestImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
+
+    codegenImplementation "org.ow2.asm:asm:9.6"
+    codegenImplementation "org.ow2.asm:asm-tree:9.6"
 }
 
 processResources {
@@ -78,14 +137,9 @@ processResources {
         expand "version": project.version
     }
 
-    filesMatching("cheatutils.sodium.mixins.json") {
+    filesMatching("cheatutils.*.mixins.json") {
         expand "refmap": "cheatutils-refmap.json"
     }
-}
-
-tasks.withType(JavaCompile).configureEach {
-    // Minecraft 1.18 (1.18-pre2) upwards uses Java 17.
-    it.options.release = 17
 }
 
 java {
@@ -93,39 +147,18 @@ java {
     // if it is present.
     // If you remove this line, sources will not be generated.
     // withSourcesJar()
-}
 
-jar {
-    from("LICENSE") {
-        rename { "${it}_${project.archivesBaseName}"}
-    }
-
-    exclude("net/irisshaders/**")
-    exclude("net/caffeinemc/**")
-    exclude("me/jellysquid/**")
-}
-
-// configure the maven publication
-publishing {
-    publications {
-        mavenJava(MavenPublication) {
-            from components.java
-        }
-    }
-
-    // See https://docs.gradle.org/current/userguide/publishing_maven.html for information on how to set up publishing.
-    repositories {
-        // Add repositories to publish to here.
-        // Notice: This block does NOT have the same function as the block in the top level.
-        // The repositories here will be used for publishing your artifact, not for
-        // retrieving dependencies.
-    }
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
 }
 
 tasks.withType(JavaCompile).configureEach {
+    it.options.encoding = 'UTF-8'
+    it.options.release = 17
     it.options.compilerArgs.add("-parameters")
 }
 
+// a stale annotation processor doesn't know newer injector annotations, and silently omits their refmap entries
 tasks.register('buildMixinAnnotationProcessor', GradleBuild) {
     dir = file('../mixin-plugin/annotation-processor')
     tasks = ['jar']
@@ -139,43 +172,46 @@ tasks.named('compileJava', JavaCompile) {
     ])
 }
 
-tasks.register("scriptingSmokeTest", JavaExec) {
-    group = "verification"
-    description = "Compiles and executes synchronous and asynchronous scripts on the Fabric runtime classpath."
-    dependsOn testClasses
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = "com.zergatul.cheatutils.scripting.ScriptingRuntimeSmokeTest"
+tasks.named('test', Test) {
+    useJUnitPlatform()
 }
 
-tasks.register("httpApiSmokeTest", JavaExec) {
-    group = "verification"
-    description = "Exercises HTTP API routing, status codes, validation, and response handling."
-    dependsOn testClasses
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = "com.zergatul.cheatutils.webui.HttpApiSmokeTest"
+// not part of check: meant for complex scenarios and benchmarks
+tasks.register('clientTest', Test) {
+    description = 'Runs tests inside Fabric Loader with mixins applied, without launching the game.'
+    group = 'verification'
+    testClassesDirs = sourceSets.clientTest.output.classesDirs
+    classpath = sourceSets.clientTest.runtimeClasspath
+    useJUnitPlatform()
+    // test class scanning would load mixin classes directly, Mixin rejects that
+    exclude 'com/zergatul/cheatutils/clienttest/mixins/**'
+
+    // failed cheatutils mixins are fatal, same as in runClient
+    systemProperty 'cheatutils.strictMixins', 'true'
+    // Fabric Loader creates the mods folder when it is missing; this one exists and has no jars
+    systemProperty 'fabric.modsFolder', sourceSets.clientTest.output.resourcesDir.absolutePath
+
+    // benchmarks print timings
+    testLogging.showStandardStreams = true
 }
 
-tasks.register("schematicaFormatSmokeTest", JavaExec) {
-    group = "verification"
-    description = "Exercises Schematica format parsing, export round-trips, and transforms."
-    dependsOn testClasses
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = "com.zergatul.cheatutils.schematics.SchematicaFormatSmokeTest"
-}
-
-tasks.build.doLast {
-    def devJar = file(jar.archiveFile)
-    // assuming loom set path to \fabric\build\devlibs\cheatutils-{version}-dev.jar
-    def finalJar = file(devJar.path.replace("devlibs", "libs").replace("-dev.", "."))
-    def renamedJar = Paths.get(finalJar.parent, "$archives_base_name-$mod_version-fabric-${minecraft_version}.jar").toFile()
-
-    if (finalJar.exists()) {
-        if (renamedJar.exists()) {
-            renamedJar.delete()
-        }
-        finalJar.renameTo(renamedJar)
-    } else {
-        println "Renaming final JAR failed"
-        println "Can't find final JAR at: ${finalJar.path}"
+jar {
+    from("LICENSE") {
+        rename { "${it}_${project.base.archivesName.get()}"}
     }
+}
+
+remapJar {
+    archiveFileName = "$archives_base_name-$mod_version-fabric-${minecraft_version}.jar"
+}
+
+tasks.register('generateMappings', JavaExec) {
+    group = 'codegen'
+    description = 'Creates mappings for Entity classes/interfaces'
+
+    classpath = sourceSets.codegen.runtimeClasspath
+    mainClass = 'com.zergatul.cheatutils.codegen.MappingGenerator'
+
+    def loomExt = project.extensions.getByType(LoomGradleExtensionAPI)
+    args(loomExt.namedMinecraftJars.singleFile.toString(), loomExt.mappingsFile.toString())
 }

@@ -1,62 +1,90 @@
 package com.zergatul.cheatutils.modules.scripting;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.StatusOverlayConfig;
-import com.zergatul.cheatutils.modules.Module;
-import com.zergatul.cheatutils.render.Primitives;
 import com.zergatul.cheatutils.common.events.RenderGuiEvent;
+import com.zergatul.cheatutils.concurrent.ClientThread;
+import com.zergatul.cheatutils.configs.*;
+import com.zergatul.cheatutils.configs.modules.StatusOverlayConfig;
+import com.zergatul.cheatutils.configs.utility.FontConfig;
+import com.zergatul.cheatutils.scripting.ScriptActivation;
+import com.zergatul.cheatutils.scripting.ScriptType;
+import com.zergatul.cheatutils.scripting.workspace.ScriptRef;
+import com.zergatul.cheatutils.font.*;
+import com.zergatul.cheatutils.modules.Module;
+import com.zergatul.cheatutils.ui.*;
+import com.zergatul.cheatutils.web.CodeWebApiBase;
+import com.zergatul.cheatutils.web.WebApiBase;
+import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.network.chat.MutableComponent;
-import org.jspecify.annotations.Nullable;
-import org.lwjgl.opengl.GL11;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 
-public class StatusOverlay implements Module {
+public class StatusOverlay implements Module, FontBackendHolder {
 
-    public static final StatusOverlay instance = new StatusOverlay();
+    public static final StatusOverlay INSTANCE = new StatusOverlay();
 
-    private static final int TranslateZ = 200;
     private static final int DEFAULT_BACKGROUND = 0x90505050;
 
-    private static final Minecraft mc = Minecraft.getInstance();
-
-    private @Nullable Runnable script;
-    private Map<Align, List<AlignedText>> texts = new HashMap<>();
-    private List<FreeText> freeTexts = new ArrayList<>();
+    private final SettingHandle<StatusOverlayConfig> settings = Settings.get(StatusOverlayConfig.class);
+    private final Minecraft mc = Minecraft.getInstance();
+    private final Map<Align, List<AlignedText>> texts = new HashMap<>();
+    private final List<FreeText> freeTexts = new ArrayList<>();
+    private ScriptActivation<Runnable> script; // client thread
     private HorizontalAlign hAlign;
     private VerticalAlign vAlign;
     private int backgroundColor;
 
+    private @Nullable FontConfig appliedFont;
+    private CompletableFuture<FontBackend> fontBackendFuture;
+    private FontRenderer fontRenderer;
+
     private StatusOverlay() {
-        for (Align align: Align.values()) {
+        Events.PostRenderGui.add(this::onPostRenderGui);
+
+        WebApiRegistry.INSTANCE.register(new ConfigWebApi());
+        WebApiRegistry.INSTANCE.register(new CodeWebApi());
+
+        FontBackendHolders.add(this);
+
+        for (Align align : Align.values()) {
             texts.put(align, new ArrayList<>());
         }
-
-        Events.PostRenderGui.add(this::render);
     }
 
-    public void setScript(@Nullable Runnable script) {
-        this.script = script;
+    public SettingHandle<StatusOverlayConfig> getSettings() {
+        return settings;
     }
 
-    public void addText(MutableComponent message) {
+    @Override
+    public boolean uses(FontBackend backend) {
+        return fontRenderer != null && fontRenderer.uses(backend);
+    }
+
+    public void setScript(Runnable script) {
+        ClientThread.assertCurrent();
+        ScriptActivation<Runnable> previous = this.script;
+        if (previous != null) {
+            previous.deactivate();
+        }
+        this.script = script == null ? null : new ScriptActivation<>(new ScriptRef(ScriptType.OVERLAY), script);
+    }
+
+    public void addText(StylizedText message) {
         addText(backgroundColor, message);
     }
 
-    public void addText(int background, MutableComponent message) {
+    public void addText(int background, StylizedText message) {
         texts.get(Align.get(vAlign, hAlign)).add(new AlignedText(background, message));
     }
 
-    public void addFreeText(int x, int y, MutableComponent message) {
+    public void addFreeText(int x, int y, StylizedText message) {
         addFreeText(x, y, backgroundColor, message);
     }
 
-    public void addFreeText(int x, int y, int background, MutableComponent message) {
+    public void addFreeText(int x, int y, int background, StylizedText message) {
         freeTexts.add(new FreeText(x, y, background, message));
     }
 
@@ -72,17 +100,35 @@ public class StatusOverlay implements Module {
         backgroundColor = color;
     }
 
-    private void render(RenderGuiEvent event) {
+    private void onPostRenderGui(RenderGuiEvent event) {
         if (mc.player == null) {
             return;
         }
 
-        StatusOverlayConfig config = ConfigStore.instance.getConfig().statusOverlayConfig;
-        if (!config.enabled || script == null) {
+        StatusOverlayConfig config = settings.get();
+        ScriptActivation<Runnable> script = this.script;
+        if (!config.enabled() || script == null || !script.isActive()) {
             return;
         }
 
-        for (Align align: Align.values()) {
+        if (!config.font().equals(appliedFont)) {
+            appliedFont = config.font();
+            fontBackendFuture = FontLibrary.INSTANCE.createBackend(config.font().asFontParameters());
+            // fontRenderer = null; // more smooth transition, but shows prev font for few frames?
+        }
+
+        if (fontBackendFuture != null) {
+            if (fontBackendFuture.isDone()) {
+                fontRenderer = fontBackendFuture.join().createFontRenderer(config.font().asFontRenderDetails());
+                fontBackendFuture = null;
+            }
+        }
+
+        if (fontRenderer == null) {
+            return;
+        }
+
+        for (Align align : Align.values()) {
             texts.get(align).clear();
         }
 
@@ -91,73 +137,57 @@ public class StatusOverlay implements Module {
         hAlign = HorizontalAlign.RIGHT;
         vAlign = VerticalAlign.BOTTOM;
         backgroundColor = DEFAULT_BACKGROUND;
-        script.run();
+        if (!script.run("overlay rendering", script.program)) {
+            texts.values().forEach(List::clear);
+            freeTexts.clear();
+            return;
+        }
 
-        PoseStack poseStack = event.getGuiGraphics().pose();
-        poseStack.pushPose();
-        poseStack.setIdentity();
-        poseStack.translate(0, 0, TranslateZ);
-        RenderSystem.applyModelViewMatrix();
+        if (texts.values().stream().allMatch(List::isEmpty) && freeTexts.isEmpty()) {
+            return;
+        }
 
-        RenderSystem.disableDepthTest();
-        RenderSystem.disableCull();
-        RenderSystem.enableBlend();
-        RenderSystem.blendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        int scale = (int) mc.getWindow().getGuiScale(); // currently it is always integer
+        int scrWidth = mc.getWindow().getWidth();
+        int scrHeight = mc.getWindow().getHeight();
+        int halfScrWidth = scrWidth / 2;
+        int halfScrHeight = scrHeight / 2;
 
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
+        Matrix4f matrix = new Matrix4f();
+        matrix.ortho(0, scrWidth, scrHeight, 0, -1, 1);
 
-        for (Align align: Align.values()) {
+        RenderingContext context = new RenderingContext(event.graphics(), matrix, halfScrWidth, halfScrHeight, 0);
+
+        for (Align align : Align.values()) {
             List<AlignedText> list = texts.get(align);
             if (list.isEmpty()) {
                 continue;
             }
-            for (int i = 0; i < list.size(); i++) {
-                AlignedText item = list.get(i);
-                int width = mc.font.width(item.component);
-                int x = getLeft(align.hAlign, mc.getWindow().getGuiScaledWidth(), width);
-                int y = getTop(align.vAlign, mc.getWindow().getGuiScaledHeight(), mc.font.lineHeight, i, list.size());
-                Primitives.fill(poseStack, x, y, x + width, y + mc.font.lineHeight, item.background);
-                event.getGuiGraphics().drawString(mc.font, item.component, x, y, 16777215);
+
+            FlexColumnElement flex = new FlexColumnElement().setAlign(align.hAlign);
+            for (AlignedText item : list) {
+                flex.append(new TextElement(fontRenderer, item.text).setBackgroundColor(item.background));
             }
+
+            int x = switch (align.hAlign) {
+                case LEFT -> 2 * scale;
+                case CENTER -> halfScrWidth;
+                case RIGHT -> scrWidth - 2 * scale;
+            };
+            int y = switch (align.vAlign) {
+                case TOP -> 2 * scale;
+                case MIDDLE -> halfScrHeight;
+                case BOTTOM -> scrHeight - 2 * scale;
+            };
+
+            context.render(flex, x, y, align.hAlign, align.vAlign);
         }
 
-        for (FreeText text: freeTexts) {
-            int width = mc.font.width(text.component);
-            Primitives.fill(poseStack, text.x, text.y, text.x + width, text.y + mc.font.lineHeight, text.background);
-            event.getGuiGraphics().drawString(mc.font, text.component, text.x, text.y, 16777215);
+        for (FreeText item : freeTexts) {
+            context.render(
+                    new TextElement(fontRenderer, item.text).setBackgroundColor(item.background),
+                    item.x, item.y, HorizontalAlign.LEFT, VerticalAlign.TOP);
         }
-
-        poseStack.popPose();
-        RenderSystem.applyModelViewMatrix();
-    }
-
-    private int getLeft(HorizontalAlign align, int screenWidth, int textWidth) {
-        return switch (align) {
-            case LEFT -> 2;
-            case CENTER -> (screenWidth - textWidth) / 2;
-            case RIGHT -> screenWidth - 2 - textWidth;
-        };
-    }
-
-    private int getTop(VerticalAlign align, int screenHeight, int textHeight, int index, int count) {
-        return switch (align) {
-            case TOP -> 2 + index * textHeight;
-            case MIDDLE -> (screenHeight - textHeight * count) / 2 + index * textHeight;
-            case BOTTOM -> screenHeight - 2 - textHeight * (count - index);
-        };
-    }
-
-    public enum HorizontalAlign {
-        LEFT,
-        CENTER,
-        RIGHT
-    }
-
-    public enum VerticalAlign {
-        TOP,
-        MIDDLE,
-        BOTTOM
     }
 
     private enum Align {
@@ -200,7 +230,42 @@ public class StatusOverlay implements Module {
         }
     }
 
-    private record AlignedText(int background, MutableComponent component) {}
+    private record AlignedText(int background, StylizedText text) {}
 
-    private record FreeText(int x, int y, int background, MutableComponent component) {}
+    private record FreeText(int x, int y, int background, StylizedText text) {}
+
+    private final class ConfigWebApi extends WebApiBase {
+
+        @Override
+        public String getRoute() {
+            return "status-overlay";
+        }
+
+        @Override
+        public String get() {
+            return gson.toJson(settings.get());
+        }
+
+        @Override
+        public String post(String body) {
+            StatusOverlayConfig.UpdateOptions options = gson.fromJson(body, StatusOverlayConfig.UpdateOptions.class);
+            if (options != null) {
+                settings.update(config -> config.withOptions(options));
+            }
+            return get();
+        }
+    }
+
+    private static final class CodeWebApi extends CodeWebApiBase {
+
+        @Override
+        public String getRoute() {
+            return "status-overlay-code";
+        }
+
+        @Override
+        protected ScriptType getScriptType() {
+            return ScriptType.OVERLAY;
+        }
+    }
 }

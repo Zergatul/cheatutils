@@ -2,6 +2,7 @@ package com.zergatul.cheatutils.utils;
 
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
+import com.zergatul.cheatutils.features.web.CommitsWebApi;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -19,7 +20,7 @@ public class ModMetadata {
     }
 
     public static Map<String, String> getCommits() throws IOException {
-        InputStream stream = ModMetadata.class.getClassLoader().getResourceAsStream("commits.json");
+        InputStream stream = CommitsWebApi.class.getClassLoader().getResourceAsStream("commits.json");
         try (stream) {
             if (stream == null) {
                 return Map.of();
@@ -27,10 +28,7 @@ public class ModMetadata {
 
             byte[] bytes = org.apache.commons.io.IOUtils.toByteArray(stream);
             String json = new String(bytes, StandardCharsets.US_ASCII);
-            Map<String, String> commits = new Gson().fromJson(json, new TypeToken<Map<String, String>>() {}.getType());
-            return commits == null ? Map.of() : commits;
+            return new Gson().fromJson(json, new TypeToken<Map<String, String>>() {}.getType());
         }
     }
-
-    private ModMetadata() {}
 }

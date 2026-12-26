@@ -6,9 +6,11 @@ public enum CompletionItemKind {
     VARIABLE("Variable"),
     KEYWORD("Keyword"),
     FUNCTION("Function"),
+    STRUCT("Struct"),
     CLASS("Class"),
     CONSTANT("Constant"),
-    MODULE("Module");
+    MODULE("Module"),
+    VALUE("Value");
 
     private final String name;
 

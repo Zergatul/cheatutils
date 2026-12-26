@@ -11,13 +11,11 @@ const modules = {
     utility: {}
 };
 
-const module = params => {
+const module = (params) => {
     modules.all.push(params);
 
     params.componentRef = getComponent(`${params.group}/${params.component}`);
-    if (!params.hidden) {
-        modules[params.group][params.component] = params;
-    }
+    modules[params.group][params.component] = params;
 };
 
 // Automation Modules =================
@@ -106,20 +104,48 @@ module({
     path: 'auto-hotbar',
     tags: ['auto', 'hotbar']
 });
+module({
+    group: 'automation',
+    name: 'Auto Tool',
+    component: 'AutoTool',
+    path: 'auto-tool',
+    tags: ['auto', 'tool']
+});
+module({
+    group: 'automation',
+    name: 'Shield Breaker',
+    component: 'AutoStunner',
+    path: 'auto-stunner',
+    tags: ['stun', 'shield', 'break', 'auto']
+});
+module({
+    group: 'automation',
+    name: 'Elytra Bounce',
+    component: 'ElytraBounce',
+    path: 'elytra-bounce',
+    tags: ['elytra', 'bounce', 'fly']
+});
+module({
+    group: 'automation',
+    name: 'Parkour Assist',
+    component: 'ParkourAssist',
+    path: 'parkour-assist',
+    tags: ['parkour', 'parkour', 'jump', 'edge', 'auto']
+});
 
-// ESP Modules ======================
+// ESP modules ======================
 
 module({
     group: 'esp',
     name: 'Block ESP',
-    component: 'BlockESP',
+    component: 'BlockEsp',
     path: 'block-esp',
     tags: ['blocks', 'esp', 'xray']
 });
 module({
     group: 'esp',
     name: 'Entity ESP',
-    component: 'EntityESP',
+    component: 'EntityEsp',
     path: 'entity-esp',
     tags: ['entity', 'entities', 'esp']
 });
@@ -317,13 +343,48 @@ module({
 });
 module({
     group: 'hacks',
+    name: 'Anti Hunger',
+    component: 'AntiHunger',
+    path: 'anti-hunger',
+    tags: ['anti', 'hunger']
+});
+module({
+    group: 'hacks',
+    name: 'Step Up',
+    component: 'StepUp',
+    path: 'step-up',
+    tags: ['step', 'up', 'jump']
+});
+module({
+    group: 'hacks',
     name: 'Aim Assist',
     component: 'AimAssist',
     path: 'aim-assist',
     tags: ['aim', 'bow', 'assist']
 });
+module({
+    group: 'hacks',
+    name: 'Air Place',
+    component: 'AirPlace',
+    path: 'air-place',
+    tags: ['air', 'place', 'airplace', 'scaffold']
+});
+module({
+    group: 'hacks',
+    name: 'Crystal Aura',
+    component: 'CrystalAura',
+    path: 'crystal-aura',
+    tags: ['kill', 'crystal', 'aura', 'auto', 'attack', 'blow', 'explode']
+});
+module({
+    group: 'hacks',
+    name: 'Trident Hack',
+    component: 'TridentHack',
+    path: 'trident-hack',
+    tags: ['trident', 'rip', 'tide', 'riptide']
+});
 
-// Visuals Modules ==========================
+// Visuals Modules ============================
 
 module({
     group: 'visuals',
@@ -362,13 +423,6 @@ module({
 });
 module({
     group: 'visuals',
-    name: 'Death Coordinates',
-    component: 'DeathCoordinates',
-    path: 'death-coordinates',
-    tags: ['death', 'coordinates']
-});
-module({
-    group: 'visuals',
     name: 'No Fog',
     component: 'Fog',
     path: 'no-fog',
@@ -390,13 +444,6 @@ module({
 });
 module({
     group: 'visuals',
-    name: 'Particles',
-    component: 'Particles',
-    path: 'particles',
-    tags: ['particles']
-});
-module({
-    group: 'visuals',
     name: 'Zoom',
     component: 'Zoom',
     path: 'zoom',
@@ -407,7 +454,7 @@ module({
     name: 'Performance',
     component: 'Performance',
     path: 'performance',
-    tags: ['performance']
+    tags: ['performance', 'fps']
 });
 module({
     group: 'visuals',
@@ -437,13 +484,34 @@ module({
     path: 'fake-weather',
     tags: ['fake', 'weather']
 });
+module({
+    group: 'visuals',
+    name: 'Logout Spots',
+    component: 'LogoutSpots',
+    path: 'logout-spots',
+    tags: ['logout', 'spots']
+});
+module({
+    group: 'visuals',
+    name: 'Block Entity',
+    component: 'BlockEntityDistance',
+    path: 'block-entity',
+    tags: ['block', 'entity', 'chest', 'render']
+});
+module({
+    group: 'visuals',
+    name: 'Hands View',
+    component: 'HandsView',
+    path: 'hands-view',
+    tags: ['hands', 'view', 'render']
+});
 
-// Scripting Modules ==========================
+// Scripting Modules ======================
 
 module({
     group: 'scripting',
     name: 'Key Bindings',
-    component: 'KeyBindingScripts',
+    component: 'KeyBindings',
     path: 'key-bindings',
     tags: ['key', 'bindings', 'scripting']
 });
@@ -505,6 +573,13 @@ module({
 });
 module({
     group: 'scripting',
+    name: 'MCP Server',
+    component: 'McpServer',
+    path: 'mcp-server',
+    tags: ['script', 'mcp', 'llm', 'ai', 'vibe', 'coding']
+});
+module({
+    group: 'scripting',
     name: 'LLM Guide.md',
     component: 'LLM-Guide',
     tags: ['llm', 'guide', 'docs', 'documentation'],
@@ -530,14 +605,16 @@ module({
     tags: ['scripting', 'language', 'docs', 'documentation'],
     externalLink: true,
     onClick() {
-        const fallback = 'https://github.com/Zergatul/java-scripting-language/blob/master/README.md';
+        const fallback = 'https://github.com/Zergatul/java-scripting-language';
         http.get('/api/commits').then(commits => {
             if (commits['java-scripting-language']) {
                 window.open(`https://github.com/Zergatul/java-scripting-language/blob/${commits['java-scripting-language']}/README.md`, '_blank');
             } else {
                 window.open(fallback, '_blank');
             }
-        }).catch(() => window.open(fallback, '_blank'));
+        }).catch(() => {
+            window.open(fallback, '_blank');
+        });
     }
 });
 module({
@@ -551,14 +628,14 @@ module({
     }
 });
 
-// Utility Modules ==========================
+// Utility Modules =================
 
 module({
     group: 'utility',
     name: 'Core Config',
     component: 'Core',
     path: 'core',
-    tags: ['core', 'port', 'advanced', 'scripting']
+    tags: ['core', 'web', 'http', 'server', 'port', 'advanced', 'scripting']
 });
 module({
     group: 'utility',
@@ -566,6 +643,13 @@ module({
     component: 'Profiles',
     path: 'profiles',
     tags: ['profiles']
+});
+module({
+    group: 'utility',
+    name: 'Privacy',
+    component: 'Privacy',
+    path: 'privacy',
+    tags: ['privacy', 'exploit', 'sign', 'fingerprint']
 });
 module({
     group: 'utility',
@@ -601,6 +685,14 @@ module({
     component: 'WorldDownload',
     path: 'world-download',
     tags: ['world', 'download']
+});
+module({
+    group: 'utility',
+    name: 'Reset',
+    component: 'Reset',
+    path: 'reset',
+    tags: ['reset', 'config'],
+    dangerous: true
 });
 module({
     group: 'utility',

@@ -1,7 +1,5 @@
 package com.zergatul.cheatutils.collections;
 
-import java.nio.ByteBuffer;
-
 public class FloatList {
 
     private float[] array;
@@ -19,20 +17,21 @@ public class FloatList {
         if (size == array.length) {
             increaseCapacity();
         }
+
         array[size++] = value;
+    }
+
+    public float get(int index) {
+        return array[index];
     }
 
     public int size() {
         return size;
     }
 
-    public void clear() {
-        size = 0;
-    }
-
-    public void writeTo(ByteBuffer buffer) {
-        for (int i = 0; i < size; i++) {
-            buffer.putFloat(array[i]);
+    public void truncate(int size) {
+        if (size < this.size) {
+            this.size = size;
         }
     }
 

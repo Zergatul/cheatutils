@@ -1,15 +1,12 @@
-import * as http from '/http.js'
-
 export function createComponent(template) {
-    return {
-        template,
+    const args = {
+        template: template,
         created() {
             this.load();
         },
         data() {
             return {
                 loaded: false,
-                loading: false,
                 profiles: null,
                 selectedProfile: null,
                 newProfile: '',
@@ -18,70 +15,75 @@ export function createComponent(template) {
         },
         methods: {
             change() {
-                this.loading = true;
-                http.post('/api/profiles', {
-                    command: 'change',
-                    name: this.selectedProfile
-                }).catch(error => {
-                    alert(error.response);
-                }).finally(() => {
-                    this.loading = false;
+                fetch('/api/profiles', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        command: 'change',
+                        name: this.selectedProfile
+                    })
                 });
             },
             createCopy() {
-                this.create('copy');
+                fetch('/api/profiles', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        command: 'copy',
+                        name: this.newProfile
+                    })
+                }).then(() => {
+                    this.load();
+                });
             },
             createNew() {
-                this.create('new');
-            },
-            create(command) {
-                this.loading = true;
-                http.post('/api/profiles', {
-                    command,
-                    name: this.newProfile
+                fetch('/api/profiles', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        command: 'new',
+                        name: this.newProfile
+                    })
                 }).then(() => {
-                    this.newProfile = '';
-                    this.validate();
-                    return this.load();
-                }).catch(error => {
-                    alert(error.response);
-                }).finally(() => {
-                    this.loading = false;
+                    this.load();
                 });
             },
             remove() {
-                this.loading = true;
-                http.delete('/api/profiles/' + encodeURIComponent(this.selectedProfile)).then(() => {
-                    return this.load();
-                }).catch(error => {
-                    alert(error.response);
-                }).finally(() => {
-                    this.loading = false;
+                fetch('/api/profiles/' + encodeURIComponent(this.selectedProfile), {
+                    method: 'DELETE'
+                }).then(() => {
+                    this.load();
                 });
             },
             load() {
-                this.loaded = false;
-                return Promise.all([
-                    http.get('/api/profiles/current'),
-                    http.get('/api/profiles/list')
-                ]).then(([current, profiles]) => {
-                    this.selectedProfile = current;
-                    this.profiles = profiles;
-                    this.loaded = true;
-                    this.validate();
-                }).catch(error => {
-                    alert(error.response);
+                fetch('/api/profiles/current').then(async response => {
+                    this.selectedProfile = await response.json();
+                    this.setLoaded();
+                });
+                fetch('/api/profiles/list').then(async response => {
+                    this.profiles = await response.json();
+                    this.setLoaded();
                 });
             },
+            setLoaded() {
+                this.loaded = this.selectedProfile != null && this.profiles != null;
+            },
             validate() {
-                if (!this.newProfile || (this.profiles && this.profiles.includes(this.newProfile))) {
+                if (this.newProfile.length == 0) {
                     this.isValidName = false;
                     return;
                 }
 
                 const invalidChars = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
-                this.isValidName = ![...this.newProfile].some(character => invalidChars.includes(character));
+                for (let ch1 of this.newProfile) {
+                    for (let ch2 of invalidChars) {
+                        if (ch1 == ch2) {
+                            this.isValidName = false;
+                            return;
+                        }
+                    }
+                }
+
+                this.isValidName = true;
             }
         }
     };
+    return args;
 }

@@ -1,154 +1,254 @@
 # CheatUtils LLM Guide
+## How to generate correct, safe, and performant scripts
+This document describes how scripts are executed, what rules must be respected,
+and how to write scripts that will actually work in-game.
 
-## How to generate correct, safe, and performant scripts for Minecraft 1.20.1
+This file is intended primarily for LLM-assisted scripting.
+Detailed API and type definitions are provided separately in `cheatutils-api.txt`.
 
-This document describes the scripting model in this CheatUtils version. Detailed,
-generated API and type definitions are available separately in
-`cheatutils-api.txt`. Use that file as the authoritative inventory: newer
-CheatUtils versions contain script types and methods that are intentionally not
-present here.
+## 1. Execution model (very important)
+Main thread
+- All scripts run on the Minecraft client main thread
+- There is no parallel execution
+- Blocking the script blocks the game
 
-## 1. Execution model
+Because of this:
+- Avoid heavy computation in per-frame / per-tick scripts
+- Avoid heavy loops that are not normal for Minecraft. Examples:
+    - it is ok to iterate over all entities every frame, inside Status Overlay script, since Minecraft itself does this a lot
+    - it is not ok to iterate over all entities from Entity ESP script, since this may cause O(n^2) complexity
 
-- Scripts and their callbacks run on the Minecraft client thread.
-- Blocking a script blocks the game.
-- Avoid heavy computation in per-frame and per-tick scripts.
-- Do not use long loops without an asynchronous delay and a clear stop condition.
-
-## 2. Supported script types
-
-Always identify the target script type before generating code. Each type has a
-fixed signature and a restricted set of APIs.
+## 2. Script types and how they execute
+Each script has a fixed signature, execution frequency, and API restrictions.
+Always identify the script type first and follow its rules.
 
 ### Key Bindings
+- Runs when the user presses the assigned key
+- Allows `await` directly in the main script body
+- Intended for active actions and automation
+- Safe place for sequences like: wait → click → wait → interact → wait
 
-- Runs when the user presses its assigned key.
-- Allows `await` directly in the main script body.
-- Intended for actions, module changes, and asynchronous sequences.
-
-Use case: macros, automation flows, and delayed interactions.
+Use case: macros, automation flows, container logic.
 
 ### Status Overlay
+- Runs every frame
+- Used only to collect and display text
+- Readonly only — no actions, no state changes, no network calls
+- Must be fast and allocation-light
 
-- Runs every frame while the overlay is enabled.
-- Uses the `overlay` API to collect and display text.
-- Exposes readonly and overlay-specific methods, not action methods.
-- Must stay fast and allocation-light.
-
-Use case: F3-like counters and status indicators.
+Use case: F3-like overlays, counters, status indicators.
 
 ### Block Automation
+- Runs every tick for many blocks
+- Script body is called once per block in range
+- Extremely performance-sensitive
 
-- Receives the current block coordinates as `int x`, `int y`, and `int z`.
-- Runs every tick for many blocks in the configured range.
-- Uses `game.blocks` to inspect the block and `blockAutomation` to request an
-  action at the current coordinates.
-- Is extremely performance-sensitive; do not rescan the world or allocate large
-  collections in the callback.
+Rules:
+- Never allocate large arrays
+- Never scan the world
+- Only react to the current block
+- Use `blockAutomation.*` methods for actions
+- Assume this runs hundreds or thousands of times per second
 
-Use case: farming, placing, breaking, and block interaction rules.
+Use case: farming, placing, breaking, block interaction logic.
 
 ### Villager Roller
+- Runs when a new enchanted book trade appears
+- Script is invoked per trade
+- You must explicitly stop the module when done
 
-- Runs when a new enchanted-book trade appears.
-- Uses `villagerRoller` to inspect the current trade.
-- Must call `villagerRoller.stop()` when the desired trade is found.
+Use case: rolling trades until conditions are met.
 
 ### Events Scripting
+- Script runs once
+- Used to attach event handlers
+- When the script is saved again: all old handlers are automatically detached
 
-- Runs once to register callbacks through the `events` API.
-- Saving the script removes the old callbacks before registering the new ones.
-- This version currently supports `onHandleKeys`, in-world `onTickEnd`, and
-  `onMenuTickEnd`. Do not invent newer event methods.
-- Put recurring logic in callbacks rather than in the main body.
+Rules:
+- Do not perform logic in the main body
+- Put logic inside event callbacks
+- Avoid heavy work in high-frequency events (ticks, packets)
 
-Block ESP, Entity ESP, Kill Aura, and Hitbox Size scripting are not part of this
-version. Their module settings still exist, but scripts for them must not be
-generated.
+Use case: reacting to chat, players, packets, ticks, or filtering module target candidates.
 
-## 3. Async and await
+Kill Aura target filters are registered with `events.modules.killAura.addTargetFilter(id => ...)`.
+Return true to allow a candidate or false to reject it. Multiple filters combine with AND.
+Configured priorities, range, and angle checks still apply. Keep predicates fast and synchronous.
+Filters are inactive while Events Scripting is disabled.
 
-- `await` is allowed directly in the main body only for Key Binding scripts.
-- Async functions can be declared by other script types and called from their
-  synchronous callbacks.
-- Use `delay.clientTicks(...)` when a delay should continue across logout,
-  world unload, or dimension changes.
-- Use `delay.inGameTicks(...)` when the delay belongs to the current loaded
-  world; it fails if that world unloads.
-- Closing the Minecraft client cancels pending script executions and delays.
+### Block ESP
+- Runs every frame for every ESP-highlighted block
+- Used only to enable/disable visual elements
 
-Example:
+Rules:
+- No actions
+- No world modification
+- Only control tracer / outline / overlay visibility
 
-```csharp
+### Entity ESP
+- Runs every frame for each relevant entity
+- Used to customize ESP visuals per entity
+
+Rules:
+- No actions
+- No movement or interaction
+- Only visual decisions
+
+## 3. Async / await rules
+Where `await` is allowed:
+- Allowed directly in main script body ONLY for Key Bindings
+- In all other script types: the main body must be synchronous
+
+Async functions and methods:
+- You may always declare `async` functions
+- You may always `await` inside async functions
+- This applies to all script types
+
+Example pattern:
+```ts
 async void doWork() {
-    await delay.clientTicks(20);
-    debug.write("One second later at normal tick rate");
+    await delay.ticks(20);
+    // ...
 }
 
-doWork();
+doWork(); // called from synchronous script body
 ```
 
-## 4. API visibility
+## 4. API visibility and restrictions
+A lot of API methods are annotated with `@ApiVisibility`.
 
-Methods annotated with `@ApiVisibility` are available only to matching script
-types. Common categories include `ACTION`, `UPDATE`, `OVERLAY`,
-`BLOCK_AUTOMATION`, `VILLAGER_ROLLER`, `LOGGING`, and `EVENTS`.
+Typical values:
+- `ACTION` — sends packets, interacts with the world
+- `UPDATE` — toggles module state or configuration
+- `OVERLAY` — overlay-only rendering
+- `BLOCK_AUTOMATION` — safe only in Block Automation scripts
+- `EVENTS`, `LOGGING`, `VILLAGER_ROLLER`, etc.
 
-If a method is not allowed for the selected script type, the script will not
-compile. Consult the script-type header and method annotations in
-`cheatutils-api.txt`; do not work around the restriction through another API.
+Rules:
+- Never call APIs that are not allowed for the current script type
+- If a script violates visibility rules it will simply not compile
+
+Some APIs required "Advanced Scripting" to be enabled from UI.
+These APIs are considered dangerous, and this was done prevent unexpirienced user to copy-paste script from the internet and get hacked.
+`OsApi` allows to start processes, `HttpApi` allows to send HTTP requests to external parties.
+Using Java Interop also requires "Advanced Scripting" for obvious reasons.
 
 ## 5. Error model
+Exceptions:
+- Any uncaught exception in a script disables that script and shows a notification inside the game and on the Web UI
+- Full exception details are available from the Web UI or Minecraft logs
+- A failed configured script is re-enabled after it is successfully compiled and saved
+- Scripts are assumed to be written by advanced users
 
-- Compilation errors are reported by the editor and prevent the invalid program
-  from replacing the last valid interactive program.
-- Uncaught runtime exceptions deliberately propagate and crash the client so a
-  broken script cannot fail silently.
-- Generated source names and script frames are retained in the stack trace.
+Because of this:
+- Always validate inputs
+- Always check indices
+- Always guard against null-like conditions
+- Prefer early returns over risky access
 
-Validate indexes, identifiers, ranges, and state before performing an action.
-Prefer early returns over risky access.
+Example:
+```ts
+if (id <= 0) return;
+if (!containers.isValidSlotIndex(slot)) return;
+```
 
-## 6. State shared between scripts
+## 6. State sharing between scripts
+Scripts are isolated.
+The only supported way to share state between scripts is:
+- `variables` API
 
-Script programs are isolated. Use the `variables` API for simple flags, counters,
-and coordination between scripts. Do not depend on globals from another script
-or on static initialization order.
+Use it for:
+- flags
+- counters
+- simple coordination between scripts
 
-## 7. API values and unavailable game state
+Do not rely on globals or static initialization order.
 
-CheatUtils APIs generally return safe empty/default values when the world,
-player, entity, item, or requested data is unavailable. They do not use `null`
-as a normal scripting result. Exact sentinel behavior varies by method, so use
-the generated API descriptions and validate semantic conditions such as slot
-indexes, entity ids, enabled state, and empty item stacks.
+## 7. API safety and default values
+CheatUtils APIs are designed to be null-safe and beginner-friendly.
 
-## 8. Java interop and Minecraft 1.20.1
+General guarantees:
+- API methods perform internal validation
+- API methods should not throw exceptions under normal usage
+- No API method ever returns null
+- No API method expects null as an argument
 
-Java type usage requires Advanced Scripting in Core Config. Prefer CheatUtils
-APIs because Minecraft 1.20.1 runtime names and internals differ between loaders
-and are less stable with other mods. Only use Java interop when the generated
-CheatUtils API cannot express the required behavior.
+Default return values
+- When data is unavailable or invalid:
+- Methods returning string → return empty string ("")
+- Methods returning objects → return a valid default instance
+- Methods returning collections → return empty collections
+- Methods returning numbers:
+    - return zero if parameters/state was correct, but something was missing
+    - return `int.MIN_VALUE` or `NaN` is parameters/state was invalid
 
-## 9. Recommended defaults
+Example:
+```ts
+ItemStack stack = inventory.getHotbarItem(-100);
+// Safe: returns empty ItemStack, never null
 
-Generated scripts should include:
+int count1 = game.entities.getCount("net.minecraft.BlackHoleEntity");
+// Safe: returns int.MIN_VALUE since such class doesn't exist
 
-- early guards;
-- a clear stop condition for loops and automation;
-- short comments for non-obvious constants;
-- useful diagnostics through `debug.write(...)` when appropriate;
-- a delay in every asynchronous loop.
+int count2 = game.entities.getCount("net.minecraft.world.entity.monster.Slime");
+// Safe: calculates slimes around the player, or returns 0 if no world is loaded
+```
 
-Avoid infinite loops, silent failures, heavy per-frame work, newer-version APIs,
-and Java interop unless explicitly requested.
+Even if:
+- an index is invalid
+- no world is loaded
+- player entity does not exist
 
-## 10. Final checklist
+…the method still returns a safe default.
 
-- The script type and its callback signature are correct.
-- Every API/method exists in `cheatutils-api.txt` and is visible to that type.
-- Direct `await` is used only where allowed.
-- Per-frame/per-block/per-tick logic is bounded and lightweight.
-- Indexes and identifiers are validated.
-- Loops and automation have a safe stop condition.
-- No scripting surface intentionally deferred from this 1.20.1 version is used.
+What NOT to do
+
+Do not generate:
+- `if (value != null)` checks for API return values
+- defensive null guards around API calls
+- null arguments passed into API methods
+
+Such checks are unnecessary and should be avoided.
+
+What you SHOULD validate
+
+You should still validate:
+- numeric ranges (slot indexes, entity ids)
+- semantic correctness (e.g. `id > 0`)
+- logical conditions (e.g. `isEnabled()`, `hasItemAtSlot()`)
+
+## 8. Java interop and obfuscation (temporary)
+Current situation (Minecraft 1.20.1)
+- Fabric runtime uses obfuscated names of classes, methods and fields
+- Forge runtime uses obfuscated names of methods and fields
+- Java interop code may differ between loaders
+
+This is temporary:
+- CheatUtils targets a single version
+- Future Minecraft versions (26.1+) remove obfuscation
+
+Guidelines:
+- Avoid Java interop unless necessary
+- Prefer CheatUtils APIs over raw Java access
+- Expect this section to be removed in future versions
+
+## 9. Recommended defaults for generated scripts
+When generating a script, prefer to include:
+- Early guards
+- Safe exit conditions
+- Logging via `debug.write` or `ui.systemMessage`
+- A clear stop condition for loops or automation
+
+Avoid:
+- Infinite loops without delays
+- Silent failures
+- Hard-coded magic numbers without comments
+
+## 10. Final checklist for LLM-generated scripts
+Before returning a script, ensure:
+- Script type is identified and correct
+- API visibility rules are respected
+- No forbidden `await` usage
+- No heavy logic in per-frame/per-tick contexts
+- All risky accesses are guarded
+- Script can be safely stopped or disabled

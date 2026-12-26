@@ -1,7 +1,8 @@
 package com.zergatul.cheatutils.mixins.common;
 
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.EntityEspConfig;
+import com.zergatul.cheatutils.configs.modules.EntityEspEntry;
+import com.zergatul.cheatutils.modules.esp.EspGlobal;
+import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -22,11 +23,15 @@ public abstract class MixinEntityRenderer {
         if (!this.shouldShowName(entity)) {
             return false;
         }
-        for (EntityEspConfig entityConfig : ConfigStore.instance.getConfig().entities.configs) {
-            if (entityConfig.enabled && entityConfig.drawTitles && entityConfig.isValidEntity(entity)) {
-                return false;
+
+        if (EntityEsp.INSTANCE.isEnabled() && EspGlobal.enabled) {
+            for (EntityEspEntry entityConfig : EntityEsp.INSTANCE.getSettings().get().entries()) {
+                if (entityConfig.enabled() && entityConfig.drawTitles() && entityConfig.isValidEntity(entity)) {
+                    return false;
+                }
             }
         }
+
         return true;
     }
 }

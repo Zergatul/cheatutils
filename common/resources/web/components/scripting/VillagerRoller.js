@@ -4,14 +4,17 @@ import { components } from '../../components.js'
 
 const modes = {
     SCRIPT: 'SCRIPT',
-    REFS: 'REFS'
+    REFS: 'REFS',
+    SETTINGS: 'SETTINGS'
 };
 
 export function createComponent(template) {
     const args = {
-        template,
+        template: template,
         created() {
-            this.refresh();
+            this.refresh().then(() => {
+                this.code = this.config.code || '';
+            });
         },
         data() {
             return {
@@ -28,11 +31,13 @@ export function createComponent(template) {
             isRefsMode() {
                 return this.mode == modes.REFS;
             },
+            isSettingsMode() {
+                return this.mode == modes.SETTINGS;
+            },
             refresh() {
                 return http.get('/api/villager-roller').then(response => {
                     this.config = response;
-                    this.code = response.code ?? '';
-                }, this.handleError);
+                });
             },
             save() {
                 handleCodeSave('/api/villager-roller-code', this.code);
@@ -40,26 +45,39 @@ export function createComponent(template) {
             showApiRef() {
                 if (this.isRefsMode()) {
                     this.mode = modes.SCRIPT;
-                } else if (this.refs) {
-                    this.mode = modes.REFS;
                 } else {
-                    http.get('/api/scripts-doc/VILLAGER_ROLLER').then(response => {
+                    if (this.refs) {
                         this.mode = modes.REFS;
-                        this.refs = response;
-                    }, this.handleError);
+                    } else {
+                        http.get('/api/scripts-doc/VILLAGER_ROLLER').then(response => {
+                            this.mode = modes.REFS;
+                            this.refs = response;
+                        });
+                    }
                 }
             },
+            showSettings() {
+                if (this.mode == modes.SETTINGS) {
+                    this.mode = modes.SCRIPT;
+                } else {
+                    this.mode = modes.SETTINGS;
+                }
+                
+            },
             start() {
-                http.post('/api/villager-roller-status', { start: true }).catch(this.handleError);
+                http.post('/api/villager-roller-status', { start: true });
             },
             stop() {
-                http.post('/api/villager-roller-status', { stop: true }).catch(this.handleError);
+                http.post('/api/villager-roller-status', { stop: true });
             },
-            handleError(error) {
-                alert(error.response);
+            update() {
+                http.post('/api/villager-roller', this.config).then(response => {
+                    this.config = response;
+                });
             }
         }
     };
     components.add(args, 'ScriptEditor');
+    components.add(args, 'InteractionEditor');
     return args;
 }

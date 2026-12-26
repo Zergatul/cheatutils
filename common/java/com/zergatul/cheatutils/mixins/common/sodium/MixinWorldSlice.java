@@ -1,9 +1,8 @@
 package com.zergatul.cheatutils.mixins.common.sodium;
 
-import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.extensions.SodiumWorldSliceExtension;
-import com.zergatul.cheatutils.modules.automation.Schematica;
-import com.zergatul.cheatutils.schematics.SchematicaSectionCopy;
+import com.zergatul.cheatutils.modules.automation.schematica.Schematica;
+import com.zergatul.cheatutils.modules.automation.schematica.render.SchematicaSectionCopy;
 import me.jellysquid.mods.sodium.client.world.WorldSlice;
 import me.jellysquid.mods.sodium.client.world.cloned.ClonedChunkSectionCache;
 import net.minecraft.core.SectionPos;
@@ -64,7 +63,7 @@ public abstract class MixinWorldSlice implements SodiumWorldSliceExtension {
             SectionPos pos,
             ClonedChunkSectionCache cache
     ) {
-        Schematica schematica = Schematica.instance;
+        Schematica schematica = Schematica.INSTANCE;
         return section.hasOnlyAir() && (!schematica.isBlockRenderingEnabled() || !schematica.hasBlocksAtSection(pos.asLong()));
     }
 
@@ -72,7 +71,7 @@ public abstract class MixinWorldSlice implements SodiumWorldSliceExtension {
     private void onCopyData(CallbackInfo info) {
         this.clearSchematicaData_CU();
 
-        Schematica schematica = Schematica.instance;
+        Schematica schematica = Schematica.INSTANCE;
         if (!schematica.isBlockRenderingEnabled()) {
             return;
         }
@@ -109,7 +108,7 @@ public abstract class MixinWorldSlice implements SodiumWorldSliceExtension {
 
         this.schematicaSections_CU = sections;
         this.schematicaSectionArrayLength_CU = sectionArrayLength;
-        this.schematicaShadeBlocks_CU = ConfigStore.instance.getConfig().schematicaConfig.shadeBlocks;
+        this.schematicaShadeBlocks_CU = Schematica.INSTANCE.getSettings().get().shadeBlocks();
     }
 
     @Inject(

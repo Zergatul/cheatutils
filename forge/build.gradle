@@ -33,8 +33,15 @@ minecraft {
     runs {
         client {
             workingDirectory project.file('run')
-            arg "-mixin.config=cheatutils.mixins.json"
+            arg "-mixin.config=cheatutils.common.mixins.json"
             arg "-mixin.config=cheatutils.sodium.mixins.json"
+            arg "-mixin.config=cheatutils.iris.mixins.json"
+            arg "-mixin.config=cheatutils.forge.mixins.json"
+
+            // use runClient gradle task to verify mixins in dev environment
+            property 'mixin.debug.countInjections', 'true'
+            property 'mixin.debug.verbose', 'true'
+            property 'cheatutils.strictMixins', 'true'
 
             // Recommended logging data for a userdev environment
             // The markers can be added/remove as needed separated by commas.
@@ -50,6 +57,12 @@ minecraft {
 
             // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
             property 'forge.enabledGameTestNamespaces', 'cheatutils'
+
+            mods {
+                cheatutils {
+                    source sourceSets.main
+                }
+            }
         }
     }
 }
@@ -67,17 +80,38 @@ sourceSets {
             srcDir '../common/resources'
         }
     }
+
+    compatStubs {
+        java {
+            srcDir '../common/compat-stubs/java'
+        }
+
+        compileClasspath = configurations.compileClasspath
+    }
 }
 
-repositories {
-    // Put repositories for dependencies here
-    // ForgeGradle automatically adds the Forge maven and Maven Central for you
+sourceSets.main.compileClasspath += sourceSets.compatStubs.output
 
-    // If you have mod jar dependencies in ./libs, you can declare them as a repository like so:
-    // flatDir {
-    //     dir 'libs'
-    // }
+apply from: '../common/gametest.gradle'
+
+minecraft {
+    runs {
+        clientGameTest {
+            parent minecraft.runs.client
+            workingDirectory gameTestRunDirectory.get().asFile
+            arg "-mixin.config=cheatutils.gametest.mixins.json"
+            gameTestProperties.each { key, value -> property key, value }
+
+            mods {
+                cheatutils_gametest {
+                    source sourceSets.gametest
+                }
+            }
+        }
+    }
 }
+
+registerGameTestRun('runClientGameTest')
 
 dependencies {
     // Specify the version of Minecraft to use. If this is any group other than 'net.minecraft', it is assumed
@@ -117,7 +151,7 @@ def replaceProperties = [
         forge_version: forge_version, forge_version_range: forge_version_range,
         loader_version_range: loader_version_range,
         mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: modVersion,
-        mod_authors: mod_authors
+        mod_authors: mod_authors, mod_description: mod_description
 ]
 processResources {
     inputs.properties replaceProperties
@@ -127,7 +161,7 @@ processResources {
         expand replaceProperties
     }
 
-    filesMatching("cheatutils.sodium.mixins.json") {
+    filesMatching("cheatutils.*.mixins.json") {
         expand "refmap": "cheatutils.mixins-refmap.json"
     }
 }
@@ -144,13 +178,9 @@ jar {
                 "Implementation-Title"    : project.name,
                 "Implementation-Version"  : project.jar.archiveVersion,
                 "Implementation-Vendor"   : mod_authors,
-                "MixinConfigs"            : "cheatutils.mixins.json,cheatutils.sodium.mixins.json"
+                "MixinConfigs"            : "cheatutils.common.mixins.json,cheatutils.sodium.mixins.json,cheatutils.iris.mixins.json,cheatutils.forge.mixins.json"
         ])
     }
-
-    exclude("net/irisshaders/**")
-    exclude("net/caffeinemc/**")
-    exclude("me/jellysquid/**")
 }
 
 // Example configuration to allow publishing using the maven-publish plugin
@@ -178,4 +208,4 @@ tasks.named('compileJava', JavaCompile) {
             '-processor',
             'com.zergatul.mixin.AnnotationProcessor,org.spongepowered.tools.obfuscation.MixinObfuscationProcessorInjection,org.spongepowered.tools.obfuscation.MixinObfuscationProcessorTargets'
     ])
-}
+}

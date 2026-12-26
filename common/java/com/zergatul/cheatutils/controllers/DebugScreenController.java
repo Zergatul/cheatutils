@@ -1,8 +1,7 @@
 package com.zergatul.cheatutils.controllers;
 
-import com.zergatul.cheatutils.concurrent.ProfilerSingleThreadExecutor;
 import com.zergatul.cheatutils.modules.esp.FreeCam;
-import net.minecraft.client.Minecraft;
+import com.zergatul.cheatutils.concurrent.ProfilerSingleThreadExecutor;
 
 import java.text.DecimalFormat;
 import java.util.List;
@@ -11,7 +10,6 @@ public class DebugScreenController {
 
     public static final DebugScreenController instance = new DebugScreenController();
 
-    private final Minecraft mc = Minecraft.getInstance();
     private final DecimalFormat format = new DecimalFormat("0.00");
 
     private DebugScreenController() {
@@ -19,21 +17,21 @@ public class DebugScreenController {
     }
 
     public void onGetGameInformation(List<String> list) {
+        ProfilerSingleThreadExecutor executor = BlockEventsProcessor.INSTANCE.getExecutor();
+
         list.add("");
         list.add("Cheat Utils");
-        list.add("Loaded chunks: " + ChunkController.instance.getLoadedChunksCount());
-        ProfilerSingleThreadExecutor executor = BlockEventsProcessor.instance.getExecutor();
-        list.add(String.format("CheatUtils BlockEvents thread: queue size=%s; successful=%d; failed=%d; rejected=%d; busy=%s;",
+        list.add(String.format("BlockEvents thread: queue size=%s; successful=%d; failed=%d; rejected=%d; busy=%s;",
                 executor.getQueueSize(),
                 executor.getSuccessful(),
                 executor.getFailed(),
                 executor.getRejected(),
                 format.format(executor.getBusyPercentage()) + "%"));
 
-        FreeCam.instance.onRenderDebugScreenLeft(list);
+        FreeCam.INSTANCE.onRenderDebugScreenLeft(list);
     }
 
     public void onGetSystemInformation(List<String> list) {
-        FreeCam.instance.onDebugScreenGetSystemInformation(list);
+        FreeCam.INSTANCE.onDebugScreenGetSystemInformation(list);
     }
 }

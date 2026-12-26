@@ -1,16 +1,21 @@
 package com.zergatul.cheatutils.modules.automation;
 
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.configs.AutoBucketConfig;
-import com.zergatul.cheatutils.configs.ConfigStore;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.Settings;
+import com.zergatul.cheatutils.configs.modules.AutoBucketConfig;
 import com.zergatul.cheatutils.modules.Module;
+import com.zergatul.cheatutils.modules.hacks.fly.FlyHack;
 import com.zergatul.cheatutils.utils.Rotation;
 import com.zergatul.cheatutils.utils.RotationUtils;
 import com.zergatul.cheatutils.utils.VoxelShapeUtils;
 import com.zergatul.cheatutils.common.events.BlockUpdateEvent;
+import com.zergatul.cheatutils.web.WebApiRegistry;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityDimensions;
@@ -19,6 +24,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -26,6 +32,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -34,15 +41,16 @@ import java.util.Set;
 
 public class AutoBucket implements Module {
 
-    public static final AutoBucket instance = new AutoBucket();
+    public static final AutoBucket INSTANCE = new AutoBucket();
 
+    private final SettingHandle<AutoBucketConfig> settings = Settings.get(AutoBucketConfig.class);
     private final Minecraft mc = Minecraft.getInstance();
-    private final NoFallMethod[] methods = new NoFallMethod[] {
+    private final NoFallMethod[] methods = new NoFallMethod[] { // sorted by fall damage multiplier, best first
             new WaterBucketMethod(),
             new PowderSnowMethod(),
             new SlimeBlockMethod(),
-            new HoneyBlockMethod(),
             new CobwebBlockMethod(),
+            new HoneyBlockMethod(),
             new HayBlockMethod(),
     };
     private NoFallMethod currentMethod;
@@ -51,20 +59,26 @@ public class AutoBucket implements Module {
     private BlockPos itemAppliedRealPos;
 
     private AutoBucket() {
-        Events.ClientTickEnd.add(this::onClientTickEnd);
-        Events.BlockUpdated.add(this::onBlockUpdated);
+        Events.InGameTickEnd.add(this::onClientTickEnd);
+        Events.RawBlockUpdated.add(this::onBlockUpdated);
+
+        WebApiRegistry.INSTANCE.register("auto-bucket", settings, AutoBucketConfig.class);
+    }
+
+    public SettingHandle<AutoBucketConfig> getSettings() {
+        return settings;
     }
 
     private void onClientTickEnd() {
         if (mc.player == null || mc.level == null) {
             return;
         }
-        AutoBucketConfig config = ConfigStore.instance.getConfig().autoBucketConfig;
-        if (!config.enabled) {
+        AutoBucketConfig config = settings.get();
+        if (!config.enabled()) {
             return;
         }
 
-        if (ConfigStore.instance.getConfig().flyHackConfig.enabled) {
+        if (FlyHack.INSTANCE.getSettings().get().enabled()) {
             return;
         }
 
@@ -74,28 +88,28 @@ public class AutoBucket implements Module {
         }
 
         Vec3 speed = mc.player.getDeltaMovement();
-        if (speed.y > -config.speedThreshold / 20) {
+        if (speed.y > -config.speedThreshold() / 20) {
             tryPickUp(config);
             return;
         }
 
-        BlockPos collisionPos = predictCollisionBlockPos();
-        if (collisionPos == null) {
+        Landing landing = predictLanding();
+        if (landing == null) {
             return;
         }
 
-        NoFallMethod method = chooseMethod(mc.level, config);
+        NoFallMethod method = chooseMethod(mc.level, config, landing.fallDamageMultiplier());
         if (method == null) {
             return;
         }
 
-        BlockPos appliedPos = method.tryApply(mc, collisionPos, config);
+        BlockPos appliedPos = method.tryApply(mc, landing.pos(), config);
         if (appliedPos == null) {
             return;
         }
 
         currentMethod = method;
-        itemAppliedTime = System.nanoTime();
+        itemAppliedTime = Util.getNanos();
         itemAppliedPos = appliedPos;
         itemAppliedRealPos = null;
     }
@@ -103,7 +117,7 @@ public class AutoBucket implements Module {
     private void onBlockUpdated(BlockUpdateEvent event) {
         if (currentMethod != null && itemAppliedRealPos == null) {
             // wait not more than 3 sec
-            if (System.nanoTime() - itemAppliedTime > 3000000000L) {
+            if (Util.getNanos() - itemAppliedTime > 3000000000L) {
                 resetState();
                 return;
             }
@@ -119,11 +133,14 @@ public class AutoBucket implements Module {
         }
     }
 
-    private NoFallMethod chooseMethod(ClientLevel level, AutoBucketConfig config) {
+    private NoFallMethod chooseMethod(ClientLevel level, AutoBucketConfig config, float landingMultiplier) {
         assert mc.player != null;
 
         Inventory inventory = mc.player.getInventory();
         for (NoFallMethod method : methods) {
+            if (getFallDamageMultiplier(method.getBlock()) >= landingMultiplier) {
+                continue; // not better than the block we are going to land on
+            }
             for (int i = 0; i < 9; i++) {
                 if (method.isEnabled(config) && method.match(inventory.getItem(i)) && method.checkLevel(level)) {
                     inventory.selected = i;
@@ -135,23 +152,22 @@ public class AutoBucket implements Module {
         return null;
     }
 
-    private boolean isOkToFallOn(BlockState state) {
-        if (state.getBlock() == Blocks.SLIME_BLOCK) {
-            return true;
+    /**
+     * Part of the fall damage player receives when landing on the block.
+     * Values are from {@code Block.fallOn} overrides, or 0 if block resets fall distance.
+     */
+    private static float getFallDamageMultiplier(Block block) {
+        if (block == Blocks.WATER || block == Blocks.POWDER_SNOW || block == Blocks.COBWEB || block == Blocks.SLIME_BLOCK) {
+            return 0;
         }
-        if (state.getBlock() == Blocks.COBWEB) {
-            return true;
+        if (block == Blocks.HONEY_BLOCK || block == Blocks.HAY_BLOCK) {
+            return 0.2f;
         }
-        if (state.getBlock() == Blocks.WATER) {
-            return true;
-        }
-        if (state.getBlock() == Blocks.POWDER_SNOW) {
-            return true;
-        }
-        return false;
+        return 1;
     }
 
-    private BlockPos predictCollisionBlockPos() {
+    /** Returns null if player is not going to land soon, or if there will be no fall damage */
+    private @Nullable Landing predictLanding() {
         assert mc.level != null;
         assert mc.player != null;
 
@@ -165,13 +181,29 @@ public class AutoBucket implements Module {
         double px = mc.player.getX();
         double px1 = px - hw;
         double px2 = px + hw;
-        double py = mc.player.getY() - 0.2; // from entity.getOnPosLegacy
+        double legacyOffset = 0.2; // from entity.getOnPosLegacy
+        double py = mc.player.getY() - legacyOffset;
         double pz = mc.player.getZ();
         double pz1 = pz - hw;
         double pz2 = pz + hw;
         Set<BlockPos> checked = new HashSet<>();
         List<Long> covered = new ArrayList<>(); // covered XZ by negate fall dmg block
         EntityDimensions dimensions = mc.player.getDimensions(mc.player.getPose());
+
+        // player can already be inside of the block which resets fall distance
+        int feetY = Mth.floor(mc.player.getY());
+        for (int x : new int[] { Mth.floor(px1 + 1e-4), Mth.floor(px2 - 1e-4) }) {
+            for (int z : new int[] { Mth.floor(pz1 + 1e-4), Mth.floor(pz2 - 1e-4) }) {
+                BlockPos pos = new BlockPos(x, feetY, z);
+                BlockState state = mc.level.getBlockState(pos);
+                if (state.is(Blocks.POWDER_SNOW) && !pos.equals(mc.player.blockPosition())) {
+                    continue; // touching it is not enough, center of the player should be inside
+                }
+                if (getFallDamageMultiplier(state.getBlock()) == 0 && state.getCollisionShape(mc.level, pos).isEmpty()) {
+                    return null;
+                }
+            }
+        }
 
         for (int i = 0; i < steps; i++) {
             px += speedPerStep.x;
@@ -194,6 +226,7 @@ public class AutoBucket implements Module {
                     new BlockPos(bx2, by, bz2),
                     new BlockPos(bx2, by, bz1)
             };
+            Landing landing = null; // on a block which reduces fall damage
             for (BlockPos pos : positions) {
                 if (!checked.contains(pos)) {
                     checked.add(pos);
@@ -202,19 +235,35 @@ public class AutoBucket implements Module {
                         continue;
                     }
                     BlockState state = mc.level.getBlockState(pos);
-                    if (isOkToFallOn(state)) {
-                        covered.add(coveredXZ);
-                        continue;
-                    }
+                    float damageMultiplier = getFallDamageMultiplier(state.getBlock());
 
                     // TODO: check if it already waterlogged?
                     VoxelShape shape = state.getCollisionShape(mc.level, pos);
-                    if (!shape.isEmpty()) {
-                        if (VoxelShapeUtils.intersects(pos, shape, dimensions.makeBoundingBox(px, py, pz))) {
-                            return pos;
+                    if (shape.isEmpty()) {
+                        if (damageMultiplier == 0) {
+                            covered.add(coveredXZ);
                         }
+                        continue;
+                    }
+
+                    if (!VoxelShapeUtils.intersects(pos, shape, dimensions.makeBoundingBox(px, py, pz))) {
+                        checked.remove(pos); // player can reach it on the next steps, for example if block is not full height
+                        continue;
+                    }
+                    if (damageMultiplier == 1) {
+                        return new Landing(pos, damageMultiplier);
+                    }
+
+                    // such block helps only if player lands on top of it, not when player falls along its side
+                    double feet = py - speedPerStep.y + legacyOffset; // before this step
+                    boolean fromTop = feet >= pos.getY() + shape.max(Direction.Axis.Y);
+                    if (fromTop && (landing == null || damageMultiplier > landing.fallDamageMultiplier())) {
+                        landing = new Landing(pos, damageMultiplier);
                     }
                 }
+            }
+            if (landing != null) {
+                return landing.fallDamageMultiplier() == 0 ? null : landing;
             }
         }
 
@@ -229,17 +278,17 @@ public class AutoBucket implements Module {
             return;
         }
 
-        if (!config.autoPickUp) {
+        if (!config.autoPickUp()) {
             resetState();
             return;
         }
 
         if (itemAppliedRealPos != null) {
             // not more than 4 sec
-            if (System.nanoTime() - itemAppliedTime < 4000000000L) {
+            if (Util.getNanos() - itemAppliedTime < 4000000000L) {
                 Vec3 blockCenter = Vec3.atCenterOf(itemAppliedRealPos);
                 double d2 = mc.player.getPosition(1).distanceToSqr(blockCenter);
-                if (d2 < config.reachDistance * config.reachDistance) {
+                if (d2 < config.reachDistance() * config.reachDistance()) {
                     if (currentMethod.tryPickUp(mc, blockCenter, config)) {
                         resetState();
                     }
@@ -258,10 +307,13 @@ public class AutoBucket implements Module {
     }
 
     private long toLong(BlockPos pos) {
-        return ((long)pos.getX() << 32) | pos.getZ();
+        return ((long) pos.getX() << 32) | (pos.getZ() & 0xFFFFFFFFL);
     }
 
+    private record Landing(BlockPos pos, float fallDamageMultiplier) {}
+
     private interface NoFallMethod {
+        Block getBlock();
         boolean isEnabled(AutoBucketConfig config);
         boolean match(ItemStack stack);
         boolean checkLevel(Level level);
@@ -273,8 +325,13 @@ public class AutoBucket implements Module {
     private static class WaterBucketMethod implements NoFallMethod {
 
         @Override
+        public Block getBlock() {
+            return Blocks.WATER;
+        }
+
+        @Override
         public boolean isEnabled(AutoBucketConfig config) {
-            return config.useWaterBucket;
+            return config.useWaterBucket();
         }
 
         @Override
@@ -303,7 +360,7 @@ public class AutoBucket implements Module {
             mc.player.setXRot(rotation.xRot());
             mc.player.setYRot(rotation.yRot());
 
-            HitResult result = mc.player.pick(config.reachDistance, 1, true);
+            HitResult result = mc.player.pick(config.reachDistance(), 1, true);
             BlockPos appliedAtPos;
             if (result instanceof BlockHitResult blockHitResult && result.getType() != HitResult.Type.MISS) {
                 mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
@@ -348,8 +405,13 @@ public class AutoBucket implements Module {
     private static class PowderSnowMethod implements NoFallMethod {
 
         @Override
+        public Block getBlock() {
+            return Blocks.POWDER_SNOW;
+        }
+
+        @Override
         public boolean isEnabled(AutoBucketConfig config) {
-            return config.usePowderSnowBucket;
+            return config.usePowderSnowBucket();
         }
 
         @Override
@@ -378,7 +440,7 @@ public class AutoBucket implements Module {
             mc.player.setXRot(rotation.xRot());
             mc.player.setYRot(rotation.yRot());
 
-            HitResult result = mc.player.pick(config.reachDistance, 1, true);
+            HitResult result = mc.player.pick(config.reachDistance(), 1, true);
             BlockPos appliedAtPos;
             if (result instanceof BlockHitResult blockHitResult && result.getType() != HitResult.Type.MISS) {
                 mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, blockHitResult);
@@ -421,6 +483,11 @@ public class AutoBucket implements Module {
         protected abstract BlockItem getItem();
 
         @Override
+        public Block getBlock() {
+            return getItem().getBlock();
+        }
+
+        @Override
         public boolean match(ItemStack stack) {
             return stack.is(getItem());
         }
@@ -446,7 +513,7 @@ public class AutoBucket implements Module {
             mc.player.setXRot(rotation.xRot());
             mc.player.setYRot(rotation.yRot());
 
-            HitResult result = mc.player.pick(config.reachDistance, 1, true);
+            HitResult result = mc.player.pick(config.reachDistance(), 1, true);
             BlockPos appliedAtPos;
             if (result instanceof BlockHitResult blockHitResult && result.getType() != HitResult.Type.MISS) {
                 mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, blockHitResult);
@@ -463,7 +530,7 @@ public class AutoBucket implements Module {
 
         @Override
         public boolean blockUpdateMatch(BlockState state) {
-            return state.is(getItem().getBlock());
+            return state.is(getBlock());
         }
 
         @Override
@@ -488,7 +555,7 @@ public class AutoBucket implements Module {
 
         @Override
         public boolean isEnabled(AutoBucketConfig config) {
-            return config.useSlimeBlock;
+            return config.useSlimeBlock();
         }
 
         @Override
@@ -501,7 +568,7 @@ public class AutoBucket implements Module {
 
         @Override
         public boolean isEnabled(AutoBucketConfig config) {
-            return config.useHoneyBlock;
+            return config.useHoneyBlock();
         }
 
         @Override
@@ -514,7 +581,7 @@ public class AutoBucket implements Module {
 
         @Override
         public boolean isEnabled(AutoBucketConfig config) {
-            return config.useCobweb;
+            return config.useCobweb();
         }
 
         @Override
@@ -527,7 +594,7 @@ public class AutoBucket implements Module {
 
         @Override
         public boolean isEnabled(AutoBucketConfig config) {
-            return config.useHayBale;
+            return config.useHayBale();
         }
 
         @Override

@@ -1,21 +1,24 @@
 package com.zergatul.cheatutils.modules.esp;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.*;
-import com.mojang.datafixers.util.Pair;
 import com.zergatul.cheatutils.Constants;
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.LightLevelConfig;
-import com.zergatul.cheatutils.controllers.ChunkController;
+import com.zergatul.cheatutils.concurrent.ClientTickEndExecutor;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.Settings;
+import com.zergatul.cheatutils.configs.modules.LightLevelConfig;
+import com.zergatul.cheatutils.controllers.BlockEventsProcessor;
 import com.zergatul.cheatutils.modules.Module;
+import com.zergatul.cheatutils.modules.utilities.RenderUtilities;
+import com.zergatul.cheatutils.render.GroupLineRenderer;
+import com.zergatul.cheatutils.render.MainFrameBuffer;
+import com.zergatul.cheatutils.render.Texture3dRenderer;
 import com.zergatul.cheatutils.utils.Dimension;
 import com.zergatul.cheatutils.common.events.BlockUpdateEvent;
 import com.zergatul.cheatutils.common.events.RenderWorldLastEvent;
+import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -32,88 +35,103 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.opengl.GL11;
 
 import java.util.*;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 
 public class LightLevel implements Module {
 
-    public static final LightLevel instance = new LightLevel();
+    public static final LightLevel INSTANCE = new LightLevel();
 
+    private final SettingHandle<LightLevelConfig> settings = Settings.get(LightLevelConfig.class);
     private final Minecraft mc = Minecraft.getInstance();
-    private final ResourceLocation[] textures = new ResourceLocation[16];
+    private final ResourceLocation texture = new ResourceLocation(Constants.MOD_ID, "textures/light-level.png");
+    private final TextureLocation[] numbers = new TextureLocation[16];
     private final HashMap<ChunkPos, HashSet<BlockPos>> chunks = new HashMap<>();
     private final List<BlockPos> listForRendering = new ArrayList<>();
-    private boolean active = false;
-    private VertexBuffer vertexBuffer;
-    private final Map<Direction, Pair<float[], float[]>> rotations = Map.ofEntries(
-            Map.entry(Direction.NORTH, new Pair<>(
-                    new float[] { 0, 0, 1, 1 },
-                    new float[] { 0, 1, 1, 0 })),
-            Map.entry(Direction.SOUTH, new Pair<>(
-                    new float[] { 1, 1, 0, 0 },
-                    new float[] { 1, 0, 0, 1 })),
-            Map.entry(Direction.EAST, new Pair<>(
-                    new float[] { 0, 1, 1, 0 },
-                    new float[] { 1, 1, 0, 0 })),
-            Map.entry(Direction.WEST, new Pair<>(
-                    new float[] { 1, 0, 0, 1 },
-                    new float[] { 0, 0, 1, 1 })));
+    private final Map<Direction, RotationIndexes> rotations = Map.ofEntries(
+            Map.entry(Direction.NORTH, new RotationIndexes(
+                    new int[] { 0, 0, 1, 1 },
+                    new int[] { 0, 1, 1, 0 })),
+            Map.entry(Direction.SOUTH, new RotationIndexes(
+                    new int[] { 1, 1, 0, 0 },
+                    new int[] { 1, 0, 0, 1 })),
+            Map.entry(Direction.EAST, new RotationIndexes(
+                    new int[] { 0, 1, 1, 0 },
+                    new int[] { 1, 1, 0, 0 })),
+            Map.entry(Direction.WEST, new RotationIndexes(
+                    new int[] { 1, 0, 0, 1 },
+                    new int[] { 0, 0, 1, 1 })));
+
 
     private LightLevel() {
+        Events.AfterRenderWorld.add(this::render);
+        Events.RawChunkLoaded.add(this::onChunkLoaded);
+        Events.RawChunkUnloaded.add(this::onChunkUnLoaded);
+        Events.RawBlockUpdated.add(this::onBlockChanged);
+        settings.onChanged(this::onConfigChanged);
+
+        WebApiRegistry.INSTANCE.register("light-level", settings, LightLevelConfig.class);
+
         for (int i = 0; i < 16; i++) {
-            textures[i] = new ResourceLocation(Constants.MOD_ID, "textures/light-level-" + i + ".png");
+            float x1 = 0.25f * (i % 4);
+            float y1 = 0.25f * (i >> 2);
+            float x2 = x1 + 0.25f;
+            float y2 = y1 + 0.25f;
+            numbers[i] = new TextureLocation(new float[] { x1, x2 }, new float[] { y1, y2 });
         }
-
-        RenderSystem.recordRenderCall(() -> vertexBuffer = new VertexBuffer(VertexBuffer.Usage.DYNAMIC));
-
-        Events.RenderWorldLast.add(this::render);
-        Events.SmartChunkLoaded.add(this::onChunkLoaded);
-        Events.SmartChunkUnloaded.add(this::onChunkUnLoaded);
-        Events.BlockUpdated.add(this::onBlockChanged);
-        Events.Close.add(this::close);
     }
 
-    public void onChanged() {
-        boolean value = ConfigStore.instance.getConfig().lightLevelConfig.enabled;
-        if (active != value) {
-            active = value;
-            if (active) {
-                for (Pair<Dimension, LevelChunk> pair : ChunkController.instance.getLoadedChunks()) {
-                    onChunkLoaded(pair.getSecond());
+    public SettingHandle<LightLevelConfig> getSettings() {
+        return settings;
+    }
+
+    private void onConfigChanged(LightLevelConfig prev, LightLevelConfig curr) {
+        ClientTickEndExecutor.INSTANCE.execute(() -> {
+            if (prev.enabled() != curr.enabled()) {
+                if (curr.enabled()) {
+                    AtomicReferenceArray<LevelChunk> chunks = BlockEventsProcessor.INSTANCE.getRawChunks();
+                    for (int i = 0; i < chunks.length(); i++) {
+                        LevelChunk chunk = chunks.get(i);
+                        if (chunk != null) {
+                            onChunkLoaded(chunk);
+                        }
+                    }
+                } else {
+                    chunks.clear();
                 }
             }
-        }
+        });
     }
 
     private void render(RenderWorldLastEvent event) {
-        LightLevelConfig config = ConfigStore.instance.getConfig().lightLevelConfig;
-        if (!config.enabled) {
+        assert mc.level != null;
+        assert mc.player != null;
+
+        LightLevelConfig config = settings.get();
+        if (!config.enabled() || !EspGlobal.enabled) {
             return;
         }
 
         Camera camera = mc.gameRenderer.getMainCamera();
         Vec3 view = camera.getPosition();
 
-        RenderSystem.enableDepthTest();
-        RenderSystem.enableCull();
-        RenderSystem.enableBlend();
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-
         Direction direction = Direction.fromYRot(camera.getYRot());
-        Pair<float[], float[]> texRot = rotations.get(direction);
-        float[] u = texRot.getFirst();
-        float[] v = texRot.getSecond();
+        RotationIndexes rot = rotations.get(direction);
 
-        double maxDistance2 = config.maxDistance * config.maxDistance;
-        double xc = config.useFreeCamPosition ? view.x : mc.player.getX();
-        double yc = config.useFreeCamPosition ? view.y : mc.player.getY();
-        double zc = config.useFreeCamPosition ? view.z : mc.player.getZ();
+        double maxDistance2 = config.maxDistance() * config.maxDistance();
+        double xc = config.useFreeCamPosition() ? view.x : mc.player.getX();
+        double yc = config.useFreeCamPosition() ? view.y : mc.player.getY();
+        double zc = config.useFreeCamPosition() ? view.z : mc.player.getZ();
+
+        MainFrameBuffer.bind();
+
+        Texture3dRenderer renderer1 = RenderUtilities.INSTANCE.getTexture3dRenderer();
+        renderer1.begin();
 
         List<BlockPos> listTracers = new ArrayList<>();
-        for (BlockPos pos: getBlockForRendering()) {
+        for (BlockPos pos : getBlockForRendering()) {
             double dx = xc - pos.getX();
             double dy = yc - pos.getY();
             double dz = zc - pos.getZ();
@@ -124,72 +142,54 @@ public class LightLevel implements Module {
             if (blockLight == 0) {
                 listTracers.add(pos);
             }
-            if (config.showLightLevelValue) {
-                RenderSystem.setShaderTexture(0, textures[blockLight]);
+            if (config.showLightLevelValue()) {
                 float y = (float)(pos.getY() + 0.05 - view.y);
                 float x1 = (float)(pos.getX() + 0.05 - view.x);
                 float z1 = (float)(pos.getZ() + 0.05 - view.z);
                 float x2 = x1 + 0.9f;
                 float z2 = z1 + 0.9f;
-                BufferBuilder bufferBuilder = Tesselator.getInstance().getBuilder();
-                bufferBuilder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-                bufferBuilder.vertex(x1, y, z1).uv(u[0], v[0]).endVertex();
-                bufferBuilder.vertex(x1, y, z2).uv(u[1], v[1]).endVertex();
-                bufferBuilder.vertex(x2, y, z2).uv(u[2], v[2]).endVertex();
-                bufferBuilder.vertex(x2, y, z1).uv(u[3], v[3]).endVertex();
 
-                vertexBuffer.bind();
-                vertexBuffer.upload(bufferBuilder.end());
-                vertexBuffer.drawWithShader(event.getMatrixStack().last().pose(), event.getProjectionMatrix(), GameRenderer.getPositionTexShader());
-                VertexBuffer.unbind();
+                TextureLocation location = numbers[blockLight];
+                renderer1.quad(
+                        x1, y, z1, location.x[rot.u[0]], location.y[rot.v[0]],
+                        x1, y, z2, location.x[rot.u[1]], location.y[rot.v[1]],
+                        x2, y, z2, location.x[rot.u[2]], location.y[rot.v[2]],
+                        x2, y, z1, location.x[rot.u[3]], location.y[rot.v[3]]);
             }
         }
+
+        int textureId = mc.getTextureManager().getTexture(texture).getId();
+        renderer1.end(event.getMvp(), textureId);
 
         Vec3 tracerCenter = event.getTracerCenter();
         double tracerX = tracerCenter.x;
         double tracerY = tracerCenter.y;
         double tracerZ = tracerCenter.z;
 
-        BufferBuilder buffer = Tesselator.getInstance().getBuilder();
-        buffer.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+        GroupLineRenderer renderer = RenderUtilities.INSTANCE.getGroupLineRenderer();
+        renderer.begin(event);
 
         for (BlockPos pos: listTracers) {
-            double y = pos.getY() + 0.05 - view.y;
-            if (config.showTracers) {
-                buffer.vertex(tracerX - view.x, tracerY - view.y, tracerZ - view.z).color(1f, 1f, 1f, 0.5f).endVertex();
-                buffer.vertex(pos.getX() + 0.5 - view.x, y, pos.getZ() + 0.5 - view.z).color(1f, 1f, 1f, 0.5f).endVertex();
+            double y = pos.getY() + 0.05;
+            if (config.showTracers()) {
+                renderer.line(
+                        tracerX, tracerY, tracerZ,
+                        pos.getX() + 0.5, y, pos.getZ() + 0.5);
             }
 
-            if (config.showLocations) {
-                double x1 = pos.getX() + 0.05 - view.x;
-                double z1 = pos.getZ() + 0.05 - view.z;
+            if (config.showLocations()) {
+                double x1 = pos.getX() + 0.05;
+                double z1 = pos.getZ() + 0.05;
                 double x2 = x1 + 0.9;
                 double z2 = z1 + 0.9;
-                buffer.vertex(x1, y, z1).color(1f, 1f, 1f, 0.5f).endVertex();
-                buffer.vertex(x1, y, z2).color(1f, 1f, 1f, 0.5f).endVertex();
-                buffer.vertex(x1, y, z2).color(1f, 1f, 1f, 0.5f).endVertex();
-                buffer.vertex(x2, y, z2).color(1f, 1f, 1f, 0.5f).endVertex();
-                buffer.vertex(x2, y, z2).color(1f, 1f, 1f, 0.5f).endVertex();
-                buffer.vertex(x2, y, z1).color(1f, 1f, 1f, 0.5f).endVertex();
-                buffer.vertex(x2, y, z1).color(1f, 1f, 1f, 0.5f).endVertex();
-                buffer.vertex(x1, y, z1).color(1f, 1f, 1f, 0.5f).endVertex();
+                renderer.line(x1, y, z1, x1, y, z2);
+                renderer.line(x1, y, z2, x2, y, z2);
+                renderer.line(x2, y, z2, x2, y, z1);
+                renderer.line(x2, y, z1, x1, y, z1);
             }
         }
 
-        RenderSystem.disableCull();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableDepthTest();
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-
-        vertexBuffer.bind();
-        vertexBuffer.upload(buffer.end());
-        vertexBuffer.drawWithShader(event.getMatrixStack().last().pose(), event.getProjectionMatrix(), GameRenderer.getPositionColorShader());
-        VertexBuffer.unbind();
-
-        RenderSystem.disableBlend();
-        RenderSystem.enableCull();
-        RenderSystem.enableDepthTest();
+        renderer.end(1f, 1f, 1f, 0.5f);
     }
 
     public List<BlockPos> getBlockForRendering() {
@@ -205,9 +205,10 @@ public class LightLevel implements Module {
     }
 
     private void onChunkLoaded(LevelChunk chunk) {
-        if (!active) {
+        if (!settings.get().enabled()) {
             return;
         }
+
         Dimension dimension = Dimension.get((ClientLevel) chunk.getLevel());
         ChunkPos chunkPos = chunk.getPos();
         HashSet<BlockPos> set;
@@ -237,18 +238,20 @@ public class LightLevel implements Module {
     }
 
     private void onChunkUnLoaded(ChunkAccess chunk) {
-        if (!active) {
+        if (!settings.get().enabled()) {
             return;
         }
+
         synchronized (chunks) {
             chunks.remove(chunk.getPos());
         }
     }
 
     private void onBlockChanged(BlockUpdateEvent event) {
-        if (!active) {
+        if (!settings.get().enabled()) {
             return;
         }
+
         LevelChunk chunk = event.chunk();
         HashSet<BlockPos> set;
         synchronized (chunks) {
@@ -265,9 +268,8 @@ public class LightLevel implements Module {
             set.remove(pos);
             set.remove(above);
             set.remove(below);
-            set.remove(below2);
+            // checkBlock adds position above
             checkBlock(chunk, pos, set);
-            checkBlock(chunk, above, set);
             checkBlock(chunk, below, set);
             checkBlock(chunk, below2, set);
         }
@@ -297,6 +299,8 @@ public class LightLevel implements Module {
     }
 
     private boolean canSpawnOn(BlockState state, BlockPos pos) {
+        assert mc.level != null;
+
         if (state.getBlock() instanceof SlabBlock) {
             return state.getValue(SlabBlock.TYPE) != SlabType.BOTTOM;
         }
@@ -316,15 +320,7 @@ public class LightLevel implements Module {
         return state.isSolid() && state.isCollisionShapeFullBlock(mc.level, pos);
     }
 
-    private void close() {
-        active = false;
-        synchronized (chunks) {
-            chunks.clear();
-        }
-        listForRendering.clear();
-        if (vertexBuffer != null) {
-            vertexBuffer.close();
-            vertexBuffer = null;
-        }
-    }
+    private record TextureLocation(float[] x, float[] y) {}
+
+    private record RotationIndexes(int[] u, int[] v) {}
 }

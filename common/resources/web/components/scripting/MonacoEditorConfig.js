@@ -3,7 +3,7 @@ import * as http from '/http.js'
 
 export function createComponent(template) {
     const args = {
-        template,
+        template: template,
         created() {
             http.get('/api/monaco-editor-settings').then(response => {
                 this.config = response;

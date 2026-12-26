@@ -1,39 +1,36 @@
 package com.zergatul.cheatutils.modules.esp;
 
 import com.google.common.collect.Lists;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.*;
 import com.mojang.datafixers.util.Pair;
 import com.zergatul.cheatutils.collections.LinesIterable;
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.ProjectilePathConfig;
-import com.zergatul.cheatutils.modules.utilities.RenderUtilities;
-import com.zergatul.cheatutils.render.DebugLinesLineRenderer;
-import com.zergatul.cheatutils.render.LineRenderer;
-import com.zergatul.cheatutils.render.Primitives;
-import com.zergatul.cheatutils.utils.FreeCamPath;
-import com.zergatul.cheatutils.utils.SharedVertexBuffer;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.Settings;
+import com.zergatul.cheatutils.configs.modules.ProjectilePathConfig;
+import com.zergatul.cheatutils.mixins.common.accessors.CrossbowItemAccessor;
 import com.zergatul.cheatutils.common.events.RenderWorldLastEvent;
+import com.zergatul.cheatutils.modules.utilities.RenderUtilities;
+import com.zergatul.cheatutils.render.LineRenderer;
+import com.zergatul.cheatutils.utils.ServerBehavior;
+import com.zergatul.cheatutils.web.WebApiRegistry;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.*;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.opengl.GL11;
 
-import java.awt.*;
 import java.util.*;
 import java.util.List;
 
 public class ProjectilePath {
 
-    public static final ProjectilePath instance = new ProjectilePath();
+    public static final ProjectilePath INSTANCE = new ProjectilePath();
 
+    private final SettingHandle<ProjectilePathConfig> settings = Settings.get(ProjectilePathConfig.class);
     private final Minecraft mc = Minecraft.getInstance();
     private final List<ThrowableItemEntry> entries = Lists.newArrayList(
             new EnderPearlEntry(),
@@ -49,7 +46,13 @@ public class ProjectilePath {
     // TODO: highlight block?
 
     private ProjectilePath() {
-        Events.RenderWorldLast.add(this::render);
+        Events.AfterRenderWorld.add(this::render);
+
+        WebApiRegistry.INSTANCE.register("projectile-path", settings, ProjectilePathConfig.class);
+    }
+
+    public SettingHandle<ProjectilePathConfig> getSettings() {
+        return settings;
     }
 
     private void render(RenderWorldLastEvent event) {
@@ -62,8 +65,13 @@ public class ProjectilePath {
         }
 
         ProjectilePathConfig config = getConfig();
-        if (config.showTraces) {
-            long time = System.nanoTime();
+        if (!config.enabled()) {
+            traces.clear();
+            return;
+        }
+
+        if (config.showTraces()) {
+            long time = Util.getNanos();
             for (Entity entity : mc.level.entitiesForRendering()) {
                 if (entity instanceof Projectile) {
                     if (!traces.containsKey(entity.getId())) {
@@ -72,7 +80,7 @@ public class ProjectilePath {
 
                     LinkedList<TraceRecord> list = traces.get(entity.getId());
                     Vec3 position = entity.getPosition(event.getTickDelta());
-                    if (list.size() == 0) {
+                    if (list.isEmpty()) {
                         list.addFirst(new TraceRecord(position, time));
                     } else {
                         TraceRecord first = list.getFirst();
@@ -90,17 +98,17 @@ public class ProjectilePath {
             while (iterator.hasNext()) {
                 Map.Entry<Integer, LinkedList<TraceRecord>> entry = iterator.next();
                 LinkedList<TraceRecord> list = entry.getValue();
-                while (list.size() > 0 && list.getLast().time + config.tracesDuration * 1000000000L < time) {
+                while (!list.isEmpty() && list.getLast().time + config.tracesDuration() * 1000000000L < time) {
                     list.removeLast();
                 }
-                if (list.size() == 0) {
+                if (list.isEmpty()) {
                     iterator.remove();
                 }
             }
 
             // rendering
 
-            LineRenderer renderer = new DebugLinesLineRenderer();
+            LineRenderer renderer = RenderUtilities.INSTANCE.getLineRenderer();
             renderer.begin(event, true);
 
             for (List<TraceRecord> list : traces.values()) {
@@ -111,10 +119,10 @@ public class ProjectilePath {
                 for (Pair<TraceRecord, TraceRecord> pair : new LinesIterable<>(list)) {
                     TraceRecord r1 = pair.getFirst();
                     TraceRecord r2 = pair.getSecond();
-                    long remain1 = r1.time + config.tracesDuration * 1000000000L - time;
-                    float alpha1 = Math.min(1f, remain1 / 1e9f / config.fadeDuration);
-                    long remain2 = r2.time + config.tracesDuration * 1000000000L - time;
-                    float alpha2 = Math.min(1f, remain2 / 1e9f / config.fadeDuration);
+                    long remain1 = r1.time + config.tracesDuration() * 1000000000L - time;
+                    float alpha1 = Math.min(1f, remain1 / 1e9f / config.fadeDuration());
+                    long remain2 = r2.time + config.tracesDuration() * 1000000000L - time;
+                    float alpha2 = Math.min(1f, remain2 / 1e9f / config.fadeDuration());
                     renderer.line(
                             r1.position.x, r1.position.y, r1.position.z,
                             0.5f, 1f, 0.5f, alpha1,
@@ -160,13 +168,10 @@ public class ProjectilePath {
         float speedX = -Mth.sin(yRot * ((float)Math.PI / 180F)) * Mth.cos(xRot * ((float)Math.PI / 180F));
         float speedY = -Mth.sin((xRot + entry.getXRotDelta()) * ((float)Math.PI / 180F));
         float speedZ = Mth.cos(yRot * ((float)Math.PI / 180F)) * Mth.cos(xRot * ((float)Math.PI / 180F));
-        Vec3 movement = new Vec3(speedX, speedY, speedZ).normalize().scale(entry.getSpeed());
-
-        Vec3 playerSpeed = mc.player.getDeltaMovement();
-        if (mc.player.onGround()) {
-            playerSpeed = playerSpeed.subtract(0, playerSpeed.y, 0);
-        }
-        movement = movement.add(playerSpeed);
+        Vec3 movement = new Vec3(speedX, speedY, speedZ)
+                .normalize()
+                .scale(entry.getSpeed())
+                .add(ServerBehavior.predictPlayerKnownMovement());
 
         /*final double deviationBase = 0.0172275D;
         double dev = deviationBase * entry.getDeviation();
@@ -183,7 +188,7 @@ public class ProjectilePath {
         /*Vec3 vec = mc.player.getDeltaMovement();
         movement = movement.add(vec.x, mc.player.isOnGround() ? 0.0D : vec.y, vec.z);*/
 
-        LineRenderer renderer = RenderUtilities.instance.getLineRenderer();
+        LineRenderer renderer = RenderUtilities.INSTANCE.getLineRenderer();
         renderer.begin(event, true);
 
         List<Vec3> mainPath = calculatePath(entry, from, movement, shift);
@@ -198,7 +203,7 @@ public class ProjectilePath {
     }
 
     private ProjectilePathConfig getConfig() {
-        return ConfigStore.instance.getConfig().projectilePathConfig;
+        return settings.get();
     }
 
     private List<Vec3> calculatePath(ThrowableItemEntry entry, Vec3 from, Vec3 speed, Vec3 shift) {
@@ -296,7 +301,7 @@ public class ProjectilePath {
 
         @Override
         public boolean shouldDraw() {
-            return getConfig().enderPearls && super.shouldDraw();
+            return getConfig().enderPearls() && super.shouldDraw();
         }
     }
 
@@ -308,7 +313,7 @@ public class ProjectilePath {
 
         @Override
         public boolean shouldDraw() {
-            return getConfig().snowballs && super.shouldDraw();
+            return getConfig().snowballs() && super.shouldDraw();
         }
     }
 
@@ -320,7 +325,7 @@ public class ProjectilePath {
 
         @Override
         public boolean shouldDraw() {
-            return getConfig().eggs && super.shouldDraw();
+            return getConfig().eggs() && super.shouldDraw();
         }
     }
 
@@ -331,7 +336,7 @@ public class ProjectilePath {
 
         @Override
         public boolean shouldDraw() {
-            return getConfig().potions && super.shouldDraw();
+            return getConfig().potions() && super.shouldDraw();
         }
 
         @Override
@@ -347,7 +352,7 @@ public class ProjectilePath {
 
         @Override
         public boolean shouldDraw() {
-            return getConfig().expBottles && super.shouldDraw();
+            return getConfig().expBottles() && super.shouldDraw();
         }
 
         @Override
@@ -360,7 +365,7 @@ public class ProjectilePath {
 
         @Override
         public boolean shouldDraw() {
-            if (!getConfig().bows) {
+            if (!getConfig().bows()) {
                 return false;
             }
 
@@ -409,7 +414,7 @@ public class ProjectilePath {
 
         @Override
         public boolean shouldDraw() {
-            if (!getConfig().tridents) {
+            if (!getConfig().tridents()) {
                 return false;
             }
 
@@ -442,7 +447,7 @@ public class ProjectilePath {
 
         @Override
         public boolean shouldDraw() {
-            if (!getConfig().crossbows) {
+            if (!getConfig().crossbows()) {
                 return false;
             }
 
@@ -465,7 +470,7 @@ public class ProjectilePath {
                 return 0;
             }
 
-            return CrossbowItem.containsChargedProjectile(itemStack, Items.FIREWORK_ROCKET) ? 1.6F : 3.15F;
+            return CrossbowItemAccessor.getShootingPower_CU(itemStack);
         }
     }
 

@@ -1,13 +1,14 @@
 package com.zergatul.cheatutils.controllers;
 
 import com.zergatul.cheatutils.common.Events;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 
 import java.util.LinkedList;
 
 public class SpeedCounterController {
 
-    public static final SpeedCounterController instance = new SpeedCounterController();
+    public static final SpeedCounterController INSTANCE = new SpeedCounterController();
 
     private static long INTERVAL = 500 * 1000000; // 0.5s
 
@@ -15,7 +16,7 @@ public class SpeedCounterController {
     private final LinkedList<Entry> list = new LinkedList<>();
 
     private SpeedCounterController() {
-        Events.ClientTickEnd.add(this::onClientTickEnd);
+        Events.InGameTickEnd.add(this::onClientTickEnd);
     }
 
     public double getHorizontalSpeed() {
@@ -52,7 +53,7 @@ public class SpeedCounterController {
             return;
         }
 
-        long now = System.nanoTime();
+        long now = Util.getNanos();
         var entry = new Entry();
         entry.time = now;
         entry.x = mc.player.getX();

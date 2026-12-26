@@ -1,7 +1,7 @@
 package com.zergatul.cheatutils.mixins.common;
 
-import com.zergatul.cheatutils.configs.BoatHackConfig;
-import com.zergatul.cheatutils.configs.ConfigStore;
+import com.zergatul.cheatutils.configs.modules.BoatHackConfig;
+import com.zergatul.cheatutils.modules.hacks.BoatHack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
@@ -33,33 +33,33 @@ public abstract class MixinBoat extends Entity {
     @Shadow
     private boolean inputDown;
 
-    public MixinBoat(EntityType<?> p_19870_, Level p_19871_) {
-        super(p_19870_, p_19871_);
+    private MixinBoat(EntityType<?> type, Level level) {
+        super(type, level);
     }
 
     @ModifyArg(
-            method = "Lnet/minecraft/world/entity/vehicle/Boat;floatBoat()V",
+            method = "floatBoat()V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/vehicle/Boat;setDeltaMovement(DDD)V", ordinal = 0),
             index = 0
     )
     private double onFloatBoatSetDeltaMovementX(double dx) {
-        var config = ConfigStore.instance.getConfig().boatHackConfig;
-        if (config.overrideFriction) {
-            return dx / invFriction * config.friction;
+        BoatHackConfig config = BoatHack.INSTANCE.getSettings().get();
+        if (config.overrideFriction()) {
+            return dx / invFriction * config.friction();
         } else {
             return dx;
         }
     }
 
     @ModifyArg(
-            method = "Lnet/minecraft/world/entity/vehicle/Boat;floatBoat()V",
+            method = "floatBoat()V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/vehicle/Boat;setDeltaMovement(DDD)V", ordinal = 0),
             index = 2
     )
     private double onFloatBoatSetDeltaMovementZ(double dz) {
-        var config = ConfigStore.instance.getConfig().boatHackConfig;
-        if (config.overrideFriction) {
-            return dz / invFriction * config.friction;
+        BoatHackConfig config = BoatHack.INSTANCE.getSettings().get();
+        if (config.overrideFriction()) {
+            return dz / invFriction * config.friction();
         } else {
             return dz;
         }
@@ -67,24 +67,24 @@ public abstract class MixinBoat extends Entity {
 
     /*@ModifyVariable(method = "Lnet/minecraft/world/entity/vehicle/Boat;setPaddleState(ZZ)V", at = @At("HEAD"), ordinal = 0, argsOnly = true)
     private boolean onSetPaddleStateModifyLeft(boolean left) {
-        BoatHackConfig config = ConfigStore.instance.getConfig().boatHackConfig;
-        return !config.fly && left;
+        BoatHackConfig config = BoatHack.INSTANCE.getSettings().get();
+        return !config.fly() && left;
     }
 
     @ModifyVariable(method = "Lnet/minecraft/world/entity/vehicle/Boat;setPaddleState(ZZ)V", at = @At("HEAD"), ordinal = 1, argsOnly = true)
     private boolean onSetPaddleStateModifyRight(boolean right) {
-        BoatHackConfig config = ConfigStore.instance.getConfig().boatHackConfig;
-        return !config.fly && right;
+        BoatHackConfig config = BoatHack.INSTANCE.getSettings().get();
+        return !config.fly() && right;
     }*/
 
-    @Inject(at = @At("HEAD"), method = "Lnet/minecraft/world/entity/vehicle/Boat;controlBoat()V")
+    @Inject(at = @At("HEAD"), method = "controlBoat()V")
     private void onControlBoat(CallbackInfo info) {
         if (!level().isClientSide()) {
             return;
         }
 
-        BoatHackConfig config = ConfigStore.instance.getConfig().boatHackConfig;
-        if (config.fly) {
+        BoatHackConfig config = BoatHack.INSTANCE.getSettings().get();
+        if (config.fly()) {
             this.inputUp = false;
             this.inputLeft = false;
             this.inputRight = false;
@@ -99,8 +99,8 @@ public abstract class MixinBoat extends Entity {
             return;
         }
 
-        BoatHackConfig config = ConfigStore.instance.getConfig().boatHackConfig;
-        if (!config.fly) {
+        BoatHackConfig config = BoatHack.INSTANCE.getSettings().get();
+        if (!config.fly()) {
             super.move(type, speed);
             return;
         }
@@ -150,14 +150,14 @@ public abstract class MixinBoat extends Entity {
             } else {
                 angle += Math.PI / 2;
             }
-            speed = new Vec3(-config.horizontalFlySpeed / 20 * Math.sin(angle), 0, config.horizontalFlySpeed / 20 * Math.cos(angle));
+            speed = new Vec3(-config.horizontalFlySpeed() / 20 * Math.sin(angle), 0, config.horizontalFlySpeed() / 20 * Math.cos(angle));
         }
 
         if (mc.options.keyJump.isDown()) {
-            speed = speed.add(0, config.verticalFlySpeed / 20, 0);
+            speed = speed.add(0, config.verticalFlySpeed() / 20, 0);
         }
         if (mc.options.keySprint.isDown()) {
-            speed = speed.add(0, -config.verticalFlySpeed / 20, 0);
+            speed = speed.add(0, -config.verticalFlySpeed() / 20, 0);
         }
 
         this.setDeltaMovement(speed);

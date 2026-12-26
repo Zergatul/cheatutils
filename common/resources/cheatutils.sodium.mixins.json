@@ -1,19 +1,19 @@
 {
   "required": false,
-  "minVersion": "0.8",
+  "minVersion": "0.8.2",
   "package": "com.zergatul.cheatutils.mixins",
-  "compatibilityLevel": "JAVA_17",
   "refmap": "${refmap}",
+  "compatibilityLevel": "JAVA_17",
   "plugin": "com.zergatul.cheatutils.compatibility.SodiumMixinPlugin",
   "mixinPriority": 500,
   "client": [
     "common.sodium.MixinBlockModelApiMemoryVertexConsumer",
-    "common.sodium.MixinEntityEspVertexConsumerWrapper",
     "common.sodium.MixinBlockRenderCache",
     "common.sodium.MixinBlockRenderer",
     "common.sodium.MixinChunkBuilderMeshingTask",
-    "common.sodium.MixinWorldSlice",
+    "common.sodium.MixinEntityEspVertexConsumerWrapper",
     "common.sodium.MixinRenderSectionManager",
-    "common.sodium.MixinSodiumWorldRenderer"
+    "common.sodium.MixinSodiumWorldRenderer",
+    "common.sodium.MixinWorldSlice"
   ]
 }

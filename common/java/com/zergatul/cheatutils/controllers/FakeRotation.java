@@ -5,44 +5,80 @@ import com.zergatul.cheatutils.utils.Rotation;
 import com.zergatul.cheatutils.utils.RotationUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 public class FakeRotation {
 
-    public static final FakeRotation instance = new FakeRotation();
+    public static final FakeRotation INSTANCE = new FakeRotation();
 
     private final Minecraft mc = Minecraft.getInstance();
     private boolean fake;
     private float serverXRot, serverYRot;
     private float clientXRot, clientYRot;
+    private @Nullable Rotation lastSent;
 
     private FakeRotation() {
+        Events.InGameTickStart.add(this::onTickStart);
         Events.BeforeSendPlayerPos.add(this::onBeforeSendPosition);
         Events.AfterSendPlayerPos.add(this::onAfterSendPosition);
+        Events.ClientPlayerLoggingOut.add(this::onPlayerLoggingOut);
+        Events.DimensionChange.add(this::onDimensionChange);
     }
 
-    public void setServerRotation(Vec3 pos) {
+    public boolean setServerRotation(Vec3 pos) {
+        assert mc.player != null;
+
         Rotation rotation = RotationUtils.getRotation(mc.player.getEyePosition(), pos);
-        setServerRotation(rotation.xRot(), rotation.yRot());
+        return setServerRotation(rotation.xRot(), rotation.yRot());
     }
 
-    public void setServerRotation(float xRot, float yRot) {
-        fake = true;
-        serverXRot = xRot;
-        serverYRot = yRot;
+    public boolean setServerRotation(Rotation rotation) {
+        return setServerRotation(rotation.xRot(), rotation.yRot());
+    }
+
+    public boolean setServerRotation(float xRot, float yRot) {
+        if (fake) {
+            // other module set rotation
+            return false;
+        } else {
+            fake = true;
+            serverXRot = xRot;
+            serverYRot = yRot;
+            return true;
+        }
+    }
+
+    /**
+     * Rotation used by the last player position send, fake or not. Vanilla skips sending unchanged rotation, so this is
+     * the rotation server has, except for server side rotation changes like teleports.
+     * @return {@code null} if nothing was sent yet in the current level
+     */
+    public @Nullable Rotation getLastSentRotation() {
+        return lastSent;
+    }
+
+    private void onTickStart() {
+        // have to reset everything to not run into an issue when player disconnects,
+        // and handlers run on another join
+        fake = false;
     }
 
     private void onBeforeSendPosition() {
-        if (!fake) {
-            return;
+        assert mc.player != null;
+
+        if (fake) {
+            clientXRot = mc.player.getXRot();
+            clientYRot = mc.player.getYRot();
+            mc.player.setXRot(serverXRot);
+            mc.player.setYRot(serverYRot);
         }
 
-        clientXRot = mc.player.getXRot();
-        clientYRot = mc.player.getYRot();
-        mc.player.setXRot(serverXRot);
-        mc.player.setYRot(serverYRot);
+        lastSent = new Rotation(mc.player.getXRot(), mc.player.getYRot());
     }
 
     private void onAfterSendPosition() {
+        assert mc.player != null;
+
         if (!fake) {
             return;
         }
@@ -52,4 +88,11 @@ public class FakeRotation {
         fake = false;
     }
 
+    private void onPlayerLoggingOut() {
+        lastSent = null;
+    }
+
+    private void onDimensionChange() {
+        lastSent = null;
+    }
 }

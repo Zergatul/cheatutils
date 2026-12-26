@@ -6,20 +6,16 @@ import org.joml.Matrix4f;
 
 public record RenderGuiEvent(GuiGraphics graphics, RenderWorldLastEvent renderWorldLastEvent) {
 
-    public GuiGraphics getGuiGraphics() {
-        return graphics;
-    }
-
     public float getTickDelta() {
         return renderWorldLastEvent.getTickDelta();
     }
 
     public Matrix4f getWorldPoseMatrix() {
-        return renderWorldLastEvent.getPoseMatrix();
+        return renderWorldLastEvent.getPose();
     }
 
     public Matrix4f getWorldProjectionMatrix() {
-        return renderWorldLastEvent.getProjectionMatrix();
+        return renderWorldLastEvent.getProjection();
     }
 
     public Camera getCamera() {

@@ -1,28 +1,33 @@
 package com.zergatul.cheatutils.modules.hacks;
 
 import com.mojang.brigadier.suggestion.Suggestion;
-import com.mojang.brigadier.suggestion.Suggestions;
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.ServerPluginsConfig;
-import com.zergatul.cheatutils.controllers.NetworkPacketsController;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.Settings;
+import com.zergatul.cheatutils.configs.modules.ServerPluginsConfig;
 import com.zergatul.cheatutils.modules.Module;
+import com.zergatul.cheatutils.utils.PacketUtils;
+import com.zergatul.cheatutils.web.WebApiRegistry;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.Connection;
+import net.minecraft.network.PacketListener;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.contents.LiteralContents;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundCommandSuggestionsPacket;
 import net.minecraft.network.protocol.game.ServerboundCommandSuggestionPacket;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
+import java.util.List;
 import java.util.Random;
 
 public class ServerPlugins implements Module {
 
-    public static final ServerPlugins instance = new ServerPlugins();
+    public static final ServerPlugins INSTANCE = new ServerPlugins();
 
+    private final SettingHandle<ServerPluginsConfig> settings = Settings.get(ServerPluginsConfig.class);
     private final Minecraft mc = Minecraft.getInstance();
+    private final Random random = new Random();
     //private final String completion = "/:abcdefghijklmnopqrstuvwxyz0123456789-";
     private long logInNano;
     private State state;
@@ -31,17 +36,19 @@ public class ServerPlugins implements Module {
     private State bukkitState;
     private int bukkitSuggestionId;
     private String[] bukkitPlugins;
-    private Random random = new Random();
-    private Logger logger = LogManager.getLogger(ServerPlugins.class);
-    private int delay = 20;
-    private int waitResponseDelay = 4;
 
     private ServerPlugins() {
         Events.ClientPlayerLoggingIn.add(this::onLogIn);
+        Events.BeforeHandlePacketClientThread.add(this::onServerPacket);
         Events.ClientPlayerLoggingOut.add(this::onLogOut);
-        NetworkPacketsController.instance.addServerPacketHandler(this::onServerPacket);
+
+        WebApiRegistry.INSTANCE.register("server-plugins", settings, ServerPluginsConfig.class);
 
         reset();
+    }
+
+    public SettingHandle<ServerPluginsConfig> getSettings() {
+        return settings;
     }
 
     public String[] getPlugins() {
@@ -62,8 +69,15 @@ public class ServerPlugins implements Module {
         }
     }
 
+    public void reset() {
+        state = State.INIT;
+        bukkitState = State.INIT;
+        plugins = null;
+        bukkitPlugins = null;
+    }
+
     private void scanPlugins() {
-        if (mc.level == null) {
+        if (mc.player == null) {
             return;
         }
 
@@ -75,18 +89,18 @@ public class ServerPlugins implements Module {
             return;
         }
 
-        ServerPluginsConfig config = ConfigStore.instance.getConfig().serverPluginsConfig;
-        if (System.nanoTime() - logInNano < (long) config.waitTicks * 50000000) {
+        ServerPluginsConfig config = settings.get();
+        if (Util.getNanos() - logInNano < (long) config.waitTicks() * 50000000) {
             return;
         }
 
         state = State.SENT_PACKET;
         suggestionId = random.nextInt(1000000000);
-        NetworkPacketsController.instance.sendPacket(new ServerboundCommandSuggestionPacket(suggestionId, "/"));
+        PacketUtils.send(mc.player, new ServerboundCommandSuggestionPacket(suggestionId, "/"));
     }
 
     private void scanBukkitPlugins() {
-        if (mc.level == null) {
+        if (mc.player == null) {
             return;
         }
 
@@ -98,56 +112,50 @@ public class ServerPlugins implements Module {
             return;
         }
 
-        ServerPluginsConfig config = ConfigStore.instance.getConfig().serverPluginsConfig;
-        if (System.nanoTime() - logInNano < (long) config.waitTicks * 50000000) {
+        ServerPluginsConfig config = settings.get();
+        if (Util.getNanos() - logInNano < (long) config.waitTicks() * 50000000) {
             return;
         }
 
         bukkitState = State.SENT_PACKET;
         bukkitSuggestionId = random.nextInt(1000000000);
-        NetworkPacketsController.instance.sendPacket(new ServerboundCommandSuggestionPacket(bukkitSuggestionId, "bukkit:ver "));
+        PacketUtils.send(mc.player, new ServerboundCommandSuggestionPacket(bukkitSuggestionId, "bukkit:ver "));
     }
 
     private void onLogIn(Connection connection) {
-        logInNano = System.nanoTime();
+        logInNano = Util.getNanos();
     }
 
     private void onLogOut() {
+        logInNano = 0;
         reset();
     }
 
-    private void onServerPacket(NetworkPacketsController.ServerPacketArgs args) {
-        if (args.packet instanceof ClientboundCommandSuggestionsPacket packet) {
-            if (state == State.SENT_PACKET && suggestionId == packet.getId()) {
+    private boolean onServerPacket(PacketListener listener, Packet<?> packet) {
+        if (packet instanceof ClientboundCommandSuggestionsPacket suggestionsPacket) {
+            if (state == State.SENT_PACKET && suggestionId == suggestionsPacket.getId()) {
                 state = State.RECEIVED_PACKET;
-                Suggestions suggestions = packet.getSuggestions();
-                plugins = suggestions.getList().stream().map(Suggestion::getText).toArray(String[]::new);
-                if (ConfigStore.instance.getConfig().serverPluginsConfig.autoPrint) {
+                List<Suggestion> suggestions = suggestionsPacket.getSuggestions().getList();
+                plugins = suggestions.stream().map(Suggestion::getText).toArray(String[]::new);
+                if (settings.get().autoPrint()) {
                     for (String plugin: plugins) {
                         mc.getChatListener().handleSystemMessage(MutableComponent.create(new LiteralContents(plugin)), false);
                     }
                 }
             }
 
-            if (bukkitState == State.SENT_PACKET && bukkitSuggestionId == packet.getId()) {
+            if (bukkitState == State.SENT_PACKET && bukkitSuggestionId == suggestionsPacket.getId()) {
                 bukkitState = State.RECEIVED_PACKET;
-                Suggestions suggestions = packet.getSuggestions();
-                bukkitPlugins = suggestions.getList().stream().map(Suggestion::getText).toArray(String[]::new);
-                if (ConfigStore.instance.getConfig().serverPluginsConfig.autoPrint) {
+                List<Suggestion> suggestions = suggestionsPacket.getSuggestions().getList();
+                bukkitPlugins = suggestions.stream().map(Suggestion::getText).toArray(String[]::new);
+                if (settings.get().autoPrint()) {
                     for (String plugin: bukkitPlugins) {
                         mc.getChatListener().handleSystemMessage(MutableComponent.create(new LiteralContents(plugin)), false);
                     }
                 }
             }
         }
-    }
-
-    private void reset() {
-        logInNano = 0;
-        state = State.INIT;
-        bukkitState = State.INIT;
-        plugins = null;
-        bukkitPlugins = null;
+        return true;
     }
 
     private enum State {

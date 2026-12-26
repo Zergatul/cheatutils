@@ -1,23 +1,28 @@
 import { components } from '../../components.js'
 import { handleCodeSave } from '/components/MonacoEditor.js'
-import * as http from '/http.js'
+import * as http from '/http.js';
 
 const modes = {
     SCRIPT: 'SCRIPT',
-    REFS: 'REFS'
+    REFS: 'REFS',
+    FONT: 'FONT'
 };
 
 export function createComponent(template) {
     const args = {
-        template,
+        template: template,
         created() {
-            this.refresh();
+            this.refresh().then(() => {
+                this.code = this.config.code || '';
+            });
         },
         data() {
             return {
+                code: '',
                 config: null,
                 mode: modes.SCRIPT,
-                refs: null
+                refs: null,
+                showRefs: false
             };
         },
         methods: {
@@ -27,39 +32,46 @@ export function createComponent(template) {
             isRefsMode() {
                 return this.mode == modes.REFS;
             },
+            isFontMode() {
+                return this.mode == modes.FONT;
+            },
             refresh() {
-                http.get('/api/status-overlay').then(response => {
-                    response.code ??= '';
+                return http.get('/api/status-overlay').then(response => {
                     this.config = response;
-                }, this.handleError);
+                });
             },
             save() {
-                handleCodeSave('/api/status-overlay-code', this.config.code);
+                handleCodeSave('/api/status-overlay-code', this.code);
             },
             showApiRef() {
                 if (this.mode == modes.REFS) {
                     this.mode = modes.SCRIPT;
-                } else if (this.refs) {
-                    this.mode = modes.REFS;
                 } else {
-                    http.get('/api/scripts-doc/OVERLAY').then(response => {
+                    if (this.refs) {
                         this.mode = modes.REFS;
-                        this.refs = response;
-                    }, this.handleError);
+                    } else {
+                        http.get('/api/scripts-doc/OVERLAY').then(response => {
+                            this.mode = modes.REFS;
+                            this.refs = response;
+                        });
+                    }
                 }
+            },
+            showFontConfig() {
+                this.mode = modes.FONT;
+            },
+            backToScript() {
+                this.mode = modes.SCRIPT;
             },
             update() {
                 http.post('/api/status-overlay', this.config).then(response => {
-                    response.code ??= '';
                     this.config = response;
-                }, this.handleError);
-            },
-            handleError(error) {
-                alert(error.response);
+                });
             }
         }
     };
     components.add(args, 'ScriptEditor');
     components.add(args, 'SwitchCheckbox');
+    components.add(args, 'FontPicker');
     return args;
 }

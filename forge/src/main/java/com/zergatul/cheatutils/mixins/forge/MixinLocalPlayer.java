@@ -1,8 +1,8 @@
 package com.zergatul.cheatutils.mixins.forge;
 
 import com.mojang.authlib.GameProfile;
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.ReachConfig;
+import com.zergatul.cheatutils.configs.modules.ReachConfig;
+import com.zergatul.cheatutils.modules.hacks.Reach;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
@@ -11,27 +11,20 @@ import org.spongepowered.asm.mixin.Mixin;
 @Mixin(LocalPlayer.class)
 public abstract class MixinLocalPlayer extends AbstractClientPlayer {
 
-    public MixinLocalPlayer(ClientLevel p_250460_, GameProfile p_249912_) {
-        super(p_250460_, p_249912_);
+    public MixinLocalPlayer(ClientLevel level, GameProfile profile) {
+        super(level, profile);
     }
 
+    // methods from IForgePlayer
     @Override
     public double getBlockReach() {
-        ReachConfig config = ConfigStore.instance.getConfig().reachConfig;
-        if (config.overrideReachDistance) {
-            return config.reachDistance;
-        } else {
-            return super.getBlockReach();
-        }
+        ReachConfig config = Reach.INSTANCE.getSettings().get();
+        return config.overrideReachDistance() ? config.reachDistance() : super.getBlockReach();
     }
 
     @Override
     public double getEntityReach() {
-        ReachConfig config = ConfigStore.instance.getConfig().reachConfig;
-        if (config.overrideAttackRange) {
-            return config.attackRange;
-        } else {
-            return super.getEntityReach();
-        }
+        ReachConfig config = Reach.INSTANCE.getSettings().get();
+        return config.overrideAttackRange() ? config.attackRange() : super.getEntityReach();
     }
 }

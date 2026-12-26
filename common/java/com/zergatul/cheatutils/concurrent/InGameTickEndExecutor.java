@@ -10,7 +10,7 @@ import java.util.concurrent.RejectedExecutionException;
 // Callers should not use this executor when no level is loaded.
 public class InGameTickEndExecutor extends EventExecutor {
 
-    public static final InGameTickEndExecutor instance = new InGameTickEndExecutor();
+    public static final InGameTickEndExecutor INSTANCE = new InGameTickEndExecutor();
 
     private final List<PendingTask> tasks = new ArrayList<>();
 
@@ -18,7 +18,7 @@ public class InGameTickEndExecutor extends EventExecutor {
         super(100);
         Events.InGameTickStart.add(this::onTickStart);
         Events.InGameTickEnd.add(this::onTickEnd);
-        Events.WorldUnload.add(this::onWorldUnload);
+        Events.LevelUnload.add(this::onLevelUnload);
         Events.Close.add(this::onClose);
     }
 
@@ -56,7 +56,7 @@ public class InGameTickEndExecutor extends EventExecutor {
         }
     }
 
-    void onWorldUnload() {
+    void onLevelUnload() {
         clearQueue();
         for (PendingTask task : tasks) {
             task.future.completeExceptionally(new LevelUnloadedException());

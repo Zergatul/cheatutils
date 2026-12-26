@@ -1,19 +1,28 @@
 package com.zergatul.cheatutils.modules.utilities;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.zergatul.cheatutils.common.Registries;
+import com.zergatul.cheatutils.common.Events;
+import com.zergatul.cheatutils.common.events.ContainerScreenRenderEvent;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.Settings;
+import com.zergatul.cheatutils.configs.modules.ContainerSummaryConfig;
 import com.zergatul.cheatutils.modules.Module;
-import com.zergatul.cheatutils.render.ItemRenderHelper;
-import com.zergatul.cheatutils.render.Primitives;
 import com.zergatul.cheatutils.utils.ItemUtils;
+import com.zergatul.cheatutils.web.WebApiRegistry;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.inventory.ResultContainer;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.BundleItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -23,19 +32,107 @@ import java.util.stream.Collectors;
 
 public class ContainerSummary implements Module {
 
-    public static final ContainerSummary instance = new ContainerSummary();
+    public static final ContainerSummary INSTANCE = new ContainerSummary();
+
+    private final SettingHandle<ContainerSummaryConfig> settings = Settings.get(ContainerSummaryConfig.class);
+    private static final int BORDER_WIDTH = 2;
+    private final Minecraft mc = Minecraft.getInstance();
+    private final ResourceLocation background = new ResourceLocation("textures/gui/container/generic_54.png");
 
     private ContainerSummary() {
+        Events.ContainerScreenAfterRenderContents.add(this::onAfterRenderContents);
 
+        WebApiRegistry.INSTANCE.register("container-summary", settings, ContainerSummaryConfig.class);
     }
 
-    public List<ItemDrawable> groupItems(List<ItemStack> items) {
+    public SettingHandle<ContainerSummaryConfig> getSettings() {
+        return settings;
+    }
+
+    private void onAfterRenderContents(ContainerScreenRenderEvent event) {
+        ContainerSummaryConfig config = settings.get();
+        if (!config.enabled()) {
+            return;
+        }
+
+        NonNullList<Slot> slots = event.screen().getMenu().slots;
+        if (slots.isEmpty()) {
+            return;
+        }
+
+        List<ItemStack> items = new ArrayList<>();
+        if (slots.get(0).container instanceof SimpleContainer container) {
+            for (int i = 0; i < container.getContainerSize(); i++) {
+                ItemStack itemStack = container.getItem(i);
+                if (!itemStack.isEmpty()) {
+                    items.add(itemStack);
+                }
+            }
+        } else {
+            if (config.showForInventory()) {
+                if (event.screen() instanceof InventoryScreen) {
+                    for (Slot slot : slots) {
+                        if (slot.container instanceof ResultContainer) {
+                            continue;
+                        }
+                        if (!slot.getItem().isEmpty()) {
+                            items.add(slot.getItem());
+                        }
+                    }
+                }
+            }
+        }
+
+        if (items.isEmpty()) {
+            return;
+        }
+
+        List<ItemDrawable> list = groupItems(items);
+        for (ItemDrawable item : list) {
+            // 1.20.1: no Screen.getFont() and Minecraft.hasAltDown()
+            item.measure(mc.font, !Screen.hasAltDown());
+        }
+
+        List<ItemsColumn> columns = ItemsColumn.split(list);
+        for (ItemsColumn column : columns) {
+            column.measure();
+        }
+
+        int baseX = event.leftPos() + event.imageWidth() + 2;
+        int baseY = event.topPos();
+
+        drawBorders(event.graphics(), columns, baseX, baseY);
+
+        int cursorX = baseX + BORDER_WIDTH;
+        for (ItemsColumn column : columns) {
+            int cursorY = baseY + BORDER_WIDTH;
+            for (ItemDrawable item : column.list) {
+                item.draw(event.graphics(), background, mc.font, cursorX, cursorY, column.getWidth());
+                cursorY += item.getHeight();
+            }
+            cursorX += column.getWidth();
+        }
+    }
+
+    private List<ItemDrawable> groupItems(List<ItemStack> items) {
         Map<Item, ItemDrawable> map = new HashMap<>();
         for (ItemStack itemStack: items) {
+            if (itemStack.is(Items.AIR)) {
+                continue;
+            }
+
             addItem(map, itemStack);
 
             if (ItemUtils.isShulkerBox(itemStack)) {
-                for (ItemStack slot: ItemUtils.getShulkerContent(itemStack)) {
+                for (ItemStack slot : ItemUtils.getShulkerContent(itemStack)) {
+                    if (!slot.isEmpty()) {
+                        addItem(map, slot);
+                    }
+                }
+            }
+
+            if (itemStack.getItem() instanceof BundleItem) {
+                for (ItemStack slot : ItemUtils.getBundleContent(itemStack)) {
                     if (!slot.isEmpty()) {
                         addItem(map, slot);
                     }
@@ -48,21 +145,10 @@ public class ContainerSummary implements Module {
             if (compare != 0) {
                 return compare;
             }
-            String id1 = Registries.ITEMS.getKey(i1.item).toString();
-            String id2 = Registries.ITEMS.getKey(i2.item).toString();
+            String id1 = BuiltInRegistries.ITEM.getKey(i1.item).toString();
+            String id2 = BuiltInRegistries.ITEM.getKey(i2.item).toString();
             return id1.compareTo(id2);
         }).collect(Collectors.toList());
-    }
-
-    public List<ItemsColumn> split(List<ItemDrawable> items) {
-        List<ItemsColumn> columns = new ArrayList<>();
-        for (int i = 0; i < items.size(); i++) {
-            if (columns.size() == 0 || columns.get(columns.size() - 1).list.size() == ItemsColumn.MAX_ROWS) {
-                columns.add(new ItemsColumn());
-            }
-            columns.get(columns.size() - 1).list.add(items.get(i));
-        }
-        return columns;
     }
 
     private void addItem(Map<Item, ItemDrawable> map, ItemStack itemStack) {
@@ -77,10 +163,44 @@ public class ContainerSummary implements Module {
         map.put(item, drawable);
     }
 
-    public static class ItemDrawable {
+    private void drawBorders(GuiGraphics graphics, List<ItemsColumn> columns, int baseX, int baseY) {
+        int width = columns.stream().map(ItemsColumn::getWidth).reduce(0, Integer::sum);
 
-        private static final int ITEM_PADDING = 4;
-        private static final int HEIGHT = 19;
+        graphics.blit(
+                background,
+                baseX, baseY,
+                BORDER_WIDTH, columns.get(0).getHeight() + 2 * BORDER_WIDTH,
+                5, 15,
+                2, 2,
+                256, 256);
+        graphics.blit(
+                background,
+                baseX + width + BORDER_WIDTH, baseY,
+                BORDER_WIDTH, columns.get(0).getHeight() + 2 * BORDER_WIDTH,
+                5, 15,
+                2, 2,
+                256, 256);
+
+        graphics.blit(
+                background,
+                baseX, baseY,
+                width + 2 * BORDER_WIDTH, BORDER_WIDTH,
+                5, 15,
+                2, 2,
+                256, 256);
+        graphics.blit(
+                background,
+                baseX, baseY + columns.get(0).getHeight() + BORDER_WIDTH,
+                width + 2 * BORDER_WIDTH, BORDER_WIDTH,
+                5, 15,
+                2, 2,
+                256, 256);
+    }
+
+    private static class ItemDrawable {
+
+        private static final int TEXT_SHIFT_X = 2;
+        private static final int TEXT_SHIFT_Y = 8;
 
         public Item item;
         public int count;
@@ -94,12 +214,11 @@ public class ContainerSummary implements Module {
             this.count = 0;
         }
 
-        public ItemDrawable add(int value) {
-            count += value;
-            return this;
+        public int getHeight() {
+            return 18;
         }
 
-        public void initDraw(Font font, boolean group) {
+        public void measure(Font font, boolean group) {
             stackSize = group ? ItemUtils.getStackSize(item) : 1;
             stacksCount = count / stackSize;
             remCount = count % stackSize;
@@ -110,90 +229,107 @@ public class ContainerSummary implements Module {
                 if (stacksCount > 1) {
                     width += font.width(stacksCount + "x");
                 }
-                width += 16;
-                if (remCount > 0) {
-                    width += ITEM_PADDING;
-                }
+                width += 18;
             }
 
             if (remCount > 0) {
                 if (stacksCount > 0) {
                     width += font.width("+");
                 }
-                width += 16;
+                width += 18;
             }
         }
 
-        public int draw(GuiGraphics graphics, Font font, ItemRenderer itemRenderer, LocalPlayer player, int x, int y) {
-            int fy = y + HEIGHT - font.lineHeight - 2;
+        public void draw(GuiGraphics graphics, ResourceLocation background, Font font, int x, int y, int width) {
+            graphics.blit(
+                    background,
+                    x, y,
+                    4, 18,
+                    7, 17,
+                    4, 18,
+                    256, 256);
+            graphics.blit(
+                    background,
+                    x + 4, y,
+                    width - 8, 18,
+                    11, 17,
+                    10, 18,
+                    256, 256);
+            graphics.blit(
+                    background,
+                    x + width - 4, y,
+                    4, 18,
+                    21, 17,
+                    4, 18,
+                    256, 256);
+
+            x += width - this.width; // right align
 
             if (stacksCount > 0) {
                 if (stacksCount > 1) {
-                    graphics.drawString(font, stacksCount + "x", x, fy, 16777215);
+                    graphics.drawString(font, stacksCount + "x", x + TEXT_SHIFT_X, y + TEXT_SHIFT_Y, -1, true);
                     x += font.width(stacksCount + "x");
                 }
 
-                ItemStack stack = new ItemStack(item, stackSize);
-                ItemRenderHelper.renderItem(graphics, stack, x, y);
-                x += 16 + ITEM_PADDING;
+                ItemStack itemStack = new ItemStack(item, stackSize);
+                graphics.renderFakeItem(itemStack, x + 1, y + 1);
+                graphics.renderItemDecorations(font, itemStack, x + 1, y + 1);
+                x += 18;
 
                 if (remCount > 0) {
-                    graphics.drawString(font, "+", x, fy, 16777215);
+                    graphics.drawString(font, "+", x + TEXT_SHIFT_X, y + TEXT_SHIFT_Y, -1, true);
                     x += font.width("+");
                 }
             }
 
             if (remCount > 0) {
-                var stack = new ItemStack(item, remCount);
-                ItemRenderHelper.renderItem(graphics, stack, x, y);
-                //x += 16 + ITEM_PADDING;
+                ItemStack itemStack = new ItemStack(item, remCount);
+                graphics.renderFakeItem(itemStack, x + 1, y + 1);
+                graphics.renderItemDecorations(font, itemStack, x + 1, y + 1);
             }
-
-            return HEIGHT;
         }
     }
 
-    public static class ItemsColumn {
+    private static class ItemsColumn {
 
         private static final int MAX_ROWS = 10;
-        private static final int H_PADDING = 2;
-        private static final ResourceLocation CONTAINER_TEXTURE = new ResourceLocation("textures/gui/container/generic_54.png");
 
         public List<ItemDrawable> list;
-        public int width;
+        private int width;
+        private int height;
 
         public ItemsColumn() {
             this.list = new ArrayList<>();
         }
 
-        public void calculateWidth() {
+        public static List<ItemsColumn> split(List<ItemDrawable> items) {
+            List<ItemsColumn> columns = new ArrayList<>();
+            for (ItemDrawable item : items) {
+                if (columns.isEmpty() || columns.get(columns.size() - 1).list.size() == MAX_ROWS) {
+                    columns.add(new ItemsColumn());
+                }
+                columns.get(columns.size() - 1).list.add(item);
+            }
+            return columns;
+        }
+
+        public void measure() {
             width = 0;
-            for (ItemDrawable drawable: list) {
+            height = 0;
+            for (ItemDrawable drawable : list) {
                 if (drawable.width > width) {
                     width = drawable.width;
                 }
+                height += drawable.getHeight();
             }
         }
 
-        public int draw(GuiGraphics graphics, Font font, ItemRenderer itemRenderer, LocalPlayer player, int x, int y) {
-            int yo = y;
-            int fullWidth = width + H_PADDING * 2;
+        public int getWidth() {
+            return width;
+        }
 
-            Primitives.fill(graphics.pose(), x, y, x + fullWidth, y + ItemDrawable.HEIGHT * list.size(), -1873784752);
-            for (ItemDrawable drawable : list) {
-                y += drawable.draw(graphics, font, itemRenderer, player, x + (width - drawable.width) / 2 + H_PADDING, y + 2);
-            }
-
-            RenderSystem.setShader(GameRenderer::getPositionTexShader);
-            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-            RenderSystem.setShaderTexture(0, CONTAINER_TEXTURE);
-            Primitives.drawTexture(graphics.pose().last().pose(), x, yo, 1, ItemDrawable.HEIGHT * list.size() + 1, 124, 3, 3, 1, 1, 256, 256);
-            Primitives.drawTexture(graphics.pose().last().pose(), x + fullWidth, yo, 1, ItemDrawable.HEIGHT * list.size() + 1, 124, 3, 3, 1, 1, 256, 256);
-            for (int i = 0; i <= list.size(); i++) {
-                Primitives.drawTexture(graphics.pose().last().pose(), x, yo + ItemDrawable.HEIGHT * i, fullWidth, 1, 124, 3, 3, 1, 1, 256, 256);
-            }
-
-            return fullWidth;
+        public int getHeight() {
+            return height;
         }
     }
 }

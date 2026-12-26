@@ -24,5 +24,14 @@
                 1=no change, 1.2=1.2x faster and so on. Maximum theoretical value for vanilla server: 1/0.7=1.428571. It is better to use lower value.
             </div>
         </fieldset>
+
+        <fieldset>
+            <legend>
+                <switch-checkbox v-model="config.disableDestroyDelay" @change="update()">Disable Destroy Delay</switch-checkbox>
+            </legend>
+            <div class="section-description">
+                Minecraft client sets 5 ticks delay after you break the block. This setting disables this delay by setting it to 0.
+            </div>
+        </fieldset>
     </div>
 </div>

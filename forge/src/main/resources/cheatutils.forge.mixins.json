@@ -1,0 +1,19 @@
+{
+  "required": false,
+  "minVersion": "0.8.2",
+  "package": "com.zergatul.cheatutils.mixins",
+  "refmap": "${refmap}",
+  "compatibilityLevel": "JAVA_17",
+  "mixinPriority": 500,
+  "client": [
+    "forge.accessors.GuiGraphicsAccessor",
+    "forge.schematica.MixinChunkRenderDispatcherRebuildTask",
+    "forge.MixinC2SModListReply",
+    "forge.MixinKeyboardHandler",
+    "forge.MixinKeyMapping",
+    "forge.MixinLoaderBridge",
+    "forge.MixinLocalPlayer",
+    "forge.MixinMinecraft",
+    "forge.MixinMultiPlayerGameMode"
+  ]
+}

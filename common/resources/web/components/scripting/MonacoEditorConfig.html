@@ -18,10 +18,10 @@
             `' />
         </div>
 
-        <textarea aria-label="Monaco editor settings JSON" style="width: 400px; height: 200px;" v-model="config.json"></textarea>
+        <textarea style="width: 400px; height: 200px;" v-model="config.json"></textarea>
 
         <div>
-            <button type="button" class="w8" @click="save()" v-if="config">Save</button>
+            <button class="w8" @click="save()" v-if="config">Save</button>
         </div>
     </div>
 </div>

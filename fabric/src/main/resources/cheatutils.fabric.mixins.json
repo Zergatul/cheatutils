@@ -1,0 +1,21 @@
+{
+  "required": false,
+  "minVersion": "0.8.2",
+  "package": "com.zergatul.cheatutils.mixins",
+  "refmap": "${refmap}",
+  "compatibilityLevel": "JAVA_17",
+  "mixinPriority": 500,
+  "client": [
+    "fabric.schematica.MixinChunkRenderDispatcherRebuildTask",
+    "fabric.MixinAbstractContainerScreen",
+    "fabric.MixinGameRenderer",
+    "fabric.MixinGui",
+    "fabric.MixinGuiGraphics",
+    "fabric.MixinKeyboardHandler",
+    "fabric.MixinLoaderBridge",
+    "fabric.MixinMinecraft",
+    "fabric.MixinMultiPlayerGameMode",
+    "fabric.MixinPlayerTabOverlay",
+    "fabric.MixinScreen"
+  ]
+}

@@ -2,28 +2,45 @@ package com.zergatul.cheatutils.mixins.common;
 
 import com.mojang.authlib.GameProfile;
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.configs.*;
-import com.zergatul.cheatutils.helpers.MixinLocalPlayerHelper;
-import com.zergatul.cheatutils.modules.hacks.ElytraFly;
+import com.zergatul.cheatutils.common.events.ModifyPlayerMovementEvent;
+import com.zergatul.cheatutils.configs.modules.MovementHackConfig;
+import com.zergatul.cheatutils.configs.modules.StepUpConfig;
+import com.zergatul.cheatutils.modules.hacks.*;
+import com.zergatul.cheatutils.modules.hacks.fly.FlyHack;
+import com.zergatul.cheatutils.modules.utilities.Privacy;
+import com.zergatul.mixin.ExecuteAfterIfElseCondition;
+import com.zergatul.mixin.InvokeReceiver;
+import com.zergatul.mixin.MethodArgument;
+import com.zergatul.mixin.ModifyInvocationResult;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.tags.TagKey;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.Vec3;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LocalPlayer.class)
 public abstract class MixinLocalPlayer extends AbstractClientPlayer {
 
-    private boolean flyHackOverride = false;
-    private boolean oldFlying;
-    private float oldFlyingSpeed;
+    @Shadow
+    @Final
+    public ClientPacketListener connection;
 
-    public MixinLocalPlayer(ClientLevel p_234112_, GameProfile p_234113_) {
-        super(p_234112_, p_234113_);
+    @Unique
+    private ModifyPlayerMovementEvent movement_CU;
+
+    public MixinLocalPlayer(ClientLevel level, GameProfile profile) {
+        super(level, profile);
     }
 
     @Inject(at = @At("HEAD"), method = "sendPosition()V")
@@ -31,64 +48,93 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
         Events.BeforeSendPlayerPos.trigger();
     }
 
-    @Inject(at = @At("TAIL"), method = "sendPosition()V")
-    private void onAfterSendPosition(CallbackInfo info) {
+    @ModifyInvocationResult(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isShiftKeyDown()Z"))
+    private static boolean onSendPositionModifyShiftState(boolean isShiftKeyDown) {
+        if (FlyHack.INSTANCE.getSettings().get().enabled()) {
+            return false;
+        } else {
+            return isShiftKeyDown;
+        }
+    }
+
+    // Vanilla reads the individual coordinates for change detection, packet construction
+    // and caching. Resolve one movement event for all of those reads.
+    @Inject(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getX()D", ordinal = 0))
+    private void onPrepareMovement(CallbackInfo info) {
+        var event = new ModifyPlayerMovementEvent(position(), onGround());
+        Events.ModifyPlayerMovement.trigger(event);
+        movement_CU = event;
+    }
+
+    @ModifyInvocationResult(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getX()D"))
+    private static double onSendPositionModifyX(double original, @InvokeReceiver LocalPlayer player) {
+        return ((MixinLocalPlayer) (Object) player).movement_CU.position.x;
+    }
+
+    @ModifyInvocationResult(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getY()D"))
+    private static double onSendPositionModifyY(double original, @InvokeReceiver LocalPlayer player) {
+        return ((MixinLocalPlayer) (Object) player).movement_CU.position.y;
+    }
+
+    @ModifyInvocationResult(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getZ()D"))
+    private static double onSendPositionModifyZ(double original, @InvokeReceiver LocalPlayer player) {
+        return ((MixinLocalPlayer) (Object) player).movement_CU.position.z;
+    }
+
+    @ModifyInvocationResult(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;onGround()Z"))
+    private static boolean onSendPositionModifyOnGround(boolean original, @InvokeReceiver LocalPlayer player) {
+        return ((MixinLocalPlayer) (Object) player).movement_CU.onGround;
+    }
+
+    @ExecuteAfterIfElseCondition(
+            method = "tick",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isPassenger()Z"))
+    private void onAfterSendPosition() {
         Events.AfterSendPlayerPos.trigger();
     }
 
     @Inject(at = @At("HEAD"), method = "aiStep()V")
     private void onBeforeAiStep(CallbackInfo info) {
-        MixinLocalPlayerHelper.insideAiStep = true;
+        Events.BeforePlayerAiStep.trigger();
+    }
 
-        FlyHackConfig config = ConfigStore.instance.getConfig().flyHackConfig;
-        if (config.enabled) {
-            LocalPlayer player = (LocalPlayer) (Object) this;
-
-            oldFlying = player.getAbilities().flying;
-            oldFlyingSpeed = player.getAbilities().getFlyingSpeed();
-
-            player.getAbilities().flying = true;
-            if (config.overrideFlyingSpeed) {
-                player.getAbilities().setFlyingSpeed(config.flyingSpeed);
-            }
-
-            flyHackOverride = true;
-        }
-
-        ElytraFly.instance.onBeforeAiStep();
+    @Inject(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/tutorial/Tutorial;onInput(Lnet/minecraft/client/player/Input;)V"))
+    private void onModifyPlayerInput(CallbackInfo info) {
+        Events.ModifyPlayerInput.trigger();
     }
 
     @Inject(at = @At("TAIL"), method = "aiStep()V")
     private void onAfterAiStep(CallbackInfo info) {
-        MixinLocalPlayerHelper.insideAiStep = false;
-
-        if (flyHackOverride) {
-            LocalPlayer player = (LocalPlayer) (Object) this;
-            player.getAbilities().flying = oldFlying;
-            player.getAbilities().setFlyingSpeed(oldFlyingSpeed);
-            flyHackOverride = false;
-        }
-
-        ElytraFly.instance.onAfterAiStep();
+        Events.AfterPlayerAiStep.trigger();
     }
 
-    @Inject(at = @At("HEAD"), method = "isUsingItem()Z", cancellable = true)
-    private void onIsUsingItem(CallbackInfoReturnable<Boolean> info) {
-        if (MixinLocalPlayerHelper.insideAiStep) {
-            if (ConfigStore.instance.getConfig().movementHackConfig.disableSlowdownOnUseItem) {
-                info.setReturnValue(false);
-            }
+    // aiStep multiplies the input impulses by 0.2 while using an item
+    @ModifyConstant(method = "aiStep()V", constant = @Constant(floatValue = 0.2f))
+    private float onModifyItemUseSpeedMultiplier(float value) {
+        if (Movement.INSTANCE.getSettings().get().disableSlowdownOnUseItem()) {
+            return 1f;
         }
+        return value;
     }
 
     @ModifyArg(
             method = "aiStep()V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/Input;tick(ZF)V"),
-            index = 0
-    )
+            index = 0)
     private boolean onAiStepInputTick(boolean isMovingSlowly) {
-        var config = ConfigStore.instance.getConfig().movementHackConfig;
-        if (config.disableCrouchingSlowdown) {
+        if (Movement.INSTANCE.getSettings().get().disableCrouchingSlowdown()) {
             return false;
         }
         return isMovingSlowly;
@@ -96,40 +142,90 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
 
     @ModifyConstant(method = "aiStep()V", constant = @Constant(floatValue = 3.0f))
     private float onModifyFlyingHorizontalMultiplier(float value) {
-        return ElytraFly.instance.onModifyFlyingHorizontalMultiplier(value);
+        return ElytraFly.INSTANCE.onModifyFlyingHorizontalMultiplier(value);
     }
 
     @Override
     public void lerpMotion(double dx, double dy, double dz) {
-        var config = ConfigStore.instance.getConfig().movementHackConfig;
-        if (config.antiKnockback) {
+        MovementHackConfig config = Movement.INSTANCE.getSettings().get();
+        if (config.antiKnockback()) {
             return;
         }
         super.lerpMotion(dx, dy, dz);
     }
 
     @Override
-    public void push(double dx, double dy, double dz) {
-        var config = ConfigStore.instance.getConfig().movementHackConfig;
-        if (config.antiPush) {
-            return;
+    public boolean isPushable() {
+        MovementHackConfig config = Movement.INSTANCE.getSettings().get();
+        if (config.antiPush()) {
+            // entity collisions check this before pushing, other pushes like riptide launch don't
+            return false;
         }
-        super.push(dx, dy, dz);
+        return super.isPushable();
     }
 
     @Override
     protected float getJumpPower() {
-        MovementHackConfig config = ConfigStore.instance.getConfig().movementHackConfig;
-        if (config.scaleJumpHeight) {
-            return (float) (Math.sqrt(config.jumpHeightFactor) * super.getJumpPower());
+        MovementHackConfig config = Movement.INSTANCE.getSettings().get();
+        if (config.scaleJumpHeight()) {
+            return (float) (Math.sqrt(config.jumpHeightFactor()) * super.getJumpPower());
         } else {
             return super.getJumpPower();
         }
     }
 
+    @ModifyArg(
+            method = "move",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/AbstractClientPlayer;move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V"),
+            index = 1)
+    private Vec3 onModifyDeltaMove(MoverType type, Vec3 delta) {
+        return type == MoverType.SELF ? ElytraFly.INSTANCE.onModifyDeltaMove(delta) : delta;
+    }
+
+    @Inject(at = @At("HEAD"), method = "openTextEdit", cancellable = true)
+    private void onOpenTextEdit(SignBlockEntity sign, boolean isFrontText, CallbackInfo info) {
+        Privacy.INSTANCE.checkSign(sign.getBackText(), sign.getFrontText())
+                .ifPresent(reason -> {
+                    this.connection.getConnection().disconnect(reason);
+                    info.cancel();
+                });
+    }
+
+    @SuppressWarnings("deprecation")
     @Override
-    public void move(MoverType type, Vec3 delta) {
-        delta = ElytraFly.instance.onBeforeMove(type, delta);
-        super.move(type, delta);
+    public boolean updateFluidHeightAndDoFluidPushing(TagKey<Fluid> fluid, double p_204033_) {
+        MovementHackConfig config = Movement.INSTANCE.getSettings().get();
+        if (config.disableWaterPush()) {
+            Vec3 delta = this.getDeltaMovement();
+            boolean result = super.updateFluidHeightAndDoFluidPushing(fluid, p_204033_);
+            this.setDeltaMovement(delta);
+            return result;
+        } else {
+            return super.updateFluidHeightAndDoFluidPushing(fluid, p_204033_);
+        }
+    }
+
+    @Override
+    public float maxUpStep() {
+        StepUpConfig config = StepUp.INSTANCE.getSettings().get();
+        if (config.enabled()) {
+            return (float) config.height();
+        } else {
+            return super.maxUpStep();
+        }
+    }
+
+    // Since 26.3 vanilla interpolates local player view rotation with partial ticks. Before that view rotation is
+    // current rotation, so rotation changed in tick (continuous visible aim) jumps every tick. Vanilla keeps old and
+    // current rotation equal between ticks (mouse turns change both by the same delta), so this changes nothing unless
+    // rotation was set during the tick. Passenger branch of getViewYRot already interpolates.
+    @ModifyInvocationResult(method = "getViewXRot", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getXRot()F"))
+    private static float onGetViewXRot(float original, @InvokeReceiver LocalPlayer player, @MethodArgument float partialTicks) {
+        return partialTicks == 1 ? original : Mth.lerp(partialTicks, player.xRotO, original);
+    }
+
+    @ModifyInvocationResult(method = "getViewYRot", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getYRot()F"))
+    private static float onGetViewYRot(float original, @InvokeReceiver LocalPlayer player, @MethodArgument float partialTicks) {
+        return partialTicks == 1 ? original : Mth.rotLerp(partialTicks, player.yRotO, original);
     }
 }

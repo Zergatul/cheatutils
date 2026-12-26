@@ -6,12 +6,16 @@ public class BusyCounter {
 
     private static final int KEEP_SECONDS = 1;
 
-    private final LinkedList<Entry> entries = new LinkedList<>();
+    private final LinkedList<Entry> entries;
+
+    public BusyCounter() {
+        entries = new LinkedList<>();
+    }
 
     public void startWait() {
         long now = System.nanoTime();
         synchronized (entries) {
-            clearOldEntries(now);
+            clearOldEntries();
             updateLast(now);
             entries.addLast(new Entry(true, now));
         }
@@ -20,29 +24,38 @@ public class BusyCounter {
     public void startLoad() {
         long now = System.nanoTime();
         synchronized (entries) {
-            clearOldEntries(now);
+            clearOldEntries();
             updateLast(now);
             entries.addLast(new Entry(false, now));
         }
     }
 
+    public void dispose() {
+        synchronized (entries) {
+            entries.clear();
+            entries.addLast(new Entry(true, System.nanoTime()));
+        }
+    }
+
     public double getLoad(int seconds) {
         long now = System.nanoTime();
-        long from = now - seconds * 1_000_000_000L;
+        long from = now - seconds * 1000000000L;
         synchronized (entries) {
-            clearOldEntries(now);
             updateLast(now);
             long totalWait = 0;
             long totalLoad = 0;
-            for (Entry entry : entries) {
-                if (entry.waiting) {
+            for (Entry entry: entries) {
+                if (entry.isWaiting) {
                     totalWait += entry.getIntersection(from, now);
                 } else {
                     totalLoad += entry.getIntersection(from, now);
                 }
             }
-            long total = totalLoad + totalWait;
-            return total == 0 ? 0 : (double) totalLoad / total;
+            if (totalLoad + totalWait == 0) {
+                return 0d;
+            } else {
+                return 1d * totalLoad / (totalWait + totalLoad);
+            }
         }
     }
 
@@ -52,27 +65,34 @@ public class BusyCounter {
         }
     }
 
-    private void clearOldEntries(long now) {
-        while (!entries.isEmpty() && now - entries.getFirst().end > KEEP_SECONDS * 1_000_000_000L) {
-            entries.removeFirst();
+    private void clearOldEntries() {
+        long now = System.nanoTime();
+        while (!entries.isEmpty()) {
+            Entry first = entries.getFirst();
+            if (now - first.end > KEEP_SECONDS * 1000000000L) {
+                entries.removeFirst();
+            } else {
+                break;
+            }
         }
     }
 
     private static class Entry {
-        private final boolean waiting;
-        private final long start;
-        private long end;
+        public boolean isWaiting;
+        public long start;
+        public long end;
 
-        private Entry(boolean waiting, long start) {
-            this.waiting = waiting;
+        public Entry(boolean isWaiting, long start) {
+            this.isWaiting = isWaiting;
             this.start = start;
             this.end = start;
         }
 
-        private long getIntersection(long from, long to) {
+        public long getIntersection(long from, long to) {
             from = Math.max(start, from);
             to = Math.min(end, to);
-            return Math.max(0, to - from);
+            long result = to - from;
+            return Math.max(0, result);
         }
     }
 }

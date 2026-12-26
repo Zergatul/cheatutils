@@ -42,7 +42,6 @@ export function createComponent(template) {
         created() {
             http.get('/api/schematica').then(response => {
                 this.config = response;
-                this.onConfigLoaded();
             });
             this.reloadSummaries();
         },
@@ -99,9 +98,6 @@ export function createComponent(template) {
                     reader.readAsDataURL(file);
                 });
             },
-            onConfigLoaded() {
-                this.slots = this.config.autoSelectSlots.join(',');
-            },
             onFileSelected() {
                 this.getFile().then(file => {
                     if (file == null) {
@@ -131,21 +127,6 @@ export function createComponent(template) {
                         alert(error.message + '\n' + error.response);
                     });
                 });
-            },
-            onSlotsUpdate() {
-                let slots = this.slots.trim().split(',').filter(s => s).map(s => parseInt(s));
-                if (slots.some(i => isNaN(i))) {
-                    this.onConfigLoaded();
-                    alert('Invalid format');
-                    return;
-                }
-                if (slots.some(i => i <= 0 || i >= 10)) {
-                    this.onConfigLoaded();
-                    alert('Slot number out of range. Use 1..9');
-                    return;
-                }
-                this.config.autoSelectSlots = slots;
-                this.update();
             },
             async onItemEditApply(item, state) {
                 const { states, formatted } = await getBlockStates();
@@ -224,7 +205,6 @@ export function createComponent(template) {
             update() {
                 http.post('/api/schematica', this.config).then(response => {
                     this.config = response;
-                    this.onConfigLoaded();
                 });
             },
             async download() {
@@ -270,6 +250,7 @@ export function createComponent(template) {
     components.add(args, 'Radio');
     components.add(args, 'SwitchCheckbox');
     components.add(args, 'AutoComplete');
+    components.add(args, 'InteractionEditor');
 
     return withCss(import.meta.url, args);
 }

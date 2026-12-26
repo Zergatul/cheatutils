@@ -1,21 +1,22 @@
 <div class="module-main" v-if="config">
     <div class="description">
-        Disable all fogs (water, lava, powder snow).
+        Disable all fogs (water, lava, powder snow).<br>
+        Works with Sodium, doesn't work with Iris shaders.
     </div>
 
     <div class="module-sections">
         <div>
-            <switch-checkbox v-model="config.disableFog" @change="update()">Enabled</switch-checkbox>
+            <switch-checkbox v-model="config.enabled" @change="update()">Enabled</switch-checkbox>
         </div>
 
         <fieldset>
             <legend>
                 Method
             </legend>
-            <radio name="fog-method" value="SkipSetupFog" v-model="config.method" @change="update()">
+            <radio name="on-ground" value="SkipSetupFog" v-model="config.method" @change="update()">
                 Skip FogRenderer.setupFog(...)
             </radio>
-            <radio name="fog-method" value="FogDistanceMod" v-model="config.method" @change="update()">
+            <radio name="on-ground" value="FogDistanceMod" v-model="config.method" @change="update()">
                 Modify fog distances: near plane = 10000, far plane = 1000000
             </radio>
             <div class="section-description">

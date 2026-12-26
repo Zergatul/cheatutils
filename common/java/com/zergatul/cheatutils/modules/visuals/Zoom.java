@@ -3,10 +3,11 @@ package com.zergatul.cheatutils.modules.visuals;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.common.events.GetFieldOfViewEvent;
 import com.zergatul.cheatutils.modules.Module;
+import net.minecraft.Util;
 
 public class Zoom implements Module {
 
-    public static final Zoom instance = new Zoom();
+    public static final Zoom INSTANCE = new Zoom();
 
     private State state;
     private long begin;
@@ -27,7 +28,7 @@ public class Zoom implements Module {
         switch (state) {
             case NONE -> {
                 state = State.ZOOM_IN;
-                begin = System.nanoTime();
+                begin = Util.getNanos();
                 end = begin + (long) (seconds * 1e9);
                 finalFov = fov;
             }
@@ -39,7 +40,7 @@ public class Zoom implements Module {
             case ZOOM_OUT -> {
                 state = State.ZOOM_IN;
                 long duration = end - begin;
-                long now = System.nanoTime();
+                long now = Util.getNanos();
                 long elapsed = now - begin;
                 end = now + elapsed;
                 begin = end - duration;
@@ -53,7 +54,7 @@ public class Zoom implements Module {
             case ZOOM_IN -> {
                 state = State.ZOOM_OUT;
                 long duration = end - begin;
-                long now = System.nanoTime();
+                long now = Util.getNanos();
                 long elapsed = now - begin;
                 end = now + elapsed;
                 begin = end - duration;
@@ -61,7 +62,7 @@ public class Zoom implements Module {
             case ZOOM_STATIC -> {
                 state = State.ZOOM_OUT;
                 long duration = end - begin;
-                begin = System.nanoTime();
+                begin = Util.getNanos();
                 end = begin + duration;
             }
         }
@@ -72,7 +73,7 @@ public class Zoom implements Module {
     }
 
     private void onGetFov(GetFieldOfViewEvent event) {
-        long now = System.nanoTime();
+        long now = Util.getNanos();
         double originalFov = event.get();
         switch (state) {
             case ZOOM_IN:
@@ -81,9 +82,7 @@ public class Zoom implements Module {
                     onGetFov(event);
                     return;
                 }
-                double fraction = 1d * (now - begin) / (end - begin);
-                double transform = linear(fraction);
-                event.set(originalFov + transform * (finalFov - originalFov));
+                event.set(perceptual(originalFov, finalFov, 1d * (now - begin) / (end - begin)));
                 break;
 
             case ZOOM_STATIC:
@@ -95,17 +94,28 @@ public class Zoom implements Module {
                     state = State.NONE;
                     return;
                 }
-                fraction = 1d * (end - now) / (end - begin);
-                transform = linear(fraction);
-                event.set(originalFov + transform * (finalFov - originalFov));
+                event.set(perceptual(finalFov, originalFov, 1d * (now - begin) / (end - begin)));
                 break;
         }
 
         fovFactor = event.get() / originalFov;
     }
 
-    private double linear(double value) {
-        return value;
+    private double perceptual(double fov1, double fov2, double t) {
+        assert 0 <= t && t <= 1;
+
+        double scale1 = 1 / Math.tan(Math.toRadians(fov1 / 2));
+        double scale2 = 1 / Math.tan(Math.toRadians(fov2 / 2));
+        double scale = lerp(scale1, scale2, smoothstep(t));
+        return Math.toDegrees(2 * Math.atan(1 / scale));
+    }
+
+    private double smoothstep(double t) {
+        return t * t * (3 - 2 * t);
+    }
+
+    public static double lerp(double v1, double v2, double t) {
+        return v1 + t * (v2 - v1);
     }
 
     private enum State {

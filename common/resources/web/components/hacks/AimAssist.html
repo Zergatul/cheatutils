@@ -21,10 +21,21 @@
                         if (aimAssist.hasBowAssistTarget()) {
                             let id = aimAssist.getBowAssistEntityId();
                             overlay.addAtPosition(
-                                window.getGuiWidth() / 2 + 16,
-                                window.getGuiHeight() / 2 + 16,
+                                window.getWidth() / 2 + 16,
+                                window.getHeight() / 2 + 16,
                                 "#FFFFFF",
                                 "Target: " + game.entities.getName(id));
+                        }
+                    `' />
+
+                    Or you can configure Entity ESP to highlight this entity via custom script.
+                    Add Entity ESP entry for LivingEntity class,
+                    check "Enabled", uncheck "Tracer", check "Outline", uncheck "Collision Box",
+                    check "Custom Script", add below script, click "Save" to save the script,
+                    go back to Entity ESP list, and move LivingEntity to the top on the list:
+                    <CodeBlock :code='`
+                        if (id != aimAssist.getBowAssistEntityId()) {
+                            event.disableOutline();
                         }
                     `' />
                 </div>

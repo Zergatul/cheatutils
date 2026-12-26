@@ -13,22 +13,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinGuiGraphics {
 
     @Inject(at = @At("HEAD"), method = "renderTooltip(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;II)V")
-    private void onBeforeRenderTooltip1(Font font, ItemStack itemStack, int i, int j, CallbackInfo ci) {
+    private void onBeforeRenderTooltip(Font font, ItemStack itemStack, int i, int j, CallbackInfo ci) {
         GuiGraphicsHelper.tooltipItemStack = itemStack;
     }
 
     @Inject(at = @At("TAIL"), method = "renderTooltip(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;II)V")
-    private void onAfterRenderTooltip1(Font font, ItemStack itemStack, int i, int j, CallbackInfo ci) {
-        GuiGraphicsHelper.tooltipItemStack = null;
-    }
-
-    @Inject(at = @At("HEAD"), method = "renderTooltip(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;II)V")
-    private void onBeforeRenderTooltip2(Font font, ItemStack itemStack, int i, int j, CallbackInfo ci) {
-        GuiGraphicsHelper.tooltipItemStack = itemStack;
-    }
-
-    @Inject(at = @At("TAIL"), method = "renderTooltip(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;II)V")
-    private void onAfterRenderTooltip2(Font font, ItemStack itemStack, int i, int j, CallbackInfo ci) {
+    private void onAfterRenderTooltip(Font font, ItemStack itemStack, int i, int j, CallbackInfo ci) {
         GuiGraphicsHelper.tooltipItemStack = null;
     }
 }

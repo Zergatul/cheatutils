@@ -2,9 +2,11 @@ package com.zergatul.cheatutils.modules.automation;
 
 import com.zergatul.cheatutils.collections.ImmutableList;
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.configs.AutoCraftConfig;
-import com.zergatul.cheatutils.configs.ConfigStore;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.Settings;
+import com.zergatul.cheatutils.configs.modules.AutoCraftConfig;
 import com.zergatul.cheatutils.mixins.common.accessors.CraftingScreenAccessor;
+import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.CraftingScreen;
 import net.minecraft.world.inventory.ClickType;
@@ -20,24 +22,31 @@ import java.util.*;
 
 public class AutoCraft {
 
-    public static final AutoCraft instance = new AutoCraft();
+    public static final AutoCraft INSTANCE = new AutoCraft();
 
+    private final SettingHandle<AutoCraftConfig> settings = Settings.get(AutoCraftConfig.class);
     private final Minecraft mc = Minecraft.getInstance();
     private final Logger logger = LogManager.getLogger(AutoCraft.class);
     private State state = State.NONE;
 
     private AutoCraft() {
-        Events.ClientTickEnd.add(this::onClientTickEnd);
+        Events.InGameTickEnd.add(this::onClientTickEnd);
+
+        WebApiRegistry.INSTANCE.register("auto-craft", settings, AutoCraftConfig.class);
+    }
+
+    public SettingHandle<AutoCraftConfig> getSettings() {
+        return settings;
     }
 
     private void onClientTickEnd() {
-        if (mc.player == null || mc.level == null) {
+        if (mc.player == null || mc.level == null || mc.gameMode == null) {
             state = State.NONE;
             return;
         }
 
-        AutoCraftConfig config = ConfigStore.instance.getConfig().autoCraftConfig;
-        if (!config.enabled || config.items.length == 0) {
+        AutoCraftConfig config = settings.get();
+        if (!config.enabled() || config.items().isEmpty()) {
             state = State.NONE;
             return;
         }
@@ -51,12 +60,10 @@ public class AutoCraft {
             state = State.START;
         }
 
-        mc.getProfiler().push("auto-craft");
-
         try {
             switch (state) {
                 case START:
-                    Recipe<?> recipe = findRecipe(config);
+                    CraftingRecipe recipe = findRecipe(config);
                     if (recipe != null) {
                         boolean shift = recipe.getResultItem(mc.level.registryAccess()).getItem().getMaxStackSize() > 1;
                         mc.gameMode.handlePlaceRecipe(craftingScreen.getMenu().containerId, recipe, shift);
@@ -79,28 +86,30 @@ public class AutoCraft {
                     }
                     break;
             }
-        }
-        catch (Exception e) {
+        } catch (Exception e) {
             logger.error(e);
-            config.enabled = false;
+            settings.update(c -> c.withEnabled(false));
         }
-
-        mc.getProfiler().pop();
     }
 
-    private Recipe<?> findRecipe(AutoCraftConfig config) {
+    private CraftingRecipe findRecipe(AutoCraftConfig config) {
+        assert mc.level != null;
+        assert mc.player != null;
+
         ImmutableList<ItemStack> inventory = new ImmutableList<>(mc.player.getInventory().items.stream().map(ItemStack::copy).toList());
-        List<Recipe<?>> recipes = mc.player.getRecipeBook().getCollections().stream()
+
+        List<CraftingRecipe> recipes = mc.player.getRecipeBook().getCollections().stream()
                 .flatMap(c -> c.getRecipes().stream())
                 .filter(r -> r instanceof CraftingRecipe)
+                .map(r -> (CraftingRecipe) r)
                 .toList();
 
-        for (Item baseItem : config.items) {
+        for (Item baseItem : config.items()) {
             // queue for next recipes to process
             Queue<CraftingTreeEntry> queue = new LinkedList<>();
 
             // add base recipes to queue
-            for (Recipe<?> recipe : recipes) {
+            for (CraftingRecipe recipe : recipes) {
                 if (!recipe.getResultItem(mc.level.registryAccess()).is(baseItem)) {
                     continue;
                 }
@@ -108,10 +117,10 @@ public class AutoCraft {
                 queue.add(new CraftingTreeEntry(recipe, null));
             }
 
-            while (queue.size() > 0) {
+            while (!queue.isEmpty()) {
                 CraftingTreeEntry entry = queue.poll();
                 List<Item> missing = getMissingIngredients(entry, inventory);
-                if (missing.size() == 0) {
+                if (missing.isEmpty()) {
                     // found recipe we can craft
                     return entry.recipe;
                 }
@@ -120,7 +129,7 @@ public class AutoCraft {
                 for (Item item : missing) {
                     // find recipes
                     recipesLoop:
-                    for (Recipe<?> recipe : recipes) {
+                    for (CraftingRecipe recipe : recipes) {
                         if (!recipe.getResultItem(mc.level.registryAccess()).is(item)) {
                             continue;
                         }
@@ -182,9 +191,9 @@ public class AutoCraft {
         INVALID
     }
 
-    private record CraftingTreeEntry(Recipe<?> recipe, AutoCraft.CraftingTreeEntry parent) {
+    private record CraftingTreeEntry(CraftingRecipe recipe, AutoCraft.CraftingTreeEntry parent) {
 
-        public boolean has(Recipe<?> recipe) {
+        public boolean has(CraftingRecipe recipe) {
             for (CraftingTreeEntry current = this; current != null; current = current.parent) {
                 if (current.recipe == recipe) {
                     return true;

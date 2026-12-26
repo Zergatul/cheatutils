@@ -29,7 +29,7 @@ export function createComponent(template) {
                 http.post('/api/world-download', 'start:' + this.name).then(response => {
                     this.setStatus(response);
                 }).catch(error => {
-                    alert(error.response);
+                    alert(error.message + '\n' + error.response);
                 }).finally(() => {
                     this.loading = false;
                 });
@@ -39,7 +39,7 @@ export function createComponent(template) {
                 http.post('/api/world-download', 'stop').then(response => {
                     this.setStatus(response);
                 }).catch(error => {
-                    alert(error.response);
+                    alert(error.message + '\n' + error.response);
                 }).finally(() => {
                     this.loading = false;
                 });;

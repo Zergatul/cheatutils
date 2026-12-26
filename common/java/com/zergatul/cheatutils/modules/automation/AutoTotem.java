@@ -1,11 +1,13 @@
 package com.zergatul.cheatutils.modules.automation;
 
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.configs.AutoTotemConfig;
-import com.zergatul.cheatutils.configs.ConfigStore;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.Settings;
+import com.zergatul.cheatutils.configs.modules.AutoTotemConfig;
 import com.zergatul.cheatutils.modules.Module;
 import com.zergatul.cheatutils.utils.InventorySlot;
 import com.zergatul.cheatutils.utils.InventoryUtils;
+import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
@@ -14,12 +16,19 @@ import net.minecraft.world.item.Items;
 
 public class AutoTotem implements Module {
 
-    public static final AutoTotem instance = new AutoTotem();
+    public static final AutoTotem INSTANCE = new AutoTotem();
 
+    private final SettingHandle<AutoTotemConfig> settings = Settings.get(AutoTotemConfig.class);
     private final Minecraft mc = Minecraft.getInstance();
 
     private AutoTotem() {
-        Events.ClientTickEnd.add(this::onClientTickEnd);
+        Events.InGameTickEnd.add(this::onClientTickEnd);
+
+        WebApiRegistry.INSTANCE.register("auto-totem", settings, AutoTotemConfig.class);
+    }
+
+    public SettingHandle<AutoTotemConfig> getSettings() {
+        return settings;
     }
 
     private void onClientTickEnd() {
@@ -27,12 +36,12 @@ public class AutoTotem implements Module {
             return;
         }
 
-        AutoTotemConfig config = ConfigStore.instance.getConfig().autoTotemConfig;
-        if (!config.enabled) {
+        AutoTotemConfig config = settings.get();
+        if (!config.enabled()) {
             return;
         }
 
-        if (config.skipIfUsingItem && mc.player.isUsingItem()) {
+        if (config.skipIfUsingItem() && mc.player.isUsingItem()) {
             return;
         }
 
@@ -42,6 +51,7 @@ public class AutoTotem implements Module {
             int totemSlot = -1;
             for (int i = 0; i < 36; i++) {
                 ItemStack itemStack = inventory.getItem(i);
+                // 1.20.1: no DataComponents.DEATH_PROTECTION
                 if (itemStack.getItem() == Items.TOTEM_OF_UNDYING) {
                     totemSlot = i;
                     break;

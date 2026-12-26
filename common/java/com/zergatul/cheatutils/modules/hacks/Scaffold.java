@@ -1,11 +1,13 @@
 package com.zergatul.cheatutils.modules.hacks;
 
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.ScaffoldConfig;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.Settings;
+import com.zergatul.cheatutils.configs.modules.ScaffoldConfig;
 import com.zergatul.cheatutils.modules.Module;
 import com.zergatul.cheatutils.utils.InventorySlot;
 import com.zergatul.cheatutils.utils.InventoryUtils;
+import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -28,21 +30,28 @@ import java.util.Optional;
 
 public class Scaffold implements Module {
 
-    public static final Scaffold instance = new Scaffold();
+    public static final Scaffold INSTANCE = new Scaffold();
 
+    private final SettingHandle<ScaffoldConfig> settings = Settings.get(ScaffoldConfig.class);
     private final Minecraft mc = Minecraft.getInstance();
     private final List<BlockPos> list = new ArrayList<>();
 
     private Scaffold() {
-        Events.ClientTickEnd.add(this::onClientTickEnd);
+        Events.InGameTickEnd.add(this::onClientTickEnd);
+
+        WebApiRegistry.INSTANCE.register("scaffold", settings, ScaffoldConfig.class);
+    }
+
+    public SettingHandle<ScaffoldConfig> getSettings() {
+        return settings;
     }
 
     private void onClientTickEnd() {
         if (mc.player == null || mc.level == null) {
             return;
         }
-        ScaffoldConfig config = ConfigStore.instance.getConfig().scaffoldConfig;
-        if (config.enabled) {
+        ScaffoldConfig config = settings.get();
+        if (config.enabled()) {
             double x = mc.player.getX();
             double y = mc.player.getY();
             double z = mc.player.getZ();
@@ -52,23 +61,23 @@ public class Scaffold implements Module {
             list.clear();
             list.add(new BlockPos(Mth.floor(x), yb, Mth.floor(z)));
 
-            if (config.distance > 0) {
-                BlockPos bp1 = new BlockPos(new BlockPos(Mth.floor(x + config.distance), yb, Mth.floor(z)));
+            if (config.distance() > 0) {
+                BlockPos bp1 = new BlockPos(Mth.floor(x + config.distance()), yb, Mth.floor(z));
                 if (!list.contains(bp1)) {
                     list.add(bp1);
                 }
 
-                BlockPos bp2 = new BlockPos(new BlockPos(Mth.floor(x - config.distance), yb, Mth.floor(z)));
+                BlockPos bp2 = new BlockPos(Mth.floor(x - config.distance()), yb, Mth.floor(z));
                 if (!list.contains(bp2)) {
                     list.add(bp2);
                 }
 
-                BlockPos bp3 = new BlockPos(new BlockPos(Mth.floor(x), yb, Mth.floor(z - config.distance)));
+                BlockPos bp3 = new BlockPos(Mth.floor(x), yb, Mth.floor(z - config.distance()));
                 if (!list.contains(bp3)) {
                     list.add(bp3);
                 }
 
-                BlockPos bp4 = new BlockPos(new BlockPos(Mth.floor(x), yb, Mth.floor(z + config.distance)));
+                BlockPos bp4 = new BlockPos(Mth.floor(x), yb, Mth.floor(z + config.distance()));
                 if (!list.contains(bp4)) {
                     list.add(bp4);
                 }
@@ -92,7 +101,7 @@ public class Scaffold implements Module {
                 }
             }
 
-            if (!placed && config.attachToAir) {
+            if (!placed && config.attachToAir()) {
                 for (BlockPos bp: list) {
                     if (canPlaceBlock(mc.level.getBlockState(bp))) {
                         BlockPos other = bp.relative(Direction.DOWN);
@@ -109,6 +118,8 @@ public class Scaffold implements Module {
     }
 
     private void placeBlock(BlockPos destination, Direction direction, BlockPos neighbour, ScaffoldConfig config) {
+        assert mc.player != null;
+
         int selectedSlot = mc.player.getInventory().selected;
         Optional<InteractionHand> optional = selectItem(config);
         if (optional.isEmpty()) {
@@ -116,6 +127,9 @@ public class Scaffold implements Module {
         }
 
         InteractionHand hand = optional.get();
+        InventorySlot handSlot = hand == InteractionHand.MAIN_HAND ?
+                new InventorySlot(mc.player.getInventory().selected) :
+                new InventorySlot(EquipmentSlot.OFFHAND);
         ItemStack itemStack = mc.player.getItemInHand(hand);
         Item item = itemStack.getItem();
         //Block block = ((BlockItem) item).getBlock();
@@ -134,15 +148,15 @@ public class Scaffold implements Module {
             }
         }
 
-        if (config.keepSelectedSlot) {
+        if (config.keepSelectedSlot()) {
             mc.player.getInventory().selected = selectedSlot;
         }
 
-        if (itemStack.isEmpty() && config.replaceBlocksFromInventory) {
+        if (itemStack.isEmpty() && config.replaceBlocksFromInventory()) {
             for (int i = 9; i < 36; i++) {
                 ItemStack itemStack1 = mc.player.getInventory().getItem(i);
                 if (!itemStack1.isEmpty() && item == itemStack1.getItem()) {
-                    InventoryUtils.moveItemStack(new InventorySlot(i), hand == InteractionHand.MAIN_HAND ? new InventorySlot(mc.player.getInventory().selected) : new InventorySlot(EquipmentSlot.OFFHAND));
+                    InventoryUtils.moveItemStack(new InventorySlot(i), handSlot);
                     return;
                 }
             }
@@ -150,7 +164,9 @@ public class Scaffold implements Module {
     }
 
     private Optional<InteractionHand> selectItem(ScaffoldConfig config) {
-        Item mainHandItem = mc.player.getItemInHand(InteractionHand.MAIN_HAND).getItem();
+        assert mc.player != null;
+
+        Item mainHandItem = mc.player.getMainHandItem().getItem();
         if (mainHandItem instanceof BlockItem blockItem && isValidBlock(blockItem.getBlock(), config)) {
             return Optional.of(InteractionHand.MAIN_HAND);
         }

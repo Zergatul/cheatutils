@@ -1,10 +1,9 @@
 package com.zergatul.cheatutils.mixins.common.schematica;
 
-import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.extensions.RenderChunkRegionExtension;
-import com.zergatul.cheatutils.modules.automation.Schematica;
-import com.zergatul.cheatutils.schematics.SchematicaSectionCopy;
-import com.zergatul.cheatutils.schematics.WrapperRenderChunkRegion;
+import com.zergatul.cheatutils.modules.automation.schematica.Schematica;
+import com.zergatul.cheatutils.modules.automation.schematica.render.SchematicaSectionCopy;
+import com.zergatul.cheatutils.modules.automation.schematica.render.WrapperRenderChunkRegion;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.renderer.chunk.RenderChunkRegion;
@@ -51,7 +50,7 @@ public abstract class MixinRenderRegionCache {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/LevelChunk;isYSpaceEmpty(II)Z"))
     private static boolean onCheckIfRegionEmpty(LevelChunk chunk, int fromY, int toY) {
         SectionPos sectionPos = schematicaTargetSection_CU.get();
-        Schematica schematica = Schematica.instance;
+        Schematica schematica = Schematica.INSTANCE;
         if (sectionPos != null && schematica.isBlockRenderingEnabled() && schematica.hasBlocksAtSection(sectionPos.asLong())) {
             return false;
         }
@@ -70,7 +69,7 @@ public abstract class MixinRenderRegionCache {
         schematicaTargetSection_CU.remove();
 
         RenderChunkRegion region = info.getReturnValue();
-        Schematica schematica = Schematica.instance;
+        Schematica schematica = Schematica.INSTANCE;
         if (region == null || sectionPos == null || !schematica.isBlockRenderingEnabled() ||
                 !schematica.hasBlocksAtSection(sectionPos.asLong())) {
             return;
@@ -114,6 +113,6 @@ public abstract class MixinRenderRegionCache {
                 minSectionX,
                 minSectionY,
                 minSectionZ,
-                ConfigStore.instance.getConfig().schematicaConfig.shadeBlocks);
+                Schematica.INSTANCE.getSettings().get().shadeBlocks());
     }
 }

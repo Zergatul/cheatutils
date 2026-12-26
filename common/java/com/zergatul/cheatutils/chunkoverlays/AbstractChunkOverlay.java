@@ -1,20 +1,23 @@
 package com.zergatul.cheatutils.chunkoverlays;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.zergatul.cheatutils.concurrent.ClientTickEndExecutor;
+import com.zergatul.cheatutils.controllers.BlockEventsProcessor;
 import com.zergatul.cheatutils.utils.Dimension;
-import com.zergatul.cheatutils.controllers.ChunkController;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import org.apache.logging.log4j.LogManager;
+import org.joml.Matrix4f;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 
 public abstract class AbstractChunkOverlay {
 
@@ -25,56 +28,62 @@ public abstract class AbstractChunkOverlay {
     private final Map<Dimension, Map<SegmentPos, Segment>> dimensions = new ConcurrentHashMap<>();
     private final Set<Segment> updatedSegments = new HashSet<>();
     private final List<Segment> textureUploaded = new ArrayList<>();
-    private volatile boolean closed;
 
     protected AbstractChunkOverlay(int segmentSize, long updateDelay) {
         this.segmentSize = segmentSize;
         this.updateDelay = updateDelay;
-
     }
 
     public final void onEnabledChanged() {
-        ClientTickEndExecutor.instance.execute(() -> {
-            if (closed) {
-                return;
-            }
+        ClientTickEndExecutor.INSTANCE.execute(() -> {
             if (isEnabled()) {
-                ChunkController.instance.getLoadedChunks().forEach(p -> onChunkLoaded(p.getSecond()));
+                AtomicReferenceArray<LevelChunk> chunks = BlockEventsProcessor.INSTANCE.getRawChunks();
+                for (int i = 0; i < chunks.length(); i++) {
+                    LevelChunk chunk = chunks.get(i);
+                    if (chunk == null) {
+                        continue;
+                    }
+                    onChunkLoaded(chunk);
+                }
             } else {
-                closeSegments();
+                for (Map<SegmentPos, Segment> segments : dimensions.values()) {
+                    for (Segment segment: segments.values()) {
+                        segment.close();
+                    }
+                    segments.clear();
+                }
+                updatedSegments.clear();
             }
+            onEnabledChangedInternal();
         });
     }
 
     public final void onChunkLoaded(LevelChunk chunk) {
-        if (closed || !isEnabled()) {
+        if (!isEnabled()) {
             return;
         }
 
         Dimension dimension = Dimension.get((ClientLevel) chunk.getLevel());
         Map<SegmentPos, Segment> segments = getSegmentsMap(dimension);
-        drawChunk(dimension, segments, chunk);
+        drawChunk(dimension, chunk, segments);
     }
 
     public final void onBlockChanged(Dimension dimension, BlockPos pos, BlockState state) {
-        if (closed || !isEnabled()) {
+        if (!isEnabled()) {
             return;
         }
 
-        var chunkPos = new ChunkPos(pos);
-        var segmentPos = new SegmentPos(chunkPos, segmentSize);
-        Map<SegmentPos, Segment> segments = dimensions.computeIfAbsent(dimension, d -> new HashMap<>());
+        ChunkPos chunkPos = new ChunkPos(pos);
+        SegmentPos segmentPos = new SegmentPos(chunkPos, segmentSize);
+        Map<SegmentPos, Segment> segments = getSegmentsMap(dimension);
         Segment segment = segments.get(segmentPos);
         processBlockChange(dimension, chunkPos, segment, pos, state);
     }
 
     public final void onPreRender() {
-        if (closed) {
-            return;
-        }
         textureUploaded.clear();
         long now = System.nanoTime();
-        for (Segment segment: updatedSegments) {
+        for (Segment segment : updatedSegments) {
             if (now - segment.updateTime > updateDelay) {
                 segment.onChange();
                 segment.updated = false;
@@ -83,7 +92,7 @@ public abstract class AbstractChunkOverlay {
             }
         }
 
-        for (Segment segment: textureUploaded) {
+        for (Segment segment : textureUploaded) {
             updatedSegments.remove(segment);
         }
     }
@@ -96,102 +105,33 @@ public abstract class AbstractChunkOverlay {
 
     public abstract boolean isEnabled();
 
-    public void onPostDrawSegments(Dimension dimension, PoseStack poseStack, float xp, float zp, float xc, float zc, float multiplier) {
+    public void onPostDrawSegments(Dimension dimension, Matrix4f matrix, float xp, float zp, float xc, float zc, float multiplier) {}
 
-    }
+    protected void onEnabledChangedInternal() {}
 
     protected final Map<SegmentPos, Segment> getSegmentsMap(Dimension dimension) {
-        return dimensions.computeIfAbsent(dimension, d -> new HashMap<>());
+        return dimensions.computeIfAbsent(dimension, d -> new ConcurrentHashMap<>());
     }
 
-    protected abstract boolean drawChunk(Dimension dimension, Map<SegmentPos, Segment> segments, LevelChunk chunk);
+    protected void drawChunk(Dimension dimension, LevelChunk chunk, Map<SegmentPos, Segment> segments) {}
 
-    protected abstract void processBlockChange(Dimension dimension, ChunkPos chunkPos, Segment segment, BlockPos pos, BlockState state);
+    protected void processBlockChange(Dimension dimension, ChunkPos chunkPos, Segment segment, BlockPos pos, BlockState state) {}
 
     protected final void addUpdatedSegment(Segment segment) {
         updatedSegments.add(segment);
     }
 
-    public final void close() {
-        closed = true;
-        closeSegments();
-    }
-
-    private void closeSegments() {
-        updatedSegments.clear();
-        textureUploaded.clear();
-        for (Map<SegmentPos, Segment> segments : dimensions.values()) {
-            for (Segment segment : segments.values()) {
-                segment.close();
+    protected NativeImage loadImage(String filename) {
+        ClassLoader classLoader = NewChunksOverlay.class.getClassLoader();
+        InputStream stream = classLoader.getResourceAsStream(filename);
+        try {
+            if (stream == null) {
+                throw new IllegalStateException("Stream is null.");
             }
-            segments.clear();
-        }
-        dimensions.clear();
-    }
-
-    public static class Segment {
-        public final SegmentPos pos;
-        public final NativeImage image;
-        public final DynamicTexture texture;
-        public boolean updated;
-        public long updateTime;
-
-        public Segment(SegmentPos pos, int segmentSize) {
-            this.pos = pos;
-            this.image = new NativeImage(segmentSize * 16, segmentSize * 16, true);
-            this.texture = new DynamicTexture(image);
-        }
-
-        public void onChange() {
-            texture.upload();
-        }
-
-        public void close() {
-            texture.close();
-        }
-
-        @Override
-        public int hashCode() {
-            return pos.hashCode();
-        }
-
-        @Override
-        public boolean equals(Object obj) {
-            if (this == obj) {
-                return true;
-            } else if (!(obj instanceof Segment)) {
-                return false;
-            } else {
-                Segment segment = (Segment) obj;
-                return this.pos.equals(segment.pos);
-            }
+            return NativeImage.read(stream);
+        } catch (IOException e) {
+            LogManager.getLogger(AbstractChunkOverlay.class).error("Cannot load image {}", filename, e);
+            return null;
         }
     }
-
-    public static class SegmentPos {
-        public int x;
-        public int z;
-
-        public SegmentPos(ChunkPos pos, int segmentSize) {
-            this.x = Math.floorDiv(pos.x, segmentSize);
-            this.z = Math.floorDiv(pos.z, segmentSize);
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(x, z);
-        }
-
-        @Override
-        public boolean equals(Object obj) {
-            if (this == obj) {
-                return true;
-            } else if (!(obj instanceof SegmentPos pos)) {
-                return false;
-            } else {
-                return this.x == pos.x && this.z == pos.z;
-            }
-        }
-    }
-
 }

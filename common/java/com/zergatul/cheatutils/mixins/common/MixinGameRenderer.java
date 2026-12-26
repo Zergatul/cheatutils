@@ -3,14 +3,14 @@ package com.zergatul.cheatutils.mixins.common;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.common.events.GetFieldOfViewEvent;
-import com.zergatul.cheatutils.common.events.RenderTickStartEvent;
-import com.zergatul.cheatutils.configs.ConfigStore;
+import com.zergatul.cheatutils.configs.modules.BobHurtConfig;
 import com.zergatul.cheatutils.modules.esp.FreeCam;
+import com.zergatul.cheatutils.modules.visuals.BobHurt;
 import com.zergatul.cheatutils.modules.visuals.FullBright;
-import com.zergatul.cheatutils.render.PartTick;
 import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -23,19 +23,19 @@ public abstract class MixinGameRenderer {
 
     @Inject(at = @At("HEAD"), method = "pick(F)V")
     private void onBeforePick(float vec33, CallbackInfo info) {
-        FreeCam.instance.onBeforeGameRendererPick();
+        FreeCam.INSTANCE.onBeforeGameRendererPick();
     }
 
     @Inject(at = @At("TAIL"), method = "pick(F)V")
     private void onAfterPick(float vec33, CallbackInfo info) {
-        FreeCam.instance.onAfterGameRendererPick();
+        FreeCam.INSTANCE.onAfterGameRendererPick();
     }
 
     @Redirect(
-            method = "renderItemInHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/Camera;F)V",
+            method = "renderItemInHand",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/CameraType;isFirstPerson()Z", ordinal = 0))
     private boolean onRenderItemInHandIsFirstPerson(CameraType cameraType) {
-        return FreeCam.instance.onRenderItemInHandIsFirstPerson(cameraType);
+        return FreeCam.INSTANCE.onRenderItemInHandIsFirstPerson(cameraType);
     }
 
     @Inject(
@@ -53,15 +53,22 @@ public abstract class MixinGameRenderer {
     }
 
     @Inject(at = @At("HEAD"), method = "render(FJZ)V")
-    private void onBeforeRender(float partialTicks, long nanoTime, boolean p_109096_, CallbackInfo info) {
-        PartTick.value = partialTicks;
-        Events.RenderTickStart.trigger(new RenderTickStartEvent(partialTicks));
+    private void onBeforeRender(float partialTicks, long nanoTime, boolean renderLevel, CallbackInfo info) {
+        Events.RenderTickStart.trigger(partialTicks);
     }
 
     @Inject(at = @At("HEAD"), method = "bobHurt(Lcom/mojang/blaze3d/vertex/PoseStack;F)V", cancellable = true)
     private void onBobHurt(PoseStack poseStack, float partialTicks, CallbackInfo info) {
-        if (ConfigStore.instance.getConfig().bobHurtConfig.enabled) {
+        BobHurtConfig config = BobHurt.INSTANCE.getSettings().get();
+        if (config.enabled()) {
             info.cancel();
+        }
+    }
+
+    @Inject(at = @At("HEAD"), method = "getNightVisionScale", cancellable = true)
+    private static void onBeforeNightVisionScale(LivingEntity camera, float a, CallbackInfoReturnable<Float> info) {
+        if (FullBright.INSTANCE.shouldFakeNighVision()) {
+            info.setReturnValue(1f);
         }
     }
 }

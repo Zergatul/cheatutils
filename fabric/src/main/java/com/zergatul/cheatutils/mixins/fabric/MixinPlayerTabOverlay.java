@@ -14,11 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(PlayerTabOverlay.class)
 public abstract class MixinPlayerTabOverlay {
 
-    @Inject(
-            at = @At("HEAD"),
-            method = "render(Lnet/minecraft/client/gui/GuiGraphics;ILnet/minecraft/world/scores/Scoreboard;Lnet/minecraft/world/scores/Objective;)V",
-            cancellable = true)
-    private void onRender(GuiGraphics graphics, int scaledWindowWidth, Scoreboard scoreboard, Objective objective, CallbackInfo info) {
+    @Inject(at = @At("HEAD"), method = "render", cancellable = true)
+    private void onRender(GuiGraphics graphics, int width, Scoreboard scoreboard, Objective objective, CallbackInfo info) {
         if (Events.PreRenderGuiOverlay.trigger(new PreRenderGuiOverlayEvent(PreRenderGuiOverlayEvent.GuiOverlayType.PLAYER_LIST))) {
             info.cancel();
         }

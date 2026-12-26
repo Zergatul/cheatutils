@@ -10,4 +10,7 @@ public interface CompositeStateAccessor {
 
     @Accessor("textureState")
     RenderStateShard.EmptyTextureStateShard getTextureState_CU();
+
+    @Accessor("cullState")
+    RenderStateShard.CullStateShard getCullState_CU();
 }

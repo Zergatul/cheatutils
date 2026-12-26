@@ -2,41 +2,43 @@ package com.zergatul.cheatutils.modules.scripting;
 
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.common.events.SendChatEvent;
-import com.zergatul.cheatutils.configs.ConfigStore;
+import com.zergatul.cheatutils.configs.*;
+import com.zergatul.cheatutils.configs.modules.ExecConfig;
 import com.zergatul.cheatutils.modules.Module;
 import com.zergatul.cheatutils.scripting.AsyncRunnable;
-import com.zergatul.cheatutils.scripting.ScriptCompilerRegistry;
+import com.zergatul.cheatutils.scripting.ScriptActivation;
 import com.zergatul.cheatutils.scripting.ScriptExecutionManager;
+import com.zergatul.cheatutils.scripting.ScriptRuntimeFailureHandler;
 import com.zergatul.cheatutils.scripting.ScriptType;
+import com.zergatul.cheatutils.scripting.ScriptCompilerRegistry;
 import com.zergatul.cheatutils.scripting.workspace.ScriptRef;
+import com.zergatul.cheatutils.web.WebApiRegistry;
 import com.zergatul.scripting.DiagnosticMessage;
-import com.zergatul.scripting.compiler.InstanceCompilationResult;
+import com.zergatul.scripting.compiler.ClassCompilationResult;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
-import org.jspecify.annotations.Nullable;
 
-import java.util.concurrent.CancellationException;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.Objects;
 
 public class Exec implements Module {
 
-    public static final Exec instance = new Exec();
+    public static final Exec INSTANCE = new Exec();
 
-    private static final int RUNTIME_FAILURE_PRIORITY = Integer.MAX_VALUE;
-
-    private final AtomicReference<RuntimeException> runtimeFailure = new AtomicReference<>();
-    private long nextExecutionId;
+    private final SettingHandle<ExecConfig> settings = Settings.get(ExecConfig.class);
 
     private Exec() {
         Events.SendChat.add(this::onSendChat);
-        Events.ClientTickEnd.add(this::onClientTickEnd, RUNTIME_FAILURE_PRIORITY);
+
+        WebApiRegistry.INSTANCE.register("exec", settings, ExecConfig.class);
+    }
+
+    public SettingHandle<ExecConfig> getSettings() {
+        return settings;
     }
 
     private void onSendChat(SendChatEvent event) {
-        if (!ConfigStore.instance.getConfig().execConfig.enabled) {
+        if (!settings.get().enabled()) {
             return;
         }
 
@@ -47,53 +49,23 @@ public class Exec implements Module {
         event.cancel();
 
         String code = event.getMessage().substring(1);
-        InstanceCompilationResult result = ScriptCompilerRegistry.INSTANCE.compile(ScriptType.KEYBINDING, code);
+        ClassCompilationResult result = ScriptCompilerRegistry.INSTANCE.compile(ScriptType.KEYBINDING, code);
         if (!result.isSuccess()) {
-            for (DiagnosticMessage message : result.getDiagnostics()) {
+            for (DiagnosticMessage message : Objects.requireNonNull(result.getDiagnostics())) {
                 systemMessage(message.message, 0xFFFF8080);
             }
             return;
         }
 
-        CompletableFuture<?> future;
         try {
-            ScriptRef ref = new ScriptRef(ScriptType.KEYBINDING, "Exec " + (++nextExecutionId));
-            future = ScriptExecutionManager.instance.execute(ref, result.<AsyncRunnable>getProgram());
+            ScriptActivation<AsyncRunnable> activation = new ScriptActivation<>(new ScriptRef(ScriptType.EXEC_CODE), ScriptCompilerRegistry.instantiate(result));
+            ScriptExecutionManager.INSTANCE.execute(() -> activation.execute(activation.program));
         } catch (Throwable e) {
-            RuntimeException crash = createRuntimeFailure(e);
-            if (crash != null) {
-                throw crash;
-            }
+            ScriptRuntimeFailureHandler.INSTANCE.reportSynchronous("Exec script failed.", e);
             return;
         }
 
-        future.whenComplete((value, throwable) -> crashOnRuntimeFailure(throwable));
         systemMessage("OK", 0xFF80FF80);
-    }
-
-    private void crashOnRuntimeFailure(@Nullable Throwable throwable) {
-        RuntimeException crash = createRuntimeFailure(throwable);
-        if (crash != null) {
-            runtimeFailure.compareAndSet(null, crash);
-        }
-    }
-
-    private void onClientTickEnd() {
-        RuntimeException crash = runtimeFailure.getAndSet(null);
-        if (crash != null) {
-            throw crash;
-        }
-    }
-
-    private @Nullable RuntimeException createRuntimeFailure(@Nullable Throwable throwable) {
-        Throwable failure = throwable;
-        while (failure instanceof CompletionException && failure.getCause() != null) {
-            failure = failure.getCause();
-        }
-        if (failure == null || failure instanceof CancellationException) {
-            return null;
-        }
-        return new RuntimeException("Exec script failed.", failure);
     }
 
     private void systemMessage(String message, int color) {

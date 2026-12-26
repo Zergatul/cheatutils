@@ -3,16 +3,16 @@ package com.zergatul.cheatutils.mixins.common;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.common.events.RenderWorldLastEvent;
-import com.zergatul.cheatutils.configs.ConfigStore;
 import com.zergatul.cheatutils.entities.FakePlayer;
 import com.zergatul.cheatutils.helpers.MixinLevelRendererHelper;
 import com.zergatul.cheatutils.modules.esp.FreeCam;
+import com.zergatul.cheatutils.modules.visuals.NoWeather;
+import com.zergatul.cheatutils.render.MainFrameBuffer;
+import com.zergatul.cheatutils.render.gl.GlStateGuard;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.*;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -37,11 +37,11 @@ public abstract class MixinLevelRenderer {
     protected abstract void renderEntity(Entity p_109518_, double p_109519_, double p_109520_, double p_109521_, float p_109522_, PoseStack p_109523_, MultiBufferSource p_109524_);
 
     @ModifyArg(
-            method = "renderLevel(Lcom/mojang/blaze3d/vertex/PoseStack;FJZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;)V",
+            method = "renderLevel",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;setupRender(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;ZZ)V"),
             index = 3)
     private boolean onCallSetupRender(boolean isSpectator) {
-        if (FreeCam.instance.isActive()) {
+        if (FreeCam.INSTANCE.isActive()) {
             return true;
         } else {
             return isSpectator;
@@ -50,69 +50,87 @@ public abstract class MixinLevelRenderer {
 
     @Inject(
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;endLastBatch()V", ordinal = 0),
-            method = "renderLevel(Lcom/mojang/blaze3d/vertex/PoseStack;FJZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;)V")
+            method = "renderLevel")
     private void onAfterRenderEntities(
-            PoseStack matrices,
+            PoseStack poseStack,
             float partialTicks,
             long limitTime,
             boolean renderBlockOutline,
             Camera camera,
             GameRenderer gameRenderer,
-            LightTexture lightmapTextureManager,
-            Matrix4f projectionMatrix,
+            LightTexture lightTexture,
+            Matrix4f projection,
             CallbackInfo info
     ) {
-        if (FakePlayer.list.size() == 0) {
-            return;
-        }
-        LocalPlayer player = this.minecraft.player;
-        if (player == null) {
-            return;
-        }
-
-        MultiBufferSource.BufferSource source = this.renderBuffers.bufferSource();
-        Vec3 view = camera.getPosition();
-        double x = view.x;
-        double y = view.y;
-        double z = view.z;
-        for (FakePlayer fake : FakePlayer.list) {
-            if (fake.distanceToSqr(player) > 1) {
-                this.renderEntity(fake, x, y, z, partialTicks, matrices, source);
-            }
-        }
+        FakePlayer.render(this.minecraft, camera, renderBuffers, poseStack, this::renderEntity);
     }
 
-    @Inject(
-            method = "renderLevel(Lcom/mojang/blaze3d/vertex/PoseStack;FJZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;)V",
-            at = @At("RETURN"))
+    @Inject(at = @At("HEAD"), method = "renderLevel")
+    private void onRenderLevelBegin(
+            PoseStack poseStack,
+            float partialTicks,
+            long limitTime,
+            boolean renderBlockOutline,
+            Camera camera,
+            GameRenderer gameRenderer,
+            LightTexture lightTexture,
+            Matrix4f projection,
+            CallbackInfo info
+    ) {
+        Events.BeforeRenderWorld.trigger();
+    }
+
+    @Inject(at = @At("RETURN"), method = "renderLevel")
     private void onRenderLevelEnd(
-            PoseStack matrices,
+            PoseStack poseStack,
             float partialTicks,
             long limitTime,
             boolean renderBlockOutline,
             Camera camera,
             GameRenderer gameRenderer,
-            LightTexture lightmapTextureManager,
-            Matrix4f projectionMatrix,
+            LightTexture lightTexture,
+            Matrix4f projection,
             CallbackInfo info
     ) {
-        Events.RenderWorldLastRaw.trigger(new RenderWorldLastEvent(matrices, partialTicks, projectionMatrix));
-    }
-
-    @Inject(at = @At("HEAD"), method = "renderEntity")
-    private void onBeforeRenderEntity(Entity entity, double x, double y, double z, float partialTicks, PoseStack poseStack, MultiBufferSource bufferSource, CallbackInfo info) {
-        MixinLevelRendererHelper.currentEntity = entity;
-    }
-
-    @Inject(at = @At("TAIL"), method = "renderEntity")
-    private void onAfterRenderEntity(Entity entity, double x, double y, double z, float partialTicks, PoseStack poseStack, MultiBufferSource bufferSource, CallbackInfo info) {
-        MixinLevelRendererHelper.currentEntity = null;
+        // GlStateGuard restores GL state and GlStateManager caches. Handlers start with the main
+        // frame buffer bound, since mods such as Iris can leave their own frame buffer bound at this point
+        GlStateGuard guard = GlStateGuard.save();
+        MainFrameBuffer.bind();
+        Events.AfterRenderWorld.trigger(new RenderWorldLastEvent(camera, poseStack.last().pose(), projection, partialTicks));
+        guard.restore();
     }
 
     @Inject(at = @At("HEAD"), method = "renderSnowAndRain", cancellable = true)
     private void onRenderSnowAndRain(LightTexture p_109704_, float p_109705_, double p_109706_, double p_109707_, double p_109708_, CallbackInfo info) {
-        if (ConfigStore.instance.getConfig().noWeatherConfig.enabled) {
+        if (NoWeather.INSTANCE.getSettings().get().enabled()) {
             info.cancel();
         }
+    }
+
+    // only the main entity pass of renderLevel, not other renderEntity callers such as the Iris shadow pass
+    @ModifyArg(
+            method = "renderLevel",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;renderEntity(Lnet/minecraft/world/entity/Entity;DDDFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;)V"),
+            index = 0)
+    private Entity onBeforeRenderEntity(Entity entity) {
+        MixinLevelRendererHelper.current = entity;
+        return entity;
+    }
+
+    @Inject(
+            method = "renderLevel",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;renderEntity(Lnet/minecraft/world/entity/Entity;DDDFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;)V", shift = At.Shift.AFTER))
+    private void onAfterRenderEntity(
+            PoseStack poseStack,
+            float partialTicks,
+            long limitTime,
+            boolean renderBlockOutline,
+            Camera camera,
+            GameRenderer gameRenderer,
+            LightTexture lightTexture,
+            Matrix4f projection,
+            CallbackInfo info
+    ) {
+        MixinLevelRendererHelper.current = null;
     }
 }

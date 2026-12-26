@@ -1,28 +1,26 @@
 package com.zergatul.cheatutils.forge;
 
-import com.mojang.blaze3d.vertex.PoseStack;
+import com.zergatul.cheatutils.modules.visuals.ArmorOverlay;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.client.gui.overlay.ForgeGui;
 import net.minecraftforge.client.gui.overlay.IGuiOverlay;
 
 public class ArmorGuiOverlay implements IGuiOverlay {
 
-    private final Minecraft mc = Minecraft.getInstance();
-
     @Override
     public void render(ForgeGui gui, GuiGraphics graphics, float partialTick, int screenWidth, int screenHeight) {
-        if (mc.player == null) {
+        if (Minecraft.getInstance().options.hideGui || !gui.shouldDrawSurvivalElements()) {
             return;
         }
-        if (!mc.options.hideGui && gui.shouldDrawSurvivalElements()) {
+        if (!(Minecraft.getInstance().getCameraEntity() instanceof Player player)) {
+            return;
+        }
+        if (ArmorOverlay.INSTANCE.getSettings().get().enabled()) {
             gui.setupOverlayRenderState(true, false);
-            int left = screenWidth / 2 + 28;
-            int top = screenHeight - gui.rightHeight - 6;
-
-            if (com.zergatul.cheatutils.modules.visuals.ArmorOverlay.instance.render(graphics, left, top)) {
-                gui.rightHeight += 12;
-            }
+            ArmorOverlay.INSTANCE.render(graphics, player, screenWidth / 2 + 28, screenHeight - gui.rightHeight - 6);
+            gui.rightHeight += 12;
         }
     }
 }

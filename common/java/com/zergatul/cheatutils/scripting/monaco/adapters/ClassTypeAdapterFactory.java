@@ -33,7 +33,7 @@ public class ClassTypeAdapterFactory implements TypeAdapterFactory {
 
         @Override
         public Class<?> read(JsonReader in) {
-            throw new UnsupportedOperationException();
+            throw new RuntimeException();
         }
     }
 }

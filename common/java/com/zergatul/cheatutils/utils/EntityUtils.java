@@ -1,10 +1,11 @@
 package com.zergatul.cheatutils.utils;
 
-import com.zergatul.cheatutils.common.Registries;
+import com.zergatul.cheatutils.common.RegistryExtensions;
 import com.zergatul.cheatutils.mixins.common.accessors.EntityTypeAccessor;
 import com.zergatul.cheatutils.wrappers.ClassRemapper;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
@@ -44,30 +45,29 @@ public class EntityUtils {
         List<EntityInfo> finalClasses = new ArrayList<>();
         HashSet<EntityInfo> set = new HashSet<>();
 
-        EntityInfo playerInfo = new EntityInfo(Player.class, "minecraft:player");
-        finalClasses.add(playerInfo);
-        set.add(playerInfo);
+        EntityInfo info1 = new EntityInfo(Player.class, "minecraft:player");
+        finalClasses.add(info1);
+        set.add(info1);
 
-        EntityInfo localPlayerInfo = new EntityInfo(LocalPlayer.class);
-        finalClasses.add(localPlayerInfo);
-        set.add(localPlayerInfo);
+        EntityInfo info2 = new EntityInfo(LocalPlayer.class);
+        finalClasses.add(info2);
+        set.add(info2);
 
-        EntityInfo remotePlayerInfo = new EntityInfo(RemotePlayer.class);
-        finalClasses.add(remotePlayerInfo);
-        set.add(remotePlayerInfo);
+        EntityInfo info3 = new EntityInfo(RemotePlayer.class);
+        finalClasses.add(info3);
+        set.add(info3);
 
-        Registries.ENTITY_TYPES.getValues().stream().map(entityType -> {
-            if (entityType == EntityType.PLAYER) {
+        RegistryExtensions.getValues(BuiltInRegistries.ENTITY_TYPE).stream().map(et -> {
+            if (et == EntityType.PLAYER) {
                 return null;
             }
 
-            String key = Registries.ENTITY_TYPES.getKey(entityType).toString();
-            EntityType.EntityFactory<?> factory = ((EntityTypeAccessor) entityType).getFactory_CU();
+            String key = BuiltInRegistries.ENTITY_TYPE.getKey(et).toString();
+            EntityType.EntityFactory<?> factory = ((EntityTypeAccessor) et).getFactory_CU();
             Class<?> entityClass;
             try {
                 try {
-                    // Passing nulls intentionally triggers the factory's constructor or helper method.
-                    // Its stack trace lets us discover the concrete class without creating a fake Level.
+                    // we know it is not OK to pass null as parameters, but we do this explicitly to trigger exception
                     @SuppressWarnings("ConstantConditions")
                     Entity entity = factory.create(null, null);
                     entityClass = entity.getClass();
@@ -82,7 +82,7 @@ public class EntityUtils {
                     }
                 }
 
-                EntityInfo info = new EntityInfo(entityClass, key);
+                EntityInfo info = new EntityInfo(entityClass, BuiltInRegistries.ENTITY_TYPE.getKey(et).toString());
                 set.add(info);
                 return info;
             } catch (Throwable throwable) {
@@ -94,13 +94,14 @@ public class EntityUtils {
 
         Set<Class<?>> interfaces = new HashSet<>();
 
-        finalClasses.forEach(info -> {
-            forEachInterface(info.clazz, interfaces::add);
+        finalClasses.forEach(ei -> {
+            forEachInterface(ei.type, interfaces::add);
 
-            Class<?> clazz = info.clazz.getSuperclass();
+            Class<?> clazz = ei.type.getSuperclass();
             while (Entity.class.isAssignableFrom(clazz)) {
                 try {
-                    set.add(new EntityInfo(clazz));
+                    EntityInfo baseInfo = new EntityInfo(clazz);
+                    set.add(baseInfo);
                 } catch (Exception ex) {
                     logger.warn("Cannot create EntityInfo for base class {}.", clazz.getName(), ex);
                     continue;
@@ -109,7 +110,8 @@ public class EntityUtils {
             }
         });
 
-        classes = new ArrayList<>(set);
+        classes = new ArrayList<>();
+        classes.addAll(set);
         for (Class<?> iface : interfaces) {
             try {
                 classes.add(new EntityInfo(iface));
@@ -118,17 +120,19 @@ public class EntityUtils {
             }
         }
 
-        classes = classes.stream().sorted((info1, info2) -> info1.simpleName.compareToIgnoreCase(info2.simpleName)).toList();
+        classes = classes.stream().sorted((i1, i2) -> i1.simpleName.compareToIgnoreCase(i2.simpleName)).toList();
 
         classMap = new HashMap<>(classes.size());
-        for (EntityInfo info : classes) {
-            classMap.put(info.clazz.getName(), info);
+        for (EntityInfo info: classes) {
+            classMap.put(info.type.getName(), info);
         }
     }
 
     private static Optional<Class<?>> findEntityClassFromException(Throwable throwable) {
         StackTraceElement[] elements = throwable.getStackTrace();
 
+        // find index of first com.zergatul.cheatutils.EntityUtils class in stack trace
+        // we will check elements only before this index
         int index = -1;
         for (int i = 0; i < elements.length; i++) {
             if (elements[i].getClassName().equals(EntityUtils.class.getName())) {
@@ -141,22 +145,26 @@ public class EntityUtils {
         }
 
         while (index > 0) {
-            StackTraceElement element = elements[--index];
+            index--;
+            StackTraceElement element = elements[index];
 
             Class<?> clazz;
             try {
                 clazz = ClassUtils.forName(element.getClassName());
             } catch (ClassNotFoundException ex) {
-                logger.warn("Cannot get Class object for {}.", element.getClassName(), ex);
+                logger.warn("Cannot get Class object for {}.", element.getClassName());
+                logger.warn("Exception", ex);
                 continue;
             }
 
             Class<?> returnType;
+            // for constructor, we simply use current class
             if (element.getMethodName().equals("<init>")) {
                 returnType = clazz;
             } else {
+                // for methods, we have to check return value
                 List<Method> methods = Arrays.stream(clazz.getDeclaredMethods())
-                        .filter(method -> method.getName().equals(element.getMethodName()))
+                        .filter(m -> m.getName().equals(element.getMethodName()))
                         .toList();
                 if (methods.isEmpty()) {
                     logger.warn("Cannot find method {} for class {}.", element.getMethodName(), element.getClassName());
@@ -186,51 +194,52 @@ public class EntityUtils {
 
     public static class EntityInfo {
 
-        public Class<?> clazz;
+        public Class<?> type;
         public boolean isInterface;
         public String simpleName;
         public List<Class<?>> baseClasses;
         public List<Class<?>> interfaces;
         public String id;
 
-        public EntityInfo(Class<?> clazz) {
-            this(clazz, null);
+        public EntityInfo(Class<?> type) {
+            this(type, null);
         }
 
-        public EntityInfo(Class<?> clazz, String id) {
-            if (clazz.isInterface()) {
-                this.clazz = clazz;
-                simpleName = getSimpleName(clazz);
+        public EntityInfo(Class<?> type, String id) {
+            if (type.isInterface()) {
+                this.type = type;
+                simpleName = getSimpleName(type);
                 isInterface = true;
             } else {
-                if (!Entity.class.isAssignableFrom(clazz)) {
+                if (!Entity.class.isAssignableFrom(type)) {
                     throw new IllegalStateException("Not supported.");
                 }
 
-                this.clazz = clazz;
-                simpleName = getSimpleName(clazz);
+                this.type = type;
+                simpleName = getSimpleName(type);
+
                 this.id = id;
 
                 baseClasses = new ArrayList<>();
-                while (clazz != Entity.class) {
-                    clazz = clazz.getSuperclass();
-                    baseClasses.add(clazz);
+                while (type != Entity.class) {
+                    type = type.getSuperclass();
+                    baseClasses.add(type);
                 }
 
                 interfaces = new ArrayList<>();
-                forEachInterface(this.clazz, interfaces::add);
+                forEachInterface(this.type, iface -> interfaces.add(iface));
             }
         }
 
         @Override
         public int hashCode() {
-            return clazz.hashCode();
+            return type.hashCode();
         }
 
         @Override
         public boolean equals(Object obj) {
-            if (obj instanceof EntityInfo info) {
-                return info.clazz == clazz;
+            if (obj instanceof EntityInfo ei) {
+                return ei.type == type;
             } else {
                 return false;
             }

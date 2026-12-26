@@ -1,5 +1,5 @@
+import { createSimpleComponent } from '/components/SimpleModule.js'
+
 export function createComponent(template) {
-    return {
-        template: template
-    };
+    return createSimpleComponent('/api/bedrock-breaker', template);
 }

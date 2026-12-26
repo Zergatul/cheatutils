@@ -1,35 +1,24 @@
 package com.zergatul.cheatutils.mixins.common;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.common.events.ContainerRenderLabelsEvent;
-import com.zergatul.cheatutils.common.events.PreRenderTooltipEvent;
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.ContainerButtonsConfig;
-import com.zergatul.cheatutils.configs.ContainerSummaryConfig;
-import com.zergatul.cheatutils.controllers.ContainerButtonsController;
-import com.zergatul.cheatutils.modules.utilities.ContainerSummary;
-import net.minecraft.client.Minecraft;
+import com.zergatul.cheatutils.common.events.ContainerScreenCalculateHoveredSlotEvent;
+import com.zergatul.cheatutils.common.events.ContainerScreenRenderEvent;
+import com.zergatul.cheatutils.configs.modules.ContainerButtonsConfig;
+import com.zergatul.cheatutils.modules.automation.ContainerButtons;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.client.renderer.entity.ItemRenderer;
-import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.inventory.*;
-import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
-import java.util.ArrayList;
-import java.util.List;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(AbstractContainerScreen.class)
 public abstract class MixinAbstractContainerScreen<T extends AbstractContainerMenu> extends Screen {
@@ -43,8 +32,8 @@ public abstract class MixinAbstractContainerScreen<T extends AbstractContainerMe
     @Shadow
     protected int imageWidth;
 
-    @Shadow
     @Final
+    @Shadow
     protected T menu;
 
     protected MixinAbstractContainerScreen(Component component) {
@@ -54,115 +43,77 @@ public abstract class MixinAbstractContainerScreen<T extends AbstractContainerMe
     @Inject(at = @At("TAIL"), method = "init()V")
     private void onInit(CallbackInfo info) {
         Screen self = this;
-        if (!ContainerButtonsController.instance.isValidScreen(self)) {
+        if (!ContainerButtons.INSTANCE.isValidScreen(self)) {
             return;
         }
 
-        ContainerButtonsConfig config = ConfigStore.instance.getConfig().containerButtonsConfig;
+        ContainerButtonsConfig config = ContainerButtons.INSTANCE.getSettings().get();
         int cursor = this.leftPos + this.imageWidth;
         int space = 4;
-        if (config.showTakeAll) {
+        if (config.showTakeAll()) {
             int btnWidth = 72;
             int btnHeight = 20;
             cursor -= btnWidth;
             addRenderableWidget(
-                    new Button.Builder(Component.translatable("button.take.all"), this::onTakeAllPress)
+                    new Button.Builder(Component.translatable("button.take.all"), this::onTakeAllPress_CU)
                             .bounds(cursor, this.topPos - btnHeight, btnWidth, btnHeight)
                             .build());
             cursor -= space;
         }
-        if (config.showSmartPut) {
+        if (config.showSmartPut()) {
             int btnWidth = 72;
             int btnHeight = 20;
             cursor -= btnWidth;
             addRenderableWidget(
-                    new Button.Builder(Component.translatable("button.smart.put"), this::onSmartPutPress)
+                    new Button.Builder(Component.translatable("button.smart.put"), this::onSmartPutPress_CU)
                             .bounds(cursor, this.topPos - btnHeight, btnWidth, btnHeight)
                             .build());
             cursor -= space;
         }
-        if (config.showDropAll) {
+        if (config.showDropAll()) {
             int btnWidth = 72;
             int btnHeight = 20;
             cursor -= btnWidth;
             addRenderableWidget(
-                    new Button.Builder(Component.translatable("button.drop.all"), this::onDropAllPress)
+                    new Button.Builder(Component.translatable("button.drop.all"), this::onDropAllPress_CU)
                             .bounds(cursor, this.topPos - btnHeight, btnWidth, btnHeight)
                             .build());
         }
     }
 
+    // 1.20.1: no renderContents, the end of render is before subclasses render tooltips
     @Inject(at = @At("TAIL"), method = "render(Lnet/minecraft/client/gui/GuiGraphics;IIF)V")
-    private void onRender(GuiGraphics graphics, int slotIndex, int k, float l1, CallbackInfo info) {
-        ContainerSummaryConfig config = ConfigStore.instance.getConfig().containerSummaryConfig;
-        if (!config.enabled) {
-            return;
-        }
-
-        NonNullList<Slot> slots = this.menu.slots;
-        if (slots.size() == 0) {
-            return;
-        }
-
-        List<ItemStack> items = new ArrayList<>();
-        if (slots.get(0).container instanceof SimpleContainer container) {
-            for (int i = 0; i < container.getContainerSize(); i++) {
-                ItemStack itemStack = container.getItem(i);
-                if (!itemStack.isEmpty()) {
-                    items.add(itemStack);
-                }
-            }
-        } else {
-            if (config.showForInventory) {
-                Screen screen = this;
-                if (screen instanceof InventoryScreen inventory) {
-                    for (Slot slot : slots) {
-                        if (slot.container instanceof ResultContainer) {
-                            continue;
-                        }
-                        items.add(slot.getItem());
-                    }
-                }
-            }
-        }
-
-        if (items.size() == 0) {
-            return;
-        }
-
-        List<ContainerSummary.ItemDrawable> list = ContainerSummary.instance.groupItems(items);
-
-        RenderSystem.enableDepthTest();
-
-        boolean group = !Screen.hasAltDown();
-
-        list.forEach(d -> d.initDraw(this.font, group));
-        List<ContainerSummary.ItemsColumn> columns = ContainerSummary.instance.split(list);
-        columns.forEach(ContainerSummary.ItemsColumn::calculateWidth);
-
-        int cursor = this.leftPos + this.imageWidth + 2;
-        ItemRenderer renderer = Minecraft.getInstance().getItemRenderer();
-        for (ContainerSummary.ItemsColumn column: columns) {
-            cursor += column.draw(graphics, this.font, renderer, this.minecraft.player, cursor, this.topPos);
-        }
+    private void onAfterRenderContents(GuiGraphics graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
+        Events.ContainerScreenAfterRenderContents.trigger(
+                new ContainerScreenRenderEvent(
+                        (AbstractContainerScreen<?>) (Object) this,
+                        graphics,
+                        leftPos,
+                        topPos,
+                        imageWidth));
     }
 
-    private void onTakeAllPress(Button button) {
-        ContainerButtonsController.instance.takeAll(false);
+    @Unique
+    private void onTakeAllPress_CU(Button button) {
+        ContainerButtons.INSTANCE.takeAll(false);
     }
 
-    private void onSmartPutPress(Button button) {
-        ContainerButtonsController.instance.smartPut();
+    @Unique
+    private void onSmartPutPress_CU(Button button) {
+        ContainerButtons.INSTANCE.smartPut();
     }
 
-    private void onDropAllPress(Button button) {
-        ContainerButtonsController.instance.dropAll(false);
+    @Unique
+    private void onDropAllPress_CU(Button button) {
+        ContainerButtons.INSTANCE.dropAll(false);
     }
 
-    @Inject(
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;renderLabels(Lnet/minecraft/client/gui/GuiGraphics;II)V", shift = At.Shift.AFTER),
-            method = "render(Lnet/minecraft/client/gui/GuiGraphics;IIF)V")
-    private void onRenderLabels(GuiGraphics graphics, int x, int y, float partialTicks, CallbackInfo info) {
-        Events.ContainerRenderLabels.trigger(new ContainerRenderLabelsEvent(graphics, (AbstractContainerScreen<?>) (Object) this, x, y));
+    // 1.20.1: no getHoveredSlot, both the hovered slot and the clicked slot are found with isHovering
+    @Inject(at = @At("HEAD"), method = "isHovering(Lnet/minecraft/world/inventory/Slot;DD)Z", cancellable = true)
+    private void onIsHovering(Slot slot, double x, double y, CallbackInfoReturnable<Boolean> info) {
+        ContainerScreenCalculateHoveredSlotEvent event = new ContainerScreenCalculateHoveredSlotEvent();
+        if (Events.ContainerCalculateHoveredSlot.trigger(event)) {
+            info.setReturnValue(event.getSlot() == slot);
+        }
     }
 }

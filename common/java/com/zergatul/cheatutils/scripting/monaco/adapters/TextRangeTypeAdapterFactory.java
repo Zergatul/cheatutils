@@ -15,7 +15,7 @@ public class TextRangeTypeAdapterFactory implements TypeAdapterFactory {
     @SuppressWarnings("unchecked")
     @Override
     public <T> TypeAdapter<T> create(Gson gson, TypeToken<T> type) {
-        if (TextRange.class.isAssignableFrom(type.getRawType())) {
+        if (type.getRawType().isAssignableFrom(TextRange.class)) {
             return (TypeAdapter<T>) new TextRangeTypeAdapter();
         }
         return null;
@@ -27,21 +27,20 @@ public class TextRangeTypeAdapterFactory implements TypeAdapterFactory {
         public void write(JsonWriter out, TextRange value) throws IOException {
             if (value == null) {
                 out.nullValue();
-                return;
+            } else {
+                out.beginObject();
+                out.name("line1").value(value.getLine1());
+                out.name("column1").value(value.getColumn1());
+                out.name("line2").value(value.getLine2());
+                out.name("column2").value(value.getColumn2());
+                out.name("length").value(value.getLength());
+                out.endObject();
             }
-
-            out.beginObject();
-            out.name("line1").value(value.getLine1());
-            out.name("column1").value(value.getColumn1());
-            out.name("line2").value(value.getLine2());
-            out.name("column2").value(value.getColumn2());
-            out.name("length").value(value.getLength());
-            out.endObject();
         }
 
         @Override
         public TextRange read(JsonReader in) {
-            throw new UnsupportedOperationException();
+            throw new RuntimeException();
         }
     }
 }

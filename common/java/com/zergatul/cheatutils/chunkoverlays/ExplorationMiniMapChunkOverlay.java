@@ -1,21 +1,21 @@
 package com.zergatul.cheatutils.chunkoverlays;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.*;
 import com.zergatul.cheatutils.Constants;
-import com.zergatul.cheatutils.ModMain;
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.ExplorationMiniMapConfig;
-import com.zergatul.cheatutils.render.Primitives;
+import com.zergatul.cheatutils.concurrent.PreRenderGuiExecutor;
+import com.zergatul.cheatutils.configs.modules.ExplorationMiniMapConfig;
+import com.zergatul.cheatutils.modules.utilities.RenderUtilities;
+import com.zergatul.cheatutils.modules.visuals.MiniMap;
+import com.zergatul.cheatutils.render.Texture2dRenderer;
 import com.zergatul.cheatutils.utils.Dimension;
+import com.zergatul.cheatutils.utils.LevelChunkUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.MapColor;
+import org.joml.Matrix4f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -65,40 +65,43 @@ public class ExplorationMiniMapChunkOverlay extends AbstractChunkOverlay {
 
     @Override
     public boolean isEnabled() {
-        return getConfig().enabled;
+        return getConfig().enabled();
     }
 
     @Override
-    public void onPostDrawSegments(Dimension dimension, PoseStack poseStack, float xp, float zp, float xc, float zc, float multiplier) {
+    public void onPostDrawSegments(Dimension dimension, Matrix4f matrix, float xp, float zp, float xc, float zc, float multiplier) {
         final int ImageSize = 8;
 
+        Texture2dRenderer renderer =  RenderUtilities.INSTANCE.getTexture2dRenderer();
         for (Marker marker : markers.computeIfAbsent(dimension, d -> new ArrayList<>())) {
-            RenderSystem.setShaderTexture(0, MarkerTexture);
-            Primitives.drawTexture(poseStack.last().pose(),
-                    -ImageSize / 2f + ((float) marker.x - xc) * multiplier, -ImageSize / 2f + ((float) marker.z - zc) * multiplier,
-                    ImageSize, ImageSize, getTranslateZ() + 2, 0, 0, ImageSize, ImageSize, ImageSize, ImageSize);
+            renderer.begin();
+            renderer.rect(
+                    -ImageSize / 2f + ((float) marker.x - xc) * multiplier,
+                    -ImageSize / 2f + ((float) marker.z - zc) * multiplier,
+                    ImageSize, ImageSize);
+            renderer.end(matrix, mc.getTextureManager().getTexture(MarkerTexture).getId());
         }
 
         double distanceToPlayer = Math.sqrt((xp - xc) * (xp - xc) + (zp - zc) * (zp - zc));
         if (distanceToPlayer * multiplier > 2 * ImageSize) {
-            RenderSystem.setShaderTexture(0, CenterPosTexture);
-            Primitives.drawTexture(poseStack.last().pose(),
-                    -ImageSize / 2f, -ImageSize / 2f,
-                    ImageSize, ImageSize, getTranslateZ() + 3, 0, 0, ImageSize, ImageSize, ImageSize, ImageSize);
+            renderer.begin();
+            renderer.rect(
+                    -ImageSize / 2f,
+                    -ImageSize / 2f,
+                    ImageSize, ImageSize);
+            renderer.end(matrix, mc.getTextureManager().getTexture(CenterPosTexture).getId());
         }
 
-        RenderSystem.setShaderTexture(0, PlayerPosTexture);
-        Primitives.drawTexture(poseStack.last().pose(),
-                -ImageSize / 2f + (xp - xc) * multiplier, -ImageSize / 2f + (zp - zc) * multiplier,
-                ImageSize, ImageSize, getTranslateZ() + 4, 0, 0, ImageSize, ImageSize, ImageSize, ImageSize);
+        renderer.begin();
+        renderer.rect(
+                -ImageSize / 2f + (xp - xc) * multiplier,
+                -ImageSize / 2f + (zp - zc) * multiplier,
+                ImageSize, ImageSize);
+        renderer.end(matrix, mc.getTextureManager().getTexture(PlayerPosTexture).getId());
     }
 
     @Override
-    protected boolean drawChunk(Dimension dimension, Map<AbstractChunkOverlay.SegmentPos, AbstractChunkOverlay.Segment> segments, LevelChunk chunk) {
-        if (chunk.getStatus() != ChunkStatus.FULL) {
-            return false;
-        }
-
+    protected void drawChunk(Dimension dimension, LevelChunk chunk, Map<SegmentPos, Segment> segments) {
         ChunkPos chunkPos = chunk.getPos();
         SegmentPos segmentPos = new SegmentPos(chunkPos, segmentSize);
 
@@ -110,15 +113,14 @@ public class ExplorationMiniMapChunkOverlay extends AbstractChunkOverlay {
         int xf = Math.floorMod(chunkPos.x, segmentSize) * 16;
         int yf = Math.floorMod(chunkPos.z, segmentSize) * 16;
 
-        Integer scanFromY = getConfig().scanFromY;
+        Integer scanFromY = getConfig().scanFromY();
         for (int dx = 0; dx < 16; dx++) {
             for (int dz = 0; dz < 16; dz++) {
                 drawPixel(dimension, xf, yf, dx, dz, segment, chunk, scanFromY);
             }
         }
-        segment.onChange();
 
-        return true;
+        PreRenderGuiExecutor.INSTANCE.execute(segment::onChange);
     }
 
     @Override
@@ -127,10 +129,13 @@ public class ExplorationMiniMapChunkOverlay extends AbstractChunkOverlay {
             return;
         }
 
-        if (dimension.isNether()) {
+        // surface height doesn't matter in these cases, see drawPixel
+        Integer scanFromY = getConfig().scanFromY();
+        if (dimension.hasCeiling() || scanFromY != null) {
             int xf = Math.floorMod(chunkPos.x, segmentSize) * 16;
             int yf = Math.floorMod(chunkPos.z, segmentSize) * 16;
-            boolean updated = drawPixel(dimension, xf, yf, Math.floorMod(pos.getX(), 16), Math.floorMod(pos.getZ(), 16), segment, mc.level.getChunk(chunkPos.x, chunkPos.z), getConfig().scanFromY);
+            LevelChunk chunk = mc.level.getChunk(chunkPos.x, chunkPos.z);
+            boolean updated = drawPixel(dimension, xf, yf, Math.floorMod(pos.getX(), 16), Math.floorMod(pos.getZ(), 16), segment, chunk, scanFromY);
             if (updated && !segment.updated) {
                 segment.updated = true;
                 segment.updateTime = System.nanoTime();
@@ -144,7 +149,7 @@ public class ExplorationMiniMapChunkOverlay extends AbstractChunkOverlay {
             if (pos.getY() >= height) {
                 int xf = Math.floorMod(chunkPos.x, segmentSize) * 16;
                 int yf = Math.floorMod(chunkPos.z, segmentSize) * 16;
-                boolean updated = drawPixel(dimension, xf, yf, dx, dz, segment, chunk, getConfig().scanFromY);
+                boolean updated = drawPixel(dimension, xf, yf, dx, dz, segment, chunk, scanFromY);
                 if (updated && !segment.updated) {
                     segment.updated = true;
                     segment.updateTime = System.nanoTime();
@@ -157,15 +162,13 @@ public class ExplorationMiniMapChunkOverlay extends AbstractChunkOverlay {
     private boolean drawPixel(Dimension dimension, int xf, int yf, int dx, int dz, Segment segment, LevelChunk chunk, Integer scanFromY) {
         if (dimension.hasCeiling() || scanFromY != null) {
             for (int y1 = scanFromY != null ? scanFromY : dimension.getMinY() + dimension.getLogicalHeight() - 1; y1 >= dimension.getMinY(); y1--) {
-                BlockPos pos = new BlockPos(dx, y1, dz);
-                BlockState state = chunk.getBlockState(pos);
+                BlockState state = LevelChunkUtils.getBlockState(chunk, dx, y1, dz);
                 if (state.isAir()) {
                     // first non-air block below
                     for (int y2 = y1 - 1; y2 >= dimension.getMinY(); y2--) {
-                        pos = new BlockPos(dx, y2, dz);
-                        state = chunk.getBlockState(pos);
+                        state = LevelChunkUtils.getBlockState(chunk, dx, y2, dz);
                         if (!state.isAir()) {
-                            MapColor materialColor = state.getMapColor(mc.level, pos);
+                            MapColor materialColor = state.getBlock().defaultMapColor();
                             if (materialColor == MapColor.NONE) {
                                 continue;
                             }
@@ -185,9 +188,8 @@ public class ExplorationMiniMapChunkOverlay extends AbstractChunkOverlay {
 
         int height = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, dx, dz);
         for (int y = height; y >= dimension.getMinY(); y--) {
-            BlockPos pos = new BlockPos(dx, y, dz);
-            BlockState state = chunk.getBlockState(pos);
-            MapColor materialColor = state.getMapColor(mc.level, pos);
+            BlockState state = LevelChunkUtils.getBlockState(chunk, dx, y, dz);
+            MapColor materialColor = state.getBlock().defaultMapColor();
             if (materialColor != MapColor.NONE) {
                 int color = convert(materialColor.col);
                 if (segment.image.getPixelRGBA(xf + dx, yf + dz) != color) {
@@ -203,7 +205,7 @@ public class ExplorationMiniMapChunkOverlay extends AbstractChunkOverlay {
     }
 
     private ExplorationMiniMapConfig getConfig() {
-        return ConfigStore.instance.getConfig().explorationMiniMapConfig;
+        return MiniMap.INSTANCE.getSettings().get();
     }
 
     private static int convert(int color) {

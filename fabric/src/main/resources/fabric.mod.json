@@ -5,10 +5,13 @@
 
   "name": "CheatUtils",
   "icon": "web/images/favicon.png",
-  "description": "Open http://localhost:5005/ in your browser to access mod settings.",
-  "authors": ["Zergatul"],
+  "description": "Open http://localhost:5005/ in your browser to access mod settings.\nYou can find tutorial videos on curseforge page: https://www.curseforge.com/minecraft/mc-mods/cheatutils\nSource code: https://github.com/Zergatul/cheatutils",
+  "authors": [
+    "Zergatul",
+    "SomeRandomDude-a"
+  ],
   "contact": {
-    "homepage": "https://www.curseforge.com/minecraft/mc-mods/cheatutils-by-zergatul",
+    "homepage": "https://www.curseforge.com/minecraft/mc-mods/cheatutils",
     "sources": "https://github.com/Zergatul/cheatutils",
     "issues": "https://github.com/Zergatul/cheatutils/issues"
   },
@@ -17,21 +20,22 @@
 
   "environment": "client",
   "entrypoints": {
-    "client": ["com.zergatul.cheatutils.ModMain"]
+    "client": [
+      "com.zergatul.cheatutils.fabric.ModMain"
+    ]
   },
   "accessWidener": "cheatutils.classtweaker",
   "mixins": [
-    "cheatutils.mixins.json",
-    "cheatutils.sodium.mixins.json"
+    "cheatutils.common.mixins.json",
+    "cheatutils.sodium.mixins.json",
+    "cheatutils.iris.mixins.json",
+    "cheatutils.fabric.mixins.json"
   ],
 
   "depends": {
     "fabricloader": ">=0.15.0",
-    "fabric": "*",
     "minecraft": "~1.20.1",
-    "java": ">=17"
-  },
-  "suggests": {
-    "another-mod": "*"
+    "java": ">=17",
+    "fabric-api": "*"
   }
 }

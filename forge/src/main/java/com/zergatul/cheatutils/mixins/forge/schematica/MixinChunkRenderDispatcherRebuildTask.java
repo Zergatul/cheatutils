@@ -6,7 +6,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.zergatul.cheatutils.extensions.RenderChunkRegionExtension;
-import com.zergatul.cheatutils.schematics.ShadedVertexConsumerWrapper;
+import com.zergatul.cheatutils.modules.automation.schematica.render.ShadedVertexConsumerWrapper;
 import com.zergatul.mixin.LiteInject;
 import com.zergatul.mixin.LocalVariable;
 import net.minecraft.client.renderer.ChunkBufferBuilderPack;

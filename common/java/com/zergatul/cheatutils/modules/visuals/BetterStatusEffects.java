@@ -2,10 +2,11 @@ package com.zergatul.cheatutils.modules.visuals;
 
 import com.google.common.collect.Ordering;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.zergatul.cheatutils.configs.ConfigStore;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.Settings;
+import com.zergatul.cheatutils.configs.modules.StatusEffectsConfig;
 import com.zergatul.cheatutils.modules.Module;
-import com.zergatul.cheatutils.render.Primitives;
+import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -13,37 +14,39 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.MobEffectTextureManager;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffectUtil;
+import net.minecraft.world.entity.player.Player;
 
 import java.util.Collection;
 import java.util.List;
 
 public class BetterStatusEffects implements Module {
 
-    public static final BetterStatusEffects instance = new BetterStatusEffects();
+    public static final BetterStatusEffects INSTANCE = new BetterStatusEffects();
 
+    private final SettingHandle<StatusEffectsConfig> settings = Settings.get(StatusEffectsConfig.class);
     private final Minecraft mc = Minecraft.getInstance();
 
     private BetterStatusEffects() {
-
+        WebApiRegistry.INSTANCE.register("status-effects", settings, StatusEffectsConfig.class);
     }
 
-    public boolean render(GuiGraphics graphics, int screenWidth, int y) {
-        if (mc.player == null) {
-            return false;
+    public SettingHandle<StatusEffectsConfig> getSettings() {
+        return settings;
+    }
+
+    public void render(GuiGraphics graphics, Player player, int y) {
+        if (!settings.get().enabled()) {
+            return;
         }
 
-        if (!ConfigStore.instance.getConfig().statusEffectsConfig.enabled) {
-            return false;
-        }
-
-        Collection<MobEffectInstance> collection = mc.player.getActiveEffects();
+        Collection<MobEffectInstance> collection = player.getActiveEffects();
         if (collection.isEmpty()) {
-            return false;
+            return;
         }
 
         MobEffectTextureManager manager = mc.getMobEffectTextures();
 
-        int left = (screenWidth - collection.size() * 25) / 2;
+        int left = (graphics.guiWidth() - collection.size() * 25) / 2;
 
         List<MobEffectInstance> sorted = Ordering.natural().sortedCopy(collection);
         for (int i = 0; i < sorted.size(); i++) {
@@ -69,12 +72,16 @@ public class BetterStatusEffects implements Module {
             int width = mc.font.width(duration);
             int textLeft = left + (24 - width) / 2;
             int textTop = y + 25;
-            Primitives.fill(graphics.pose(), textLeft, textTop, textLeft + width, textTop + mc.font.lineHeight, -1873784752);
-            graphics.drawString(mc.font, duration, textLeft, textTop, 16777215);
+
+            graphics.fill(
+                    textLeft - 1,
+                    textTop,
+                    textLeft - 1 + width + 2,
+                    textTop + mc.font.lineHeight,
+                    -1873784752);
+            graphics.drawString(mc.font, duration, textLeft, textTop, -1);
 
             left += 25;
         }
-
-        return true;
     }
 }

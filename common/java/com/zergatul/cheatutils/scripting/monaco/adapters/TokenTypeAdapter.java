@@ -20,6 +20,6 @@ public class TokenTypeAdapter extends TypeAdapter<TokenType> {
 
     @Override
     public TokenType read(JsonReader in) {
-        throw new UnsupportedOperationException();
+        throw new RuntimeException();
     }
 }

@@ -1,6 +1,6 @@
 package com.zergatul.cheatutils.utils;
 
-import com.zergatul.cheatutils.configs.BlockPlacerConfig;
+import com.zergatul.cheatutils.configs.utility.BlockPlacerConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.BlockItem;
@@ -8,6 +8,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 
 import java.util.Arrays;
+import java.util.function.Predicate;
 
 public class SlotSelector {
 
@@ -36,7 +37,7 @@ public class SlotSelector {
             }
         }
 
-        if (config.autoSelectSlots.length == 0) {
+        if (config.getAutoSelectSlots().isEmpty()) {
             return -1;
         }
 
@@ -46,8 +47,8 @@ public class SlotSelector {
             if (itemStack.getItem() instanceof BlockItem blockItem) {
                 if (blockItem.getBlock() == block) {
                     long minTime = Long.MAX_VALUE;
-                    int minSlot = config.autoSelectSlots[0];
-                    for (int slot : config.autoSelectSlots) {
+                    int minSlot = config.getAutoSelectSlots().get(0);
+                    for (int slot : config.getAutoSelectSlots()) {
                         if (lastSlotUsage[slot - 1] < minTime) {
                             minTime = lastSlotUsage[slot - 1];
                             minSlot = slot - 1;
@@ -58,6 +59,54 @@ public class SlotSelector {
                     lastSlotUsage[minSlot] = System.nanoTime();
                     return minSlot;
                 }
+            }
+        }
+
+        return -1;
+    }
+
+    public int selectItem(BlockPlacerConfig config, Predicate<ItemStack> predicate) {
+        if (mc.player == null) {
+            return -1;
+        }
+
+        Inventory inventory = mc.player.getInventory();
+
+        // check if we are holding correct item
+        if (predicate.test(inventory.getSelected())) {
+            lastSlotUsage[inventory.selected] = System.nanoTime();
+            return inventory.selected;
+        }
+
+        // search on hotbar
+        for (int i = 0; i < 9; i++) {
+            ItemStack itemStack = inventory.getItem(i);
+            if (predicate.test(itemStack)) {
+                lastSlotUsage[i] = System.nanoTime();
+                return i;
+            }
+        }
+
+        if (config.getAutoSelectSlots().isEmpty()) {
+            return -1;
+        }
+
+        // search in inventory
+        for (int i = 9; i < 36; i++) {
+            ItemStack itemStack = inventory.getItem(i);
+            if (predicate.test(itemStack)) {
+                long minTime = Long.MAX_VALUE;
+                int minSlot = config.getAutoSelectSlots().get(0);
+                for (int slot : config.getAutoSelectSlots()) {
+                    if (lastSlotUsage[slot - 1] < minTime) {
+                        minTime = lastSlotUsage[slot - 1];
+                        minSlot = slot - 1;
+                    }
+                }
+
+                InventoryUtils.moveItemStack(new InventorySlot(i), new InventorySlot(minSlot));
+                lastSlotUsage[minSlot] = System.nanoTime();
+                return minSlot;
             }
         }
 

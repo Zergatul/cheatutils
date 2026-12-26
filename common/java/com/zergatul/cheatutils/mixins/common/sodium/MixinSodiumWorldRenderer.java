@@ -16,6 +16,6 @@ public abstract class MixinSodiumWorldRenderer {
             ordinal = 0,
             remap = false)
     private boolean onOverrideSpectator(boolean spectator) {
-        return FreeCam.instance.isActive() || spectator;
+        return FreeCam.INSTANCE.isActive() || spectator;
     }
 }

@@ -11,7 +11,7 @@ public class ScriptSaveResult {
     private final @Nullable List<DiagnosticMessage> diagnostics;
 
     private ScriptSaveResult(@Nullable List<DiagnosticMessage> diagnostics) {
-        this.diagnostics = diagnostics == null ? null : List.copyOf(diagnostics);
+        this.diagnostics = diagnostics;
     }
 
     public static ScriptSaveResult success() {

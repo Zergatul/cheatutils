@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.mixins.common.sodium;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.zergatul.cheatutils.modules.esp.block.web.BlockModelWebApi;
 import net.caffeinemc.mods.sodium.api.vertex.attributes.CommonVertexAttribute;
 import net.caffeinemc.mods.sodium.api.vertex.buffer.VertexBufferWriter;
 import net.caffeinemc.mods.sodium.api.vertex.format.VertexFormatDescription;
@@ -9,7 +10,7 @@ import org.lwjgl.system.MemoryUtil;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 
-@Mixin(targets = "com.zergatul.cheatutils.webui.BlockModelApi$MemoryVertexConsumer", remap = false)
+@Mixin(value = BlockModelWebApi.MemoryVertexConsumer.class, remap = false)
 public abstract class MixinBlockModelApiMemoryVertexConsumer implements VertexBufferWriter {
 
     @Shadow(remap = true)

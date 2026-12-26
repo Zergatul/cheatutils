@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8.2",
+  "package": "com.zergatul.cheatutils.mixins",
+  "refmap": "${refmap}",
+  "compatibilityLevel": "JAVA_17",
+  "plugin": "com.zergatul.cheatutils.compatibility.IrisMixinPlugin",
+  "mixinPriority": 500,
+  "client": [
+    "common.iris.MixinHandRenderer",
+    "common.iris.MixinOuterWrappedRenderType"
+  ]
+}
