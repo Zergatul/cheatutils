@@ -14,7 +14,7 @@ Read decompiled Minecraft sources directly from the project-local jars below. Do
 - **Forge** (ForgeGradle, official mappings, with Forge patches)
   `forge/build/fg_cache/net/minecraftforge/forge/1.20.1-*_mapped_official_1.20.1/forge-1.20.1-*_mapped_official_1.20.1-sources.jar`
 
-If a jar is missing, run `gradlew genSources` (Fabric) or a Gradle sync/build (Forge) in that loader's folder.
+If a jar is missing, run `gradlew genSources` in `fabric/`, or sync the `forge/` project in the IDE. A command line Forge build doesn't create the sources jar, and `gradlew clean` in `forge/` deletes it.
 
 ## Web app
 
