@@ -1,11 +1,12 @@
 package com.zergatul.cheatutils.modules.hacks;
 
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.common.events.ModifyOnGroundEvent;
+import com.zergatul.cheatutils.common.events.ModifyPlayerMovementEvent;
 import com.zergatul.cheatutils.configs.SettingHandle;
 import com.zergatul.cheatutils.configs.Settings;
 import com.zergatul.cheatutils.configs.modules.NoFallConfig;
 import com.zergatul.cheatutils.modules.Module;
+import com.zergatul.cheatutils.modules.hacks.fly.FlyHack;
 import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.Minecraft;
 
@@ -17,7 +18,7 @@ public class NoFall implements Module {
     private final Minecraft mc = Minecraft.getInstance();
 
     private NoFall() {
-        Events.ModifyOnGround.add(this::onModifyOnGround);
+        Events.ModifyPlayerMovement.add(this::onModifyPlayerMovement);
 
         WebApiRegistry.INSTANCE.register("no-fall", settings, NoFallConfig.class);
     }
@@ -35,7 +36,7 @@ public class NoFall implements Module {
                 (!mc.player.isFallFlying() && mc.player.getDeltaMovement().y < -0.5);
     }
 
-    private void onModifyOnGround(ModifyOnGroundEvent event) {
+    private void onModifyPlayerMovement(ModifyPlayerMovementEvent event) {
         if (isActive()) {
             event.onGround = true;
         }

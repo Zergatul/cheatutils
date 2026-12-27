@@ -521,6 +521,9 @@ public class Migrations {
 
     private static void migration16(JsonElement element) {
         if (element instanceof JsonObject root && root.get("flyHackConfig") instanceof JsonObject fly) {
+            if (!fly.has("sendExtraTickEndPackets")) {
+                fly.addProperty("sendExtraTickEndPackets", true);
+            }
             JsonElement enabled = fly.remove("vanillaAntiFlyBypass");
             if (enabled != null && !fly.has("bypassesEnabled")) {
                 fly.add("bypassesEnabled", enabled);
