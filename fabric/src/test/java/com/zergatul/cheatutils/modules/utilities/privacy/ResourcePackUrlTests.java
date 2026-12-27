@@ -57,13 +57,14 @@ public class ResourcePackUrlTests {
             try (exchange) {
                 String path = exchange.getRequestURI().toString();
                 requests.add(exchange.getRequestHeaders().getFirst("Host") + path);
-                if (path.equals("/pack?x=1")) {
+                if (path.equals("/files/my%20pack.zip?signature=a%2Fb")) {
                     exchange.sendResponseHeaders(200, 0); // chunked
                     exchange.getResponseBody().write(pack);
                 } else {
                     String location = switch (path) {
                         case "/start" -> "/next";
-                        case "/next" -> "http://cdn.invalid/pack?x=1";
+                        case "/next" -> "http://cdn.invalid/files/my%20pack.zip?old=1";
+                        case "/files/my%20pack.zip?old=1" -> "?signature=a%2Fb#ignored";
                         default -> "http://[fd00::1]/private";
                     };
                     exchange.getResponseHeaders().set("Location", location);
@@ -88,15 +89,17 @@ public class ResourcePackUrlTests {
                 assertArrayEquals(pack, input.readAllBytes());
             }
             assertTrue(blocked.isEmpty());
-            assertEquals(List.of("packs.invalid", "packs.invalid", "cdn.invalid"), checked);
-            assertEquals(List.of("packs.invalid/start", "packs.invalid/next", "cdn.invalid/pack?x=1"), requests);
+            assertEquals(List.of("packs.invalid", "packs.invalid", "cdn.invalid", "cdn.invalid"), checked);
+            assertEquals(List.of(
+                    "packs.invalid/start", "packs.invalid/next",
+                    "cdn.invalid/files/my%20pack.zip?old=1", "cdn.invalid/files/my%20pack.zip?signature=a%2Fb"), requests);
 
             var rejected = new ResourcePackConnection(URI.create("http://packs.invalid/blocked").toURL(), Proxy.NO_PROXY, resolver, blocked::add);
             rejected.setInstanceFollowRedirects(true);
             assertThrows(IOException.class, rejected::getInputStream);
             assertEquals(1, blocked.size());
             assertTrue(blocked.getFirst().contains("fd00::1"));
-            assertEquals(4, requests.size());
+            assertEquals(5, requests.size());
         } finally {
             server.stop(0);
         }
