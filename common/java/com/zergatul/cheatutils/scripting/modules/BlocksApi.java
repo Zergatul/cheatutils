@@ -112,7 +112,7 @@ public class BlocksApi {
             Returns blocks count which are tracked by Block ESP. If block is part of a group, returns count of entire group
             """)
     public int getCount(String blockId) {
-        Block block = RegistryExtensions.safeParse(BuiltInRegistries.BLOCK, blockId);
+        Block block = RegistryExtensions.safeParseNoDefault(BuiltInRegistries.BLOCK, blockId);
         if (block == null) {
             return Integer.MIN_VALUE;
         }
@@ -211,7 +211,7 @@ public class BlocksApi {
     }
 
     private @Nullable BlockEspEntry getEntry(ImmutableList<BlockEspEntry> entries, String blockId) {
-        Block block = RegistryExtensions.safeParse(BuiltInRegistries.BLOCK, blockId);
+        Block block = RegistryExtensions.safeParseNoDefault(BuiltInRegistries.BLOCK, blockId);
         if (block == null) {
             return null;
         }
