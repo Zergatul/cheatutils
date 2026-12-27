@@ -15,6 +15,7 @@ import net.minecraft.network.chat.contents.PlainTextContents;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundCommandSuggestionsPacket;
 import net.minecraft.network.protocol.game.ServerboundCommandSuggestionPacket;
+import net.minecraft.util.Util;
 
 import java.util.List;
 import java.util.Random;
@@ -89,7 +90,7 @@ public class ServerPlugins implements Module {
         }
 
         ServerPluginsConfig config = settings.get();
-        if (System.nanoTime() - logInNano < (long) config.waitTicks() * 50000000) {
+        if (Util.getNanos() - logInNano < (long) config.waitTicks() * 50000000) {
             return;
         }
 
@@ -112,7 +113,7 @@ public class ServerPlugins implements Module {
         }
 
         ServerPluginsConfig config = settings.get();
-        if (System.nanoTime() - logInNano < (long) config.waitTicks() * 50000000) {
+        if (Util.getNanos() - logInNano < (long) config.waitTicks() * 50000000) {
             return;
         }
 
@@ -122,7 +123,7 @@ public class ServerPlugins implements Module {
     }
 
     private void onLogIn(Connection connection) {
-        logInNano = System.nanoTime();
+        logInNano = Util.getNanos();
     }
 
     private void onLogOut() {

@@ -48,11 +48,6 @@ public abstract class MixinGameRenderer {
         Events.RenderStateExtractStart.trigger();
     }
 
-    @Inject(method = "render", at = @At("HEAD"))
-    private void onBeforeRender(CallbackInfo info) {
-        Events.RenderTickStart.trigger(this.minecraft.getDeltaTracker());
-    }
-
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;resize(II)V"))
     private void onResizeFramebuffers(CallbackInfo info) {
         Events.FramebuffersResize.trigger(new ResizeEvent(this.gameRenderState.windowRenderState.width, this.gameRenderState.windowRenderState.height));
