@@ -47,7 +47,6 @@ public final class Settings {
         registry.register(ContainerSummaryConfig::defaults);
         registry.register(CoreConfig::defaults);
         registry.register(CrystalAuraConfig::defaults);
-        registry.register(DeathCoordinatesConfig::defaults);
         registry.register(ElytraBounceConfig::defaults);
         registry.register(ElytraHackConfig::defaults);
         registry.register(ElytraTunnelConfig::defaults);
