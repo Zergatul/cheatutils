@@ -104,9 +104,7 @@ public class PrivacyGameTest implements ClientGameTest {
                 }
                 diagnostics.screenshot("prompt");
                 context.clickScreenButton("gui.yes");
-                // download screen pauses singleplayer world, and paused client does not process disconnect
-                context.waitFor(mc -> !mc.getConnection().getConnection().isConnected());
-                context.setScreen(() -> null);
+                // The download screen must close on its own so the paused client processes the disconnect.
                 waitForPrivacyDisconnect(context, diagnostics, "loopback host");
             });
         } finally {

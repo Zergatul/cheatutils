@@ -1,10 +1,13 @@
 package com.zergatul.cheatutils.mixins.common;
 
+import com.zergatul.mixin.InvokeArgument;
 import com.zergatul.mixin.LocalVariable;
 import com.zergatul.mixin.ModifyArgument;
+import com.zergatul.mixin.ModifyInvocationResult;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.resources.DownloadedPackSource;
+import net.minecraft.util.ProgressListener;
 import org.apache.commons.io.FileUtils;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -16,6 +19,19 @@ import java.util.function.Function;
 
 @Mixin(DownloadedPackSource.class)
 public abstract class MixinDownloadedPackSource {
+
+    // 1.20.1: HttpUtil can fail reading a null error stream before calling stop(). The progress
+    // screen pauses singleplayer, preventing the client from processing the disconnect.
+    @ModifyInvocationResult(
+            method = "downloadAndSelectResourcePack",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/util/HttpUtil;downloadTo(Ljava/io/File;Ljava/net/URL;Ljava/util/Map;ILnet/minecraft/util/ProgressListener;Ljava/net/Proxy;)Ljava/util/concurrent/CompletableFuture;"))
+    private static CompletableFuture<?> onDownload(CompletableFuture<?> download, @InvokeArgument ProgressListener progress) {
+        return download.whenComplete((result, failure) -> {
+            if (failure != null) {
+                Minecraft.getInstance().execute(progress::stop);
+            }
+        });
+    }
 
     // When Privacy blocks the download, it closes the connection.
     // Vanilla screen about failed download would hide the screen with disconnect reason.
