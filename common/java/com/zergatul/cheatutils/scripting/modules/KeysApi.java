@@ -49,7 +49,7 @@ public class KeysApi {
         }
 
         @MethodDescription("""
-                Returns true is button is pressed
+                Returns true if button is pressed
                 """)
         public boolean isDown() {
             return mapping.isDown();
