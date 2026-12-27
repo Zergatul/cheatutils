@@ -26,14 +26,17 @@ public abstract class MixinDownloadedPackSource {
             Function<Throwable, CompletionStage<Void>> showError,
             @LocalVariable(ordinal = 0) File file
     ) {
-        return throwable -> {
-            ClientPacketListener listener = Minecraft.getInstance().getConnection();
-            if (listener == null || !listener.getConnection().isConnected()) {
+        // Cancelling currentDownload on logout does not cancel this earlier stage. Check the
+        // original listener on the client thread before vanilla can clear another server's pack.
+        Minecraft minecraft = Minecraft.getInstance();
+        ClientPacketListener source = minecraft.getConnection();
+        return failure -> CompletableFuture.completedFuture(failure).thenComposeAsync(throwable -> {
+            if (source == null || source != minecraft.getConnection() || !source.getConnection().isConnected()) {
                 FileUtils.deleteQuietly(file);
                 return CompletableFuture.failedFuture(throwable);
             } else {
                 return showError.apply(throwable);
             }
-        };
+        }, minecraft);
     }
 }
