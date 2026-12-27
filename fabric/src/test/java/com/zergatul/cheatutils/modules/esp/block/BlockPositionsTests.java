@@ -88,19 +88,20 @@ public class BlockPositionsTests {
             var editor = positions.new Editor(cx, cz, false);
             for (int i = 0; i < 500; i++) {
                 int x = cx * 16 + random.nextInt(16);
-                int y = random.nextInt(-16, 0);
+                int y = random.nextInt(-64, 80);
                 int z = cz * 16 + random.nextInt(16);
                 editor.set(x, y, z, true);
                 all.add(new BlockPos(x, y, z));
             }
-            editor.set(cx * 16, 0, cz * 16, true);
-            all.add(new BlockPos(cx * 16, 0, cz * 16));
+            // Leaves an empty section between the random positions and this one.
+            editor.set(cx * 16, 96, cz * 16, true);
+            all.add(new BlockPos(cx * 16, 96, cz * 16));
             positions = editor.build();
         }
         assertEquals(all.size(), positions.size());
-        for (int i = 0; i < 30; i++) {
+        for (int i = 0; i < 60; i++) {
             double x = i == 0 ? 0 : random.nextDouble(-64, 64);
-            double y = i == 0 ? 0 : random.nextDouble(-16, 16);
+            double y = i == 0 ? 0 : random.nextDouble(-100, 140);
             double z = i == 0 ? 0 : random.nextDouble(-64, 64);
             double outline = i % 2 == 0 ? 256 : 0;
             double tracer = i % 3 == 0 ? 1e18 : 64;

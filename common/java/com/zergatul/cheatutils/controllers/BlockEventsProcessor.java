@@ -4,15 +4,18 @@ import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.common.events.BlockUpdateEvent;
 import com.zergatul.cheatutils.concurrent.MainLoopEndExecutor;
 import com.zergatul.cheatutils.concurrent.ProfilerSingleThreadExecutor;
+import com.zergatul.cheatutils.controllers.chunks.BlackListTaskGroup;
 import com.zergatul.cheatutils.controllers.chunks.ChunkScanTaskGroup;
 import com.zergatul.cheatutils.mixins.common.accessors.ClientChunkCacheAccessor;
 import com.zergatul.cheatutils.mixins.common.accessors.ClientChunkCacheStorageAccessor;
 import com.zergatul.cheatutils.modules.esp.block.BlockFinder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientChunkCache;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.chunk.LevelChunk;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -29,13 +32,16 @@ public class BlockEventsProcessor {
     private final Minecraft mc = Minecraft.getInstance();
     private final ProfilerSingleThreadExecutor executor = new ProfilerSingleThreadExecutor(10000);
 
-    // lock to use when accessing queue and lookup
+    // lock to use when accessing queue, lookup and blackListGroup
     private final Object collectionsLock = new Object();
 
     // sorted by the distance from the player, descending order, so removing from the tail is very fast
     private final ChunkQueue queue = new ChunkQueue();
 
     private final Map<ChunkPos, ChunkScanTaskGroup> lookup = new HashMap<>();
+
+    // blacklist changes since the last frame end, null if there are none
+    private @Nullable BlackListTaskGroup blackListGroup;
 
     // Sometimes chunk unload events don't trigger for all chunks.
     // This map tracks loaded chunks, and every tick we recheck all loaded chunks, if some chunks disappear,
@@ -90,6 +96,20 @@ public class BlockEventsProcessor {
         });
     }
 
+    // any thread
+    public void addBlackList(BlockPos pos) {
+        synchronized (collectionsLock) {
+            getOrCreateBlackListGroup().markAdded(pos.asLong());
+        }
+    }
+
+    // any thread
+    public void clearBlackList() {
+        synchronized (collectionsLock) {
+            getOrCreateBlackListGroup().markCleared();
+        }
+    }
+
     // main thread
     private void onChunkLoaded(LevelChunk chunk) {
         capturedChunks.put(chunk.getPos(), Boolean.FALSE);
@@ -119,6 +139,9 @@ public class BlockEventsProcessor {
 
     // main thread
     private void onFrameEnd() {
+        // before chunk copying, so scans submitted in this frame already use updated blacklist
+        processBlackListGroup();
+
         if (mc.level == null || mc.player == null) {
             return;
         }
@@ -133,6 +156,7 @@ public class BlockEventsProcessor {
             this.queue.forEach(ChunkScanTaskGroup::markCancelled);
             this.queue.clear();
             this.lookup.clear();
+            // keep blackListGroup, blacklist is not bound to the level
         }
 
         // this will remove any stale blocks that may end up here due to race condition
@@ -145,6 +169,19 @@ public class BlockEventsProcessor {
     // main thread
     private void onClose() {
         this.executor.shutdownNow();
+    }
+
+    // main thread
+    private void processBlackListGroup() {
+        BlackListTaskGroup group;
+        synchronized (collectionsLock) {
+            group = blackListGroup;
+            blackListGroup = null;
+        }
+
+        if (group != null) {
+            executor.execute(() -> BlockFinder.INSTANCE.processBlackList(group));
+        }
     }
 
     // main thread
@@ -214,6 +251,12 @@ public class BlockEventsProcessor {
     private void processTaskGroup(ChunkScanTaskGroup group) {
         assert mc.level != null;
 
+        // Don't copy chunks when nothing is tracked. When tracking starts, BlockFinder
+        // publishes its snapshot first, and then requests scan of all loaded chunks.
+        if (BlockFinder.INSTANCE.getSnapshot().isEmpty()) {
+            return;
+        }
+
         // at this time group is no longer in our collections
         // thus it can't be modified from another threads
         LevelChunk chunk = mc.level.getChunkSource().getChunkNow(group.pos.x(), group.pos.z());
@@ -225,6 +268,14 @@ public class BlockEventsProcessor {
         // Verified block updates already carry their states. Only scans need a chunk copy.
         SnapshotChunk snapshot = group.scanAllConfigs || group.queuedBlocksForScan != null ? SnapshotChunk.from(chunk) : null;
         executor.execute(() -> BlockFinder.INSTANCE.processChunk(group, snapshot));
+    }
+
+    // Caller holds collectionsLock until it has finished modifying the group.
+    private BlackListTaskGroup getOrCreateBlackListGroup() {
+        if (blackListGroup == null) {
+            blackListGroup = new BlackListTaskGroup();
+        }
+        return blackListGroup;
     }
 
     // Caller holds collectionsLock until it has finished modifying the group.

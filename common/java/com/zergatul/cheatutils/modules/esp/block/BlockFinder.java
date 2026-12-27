@@ -3,7 +3,10 @@ package com.zergatul.cheatutils.modules.esp.block;
 import com.zergatul.cheatutils.common.events.BlockUpdateEvent;
 import com.zergatul.cheatutils.controllers.BlockEventsProcessor;
 import com.zergatul.cheatutils.controllers.SnapshotChunk;
+import com.zergatul.cheatutils.controllers.chunks.BlackListTaskGroup;
 import com.zergatul.cheatutils.controllers.chunks.ChunkScanTaskGroup;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
@@ -22,7 +25,7 @@ public class BlockFinder {
     // Only the block scanner writes. Each publication replaces the entire view
     // atomically, sharing unchanged rows, chunks and sections with earlier views.
     private volatile Map<Block, BlockPositions> snapshot = Map.of();
-    private final LongOpenHashSet blackList = new LongOpenHashSet();
+    private final LongOpenHashSet blackList = new LongOpenHashSet(); // block scanner only
 
     private BlockFinder() {}
 
@@ -57,30 +60,50 @@ public class BlockFinder {
     }
 
     public void addBlackList(BlockPos pos) {
-        BlockPos immutable = pos.immutable();
-        BlockEventsProcessor.INSTANCE.getExecutor().execute(() -> {
-            blackList.add(immutable.asLong());
-            Map<Block, BlockPositions> next = new IdentityHashMap<>(snapshot);
-            next.replaceAll((block, positions) -> {
-                if (!positions.contains(immutable)) {
-                    return positions;
-                }
-                BlockPositions.Editor editor = positions.new Editor(immutable.getX() >> 4, immutable.getZ() >> 4, false);
-                editor.set(immutable.getX(), immutable.getY(), immutable.getZ(), false);
-                return editor.build();
-            });
-            snapshot = Map.copyOf(next);
-        });
+        BlockEventsProcessor.INSTANCE.addBlackList(pos);
     }
 
     public void clearBlackList() {
-        BlockEventsProcessor.INSTANCE.getExecutor().execute(blackList::clear);
+        BlockEventsProcessor.INSTANCE.clearBlackList();
     }
 
     // Remaining methods run on BlockEventsProcessor's single worker.
     public void clearPositions() {
         Map<Block, BlockPositions> next = new IdentityHashMap<>(snapshot);
         next.replaceAll((block, positions) -> BlockPositions.EMPTY);
+        snapshot = Map.copyOf(next);
+    }
+
+    public void processBlackList(BlackListTaskGroup group) {
+        if (group.clear) {
+            blackList.clear();
+        }
+
+        Map<ChunkPos, LongArrayList> chunks = new HashMap<>();
+        for (LongIterator iterator = group.positions.iterator(); iterator.hasNext(); ) {
+            long pos = iterator.nextLong();
+            if (blackList.add(pos)) {
+                ChunkPos chunkPos = new ChunkPos(BlockPos.getX(pos) >> 4, BlockPos.getZ(pos) >> 4);
+                chunks.computeIfAbsent(chunkPos, _ -> new LongArrayList()).add(pos);
+            }
+        }
+        if (chunks.isEmpty()) {
+            return;
+        }
+
+        Map<Block, BlockPositions> next = new IdentityHashMap<>(snapshot);
+        next.replaceAll((_, positions) -> {
+            for (Map.Entry<ChunkPos, LongArrayList> entry : chunks.entrySet()) {
+                BlockPositions.Editor editor = positions.new Editor(entry.getKey().x(), entry.getKey().z(), false);
+                LongArrayList removed = entry.getValue();
+                for (int i = 0; i < removed.size(); i++) {
+                    long pos = removed.getLong(i);
+                    editor.set(BlockPos.getX(pos), BlockPos.getY(pos), BlockPos.getZ(pos), false);
+                }
+                positions = editor.build();
+            }
+            return positions;
+        });
         snapshot = Map.copyOf(next);
     }
 
