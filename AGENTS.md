@@ -10,6 +10,16 @@ There is no root Gradle build; `universal` merges the loader-specific artifacts 
 
 Main feature of CheatUtils is scripting system, that allows users to customize different things of the mod itself, or Minecraft as a whole.
 
+## Minecraft sources
+
+Read decompiled Minecraft sources directly from these project-local JARs. Use Fabric for vanilla code and the corresponding patched JAR for loader-specific behavior. Paths are relative to the repository root.
+
+- **Fabric** (Loom) `fabric/.gradle/loom-cache/minecraftMaven/net/minecraft/minecraft-merged-*/26.3/*-sources.jar`
+- **Forge** (ForgeGradle) `forge/.gradle/mavenizer/repo/net/minecraftforge/forge/26.3-*/*-sources.jar`
+- **NeoForge** (ModDevGradle) `neoforge/build/moddev/artifacts/minecraft-patched-26.3.*-sources.jar`
+
+Old versions can coexist. Match the loader's `gradle.properties` (`minecraft_version`, plus `forge_version` or `neo_version` where applicable). If multiple Fabric hashes match, use the one on the compile classpath. If sources are missing, run `.\gradlew.bat genSources` for Fabric or sync the Forge or NeoForge Gradle project, following the Gradle rules below.
+
 ## Design Guidelines
 
 Module configs under `com/zergatul/cheatutils/configs/modules` quite often allow unreasonably high or low values, that will never work even in vanilla Minecraft. Do not restrict configuration values solely to vanilla or typical anti-cheat limits. Allow experimentation; add validation where needed for internal correctness.
@@ -30,6 +40,8 @@ Current version of Minecraft runs on Java 25, and all build processes should use
 
 Run Gradle compilation, tests, builds, and other tasks that configure Loom outside the sandbox, using the normal Windows user and its Gradle cache. In Codex, request unsandboxed execution when sandboxing is enabled; auto-approve mode does not itself mean commands run outside the sandbox. Do not run these tasks as `CodexSandboxOffline` or `CodexSandboxOnline`, or redirect `GRADLE_USER_HOME` to a sandbox cache. If unsandboxed execution is unavailable, report that verification could not run instead of attempting a sandboxed build.
 
+Do not pass `--console=plain` to Gradle. It makes Loom regenerate `launch.cfg` without ANSI colors, which also disables colors in IDE run logs.
+
 Do not run Gradle tasks concurrently against the same checkout from multiple agents or IDEs. Do not force cache regeneration while Minecraft or another build is using the affected JAR.
 
 The project-local Loom processed Minecraft JAR has repeatedly been left without access widening. A sandboxed run on 2026-12-01 detected an abandoned Loom lock, rebuilt the cache, then failed applying access wideners; later builds reused the unwidened JAR. Loom 1.17.21 wraps access-widener I/O failures in `UncheckedIOException`, bypassing cleanup that catches only `IOException`, and later trusts the cached JAR's existence. The original I/O failure was not captured, so do not assume ordinary compilation errors are caused by sandboxing.
@@ -39,3 +51,19 @@ If classes listed in `fabric/src/main/resources/cheatutils.classtweaker` unexpec
 When adding a new module config, refer to [README](README.md#step-3-add-your-configuration-class).
 
 Do not run universal build (or each 3 mod loaders builds) when you have to verify code changes, unless explicitly asked. Verify only single mod loader build/compileJava we are currently working on. If mod loader was not specified, assume Fabric.
+
+### Testing Minecraft behavior
+
+Choose the smallest test that exercises the behavior.
+
+- `test` runs ordinary JUnit tests for logic independent of Fabric Loader.
+- `clientTest` runs JUnit with Fabric Loader and mixins. Use `ClientSession` for controlled ticks, joins, disconnects and dimension changes.
+- `runClientGameTest` launches Minecraft in an isolated directory with real rendering, input and an integrated server using our own test framework.
+
+`test` and `clientTest` are Fabric-only. Game tests work on all three loaders. Run them on the loader you are working on, Fabric by default. Also run relevant tests on Forge and NeoForge when changing their code or any mixin or event that depends on code they patch.
+
+When a change would otherwise need an in-game check, try a game test before asking the user to verify it.
+
+Before writing, modifying, running or debugging game tests, read [Game Testing](docs/GameTesting.md).
+
+Never run two `runClientGameTest` invocations concurrently in the same checkout, even for different tests or loaders.
