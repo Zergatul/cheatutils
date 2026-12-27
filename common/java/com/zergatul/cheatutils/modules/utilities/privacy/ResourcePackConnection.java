@@ -68,7 +68,11 @@ public final class ResourcePackConnection extends HttpURLConnection {
                 }
 
                 try {
-                    URI next = target.resolve(location);
+                    // URI.resolve treats a query-only reference as relative to the parent directory.
+                    // Keep the original raw path, including any escaped characters in the file name.
+                    URI next = location.startsWith("?")
+                            ? URI.create(target.getScheme() + "://" + target.getRawAuthority() + target.getRawPath() + location)
+                            : target.resolve(location);
                     if ("https".equalsIgnoreCase(target.getScheme()) && "http".equalsIgnoreCase(next.getScheme())) {
                         throw new IllegalArgumentException("HTTPS downgrade");
                     }
