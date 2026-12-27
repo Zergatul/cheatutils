@@ -127,9 +127,9 @@ public abstract class MixinMinecraft {
 
     @Inject(at = @At("HEAD"), method = "setLevel")
     private void onBeforeSetLevel(ClientLevel level, CallbackInfo info) {
-        if (this.level != null) {
+        triggerDimensionChange_CU = this.level != null;
+        if (triggerDimensionChange_CU) {
             Events.LevelUnload.trigger();
-            triggerDimensionChange_CU = true;
         }
     }
 

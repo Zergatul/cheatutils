@@ -34,4 +34,8 @@ public final class TestConnection {
     public void clearSentPackets() {
         channel.outboundMessages().clear();
     }
+
+    public void close() {
+        channel.finishAndReleaseAll();
+    }
 }
