@@ -9,7 +9,6 @@ import com.zergatul.cheatutils.extensions.LevelRendererExtension;
 import com.zergatul.cheatutils.modules.esp.FreeCam;
 import com.zergatul.cheatutils.modules.visuals.BobHurt;
 import com.zergatul.cheatutils.modules.visuals.FullBright;
-import net.minecraft.client.CameraType;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
@@ -23,7 +22,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -38,11 +36,11 @@ public abstract class MixinGameRenderer {
     @Final
     private GameRenderState gameRenderState;
 
-    @Redirect(
+    @ModifyExpressionValue(
             method = "renderItemInHand",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/CameraType;isFirstPerson()Z", ordinal = 0))
-    private boolean onRenderItemInHandIsFirstPerson(CameraType cameraType) {
-        return FreeCam.INSTANCE.onRenderItemInHandIsFirstPerson(cameraType);
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/CameraType;isFirstPerson()Z"))
+    private boolean onRenderItemInHandIsFirstPerson(boolean isFirstPerson) {
+        return FreeCam.INSTANCE.onRenderItemInHandIsFirstPerson(isFirstPerson);
     }
 
     @Inject(method = "extract", at = @At("HEAD"))

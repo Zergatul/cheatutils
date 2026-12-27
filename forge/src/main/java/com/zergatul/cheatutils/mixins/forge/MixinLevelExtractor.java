@@ -1,6 +1,7 @@
 package com.zergatul.cheatutils.mixins.forge;
 
 import com.zergatul.cheatutils.entities.FakePlayer;
+import com.zergatul.cheatutils.modules.esp.FreeCam;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -16,6 +17,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
 
@@ -46,6 +48,13 @@ public abstract class MixinLevelExtractor {
                 EntityRenderState entityRenderState = this.extractEntity(fake, 1);
                 output.entityRenderStates.add(entityRenderState);
             }
+        }
+    }
+
+    @Inject(method = "getOverlayBlock", at = @At("HEAD"), cancellable = true)
+    private static void onGetOverlayBlock(LocalPlayer player, Frustum frustum, CallbackInfoReturnable<?> info) {
+        if (FreeCam.INSTANCE.isActive()) {
+            info.cancel();
         }
     }
 }
