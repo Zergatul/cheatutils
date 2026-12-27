@@ -29,7 +29,7 @@ final class ExtraPacketsBypass extends FlyBypass {
         }
         pending = false;
 
-        // Vanilla already sent its tick end. Separate each additional position in 26.4.
+        // Vanilla already sent its tick end. Separate each additional position, server accepts only one per tick.
         if (jump) {
             PacketUtils.send(player,
                     new ServerboundMovePlayerPacket.StatusOnly(true, false),
