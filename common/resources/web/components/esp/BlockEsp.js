@@ -313,8 +313,14 @@ export function createComponent(template) {
                     return;
                 }
 
-                blockInfoPromise.then(() => {
-                    currentScrollable = document.querySelector('div.block-list');
+                blockInfoPromise.then(async () => {
+                    // If the config loaded first, Vue still needs to render the list after blocksMap is set.
+                    await nextTick();
+                    if (!root.value) {
+                        return;
+                    }
+
+                    currentScrollable = root.value.querySelector('div.block-list');
                     if (currentScrollable == null) {
                         console.error('Cannot find list to initialize observer');
                         return;
