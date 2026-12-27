@@ -125,27 +125,24 @@ public class EntityEsp implements Module {
     }
 
     public boolean shouldEntityHaveOutline(Entity entity) {
-        if (!enabled || !EspGlobal.enabled) {
-            return false;
-        }
-        if (mc.player == null) {
-            return false;
-        }
-        for (EntityEspEntry config : settings.get().entries()) {
-            if (config.useMinecraftOutline() && config.isValidEntity(entity) && entity.distanceToSqr(mc.player) < config.getOutlineMaxDistanceSqr()) {
-                return !isOutlineDisabledFromScript(config, entity);
-            }
-        }
-        return false;
+        return findMinecraftOutlineEntry(entity) != null;
     }
 
     public Integer getOutlineColor(Entity entity) {
-        if (!EspGlobal.enabled) {
+        EntityEspEntry config = findMinecraftOutlineEntry(entity);
+        return config != null ? config.outlineColor().getRGB() : null;
+    }
+
+    private @Nullable EntityEspEntry findMinecraftOutlineEntry(Entity entity) {
+        if (!enabled || !EspGlobal.enabled) {
+            return null;
+        }
+        if (mc.player == null) {
             return null;
         }
         for (EntityEspEntry config : settings.get().entries()) {
-            if (config.useMinecraftOutline() && config.isValidEntity(entity)) {
-                return config.outlineColor().getRGB();
+            if (config.useMinecraftOutline() && config.isValidEntity(entity) && entity.distanceToSqr(mc.player) < config.getOutlineMaxDistanceSqr()) {
+                return !isOutlineDisabledFromScript(config, entity) ? config : null;
             }
         }
         return null;
