@@ -15,8 +15,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Anti-Knockback in Movement Hack ignores explosion knockback. Before 26.x the server sends it inside the explosion
- * packet, not as a motion packet. The player has Resistance V, so the explosion doesn't hurt.
+ * In 26.3 both the explosion packet and a motion packet can push the player.
+ * The player has Resistance V so the explosion doesn't hurt.
  */
 public class AntiKnockbackGameTest implements ClientGameTest {
 

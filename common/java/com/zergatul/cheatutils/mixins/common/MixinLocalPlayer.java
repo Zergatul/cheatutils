@@ -176,6 +176,14 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
         super.lerpMotion(movement);
     }
 
+    // In 26.3 the explosion packet also applies an impulse directly, bypassing lerpMotion.
+    @Override
+    public void pushFromExplosion(@NonNull Vec3 impulse) {
+        if (!Movement.INSTANCE.getSettings().get().antiKnockback()) {
+            super.pushFromExplosion(impulse);
+        }
+    }
+
     @Override
     public boolean isPushable() {
         MovementHackConfig config = Movement.INSTANCE.getSettings().get();
