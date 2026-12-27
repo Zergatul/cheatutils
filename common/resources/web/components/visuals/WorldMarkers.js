@@ -19,11 +19,10 @@ export function createComponent(template) {
         },
         methods: {
             addMarker() {
-                this.marker.color = this.marker.color || 0;
                 this.marker.enabled = true;
                 this.config.entries.push(this.marker);
                 http.post('/api/world-markers', this.config).then(response => {
-                    this.marker = {};
+                    this.resetMarker();
                     this.config = response;
                 }, function (error) {
                     alert(error.response);
@@ -55,7 +54,7 @@ export function createComponent(template) {
                     y: 0,
                     z: 0,
                     minDistance: 0,
-                    color: 0,
+                    color: this.marker.color ?? -1, // color picker keeps showing last color
                     enabled: true
                 };
             },
