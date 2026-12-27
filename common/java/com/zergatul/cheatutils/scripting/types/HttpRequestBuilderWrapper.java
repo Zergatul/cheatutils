@@ -49,17 +49,11 @@ public class HttpRequestBuilderWrapper {
 
     @MethodDescription("URL must be an absolute HTTP(S) URI.")
     public HttpRequestBuilderWrapper url(String url) {
-        URI uri = null;
         try {
-            uri = new URI(url);
-        } catch (URISyntaxException e) {
+            builder.uri(new URI(url));
+        } catch (URISyntaxException | IllegalArgumentException e) {
             invalid = true;
         }
-
-        if (uri != null) {
-            builder.uri(uri);
-        }
-
         return this;
     }
 
