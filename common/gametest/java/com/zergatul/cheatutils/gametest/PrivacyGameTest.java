@@ -68,15 +68,18 @@ public class PrivacyGameTest implements ClientGameTest {
                     ItemStack named = new ItemStack(Items.STONE);
                     named.setHoverName(Component.literal("Stone"));
                     menu.setItem(0, 2, named);
+                    ItemStack malformed = new ItemStack(Items.STONE);
+                    malformed.getOrCreateTagElement("display").putString("Name", "null");
+                    menu.setItem(0, 3, malformed);
                     if (!mc.getConnection().getConnection().isConnected()) {
-                        throw new AssertionError("Disconnected on a normal anvil name");
+                        throw new AssertionError("Disconnected on an ordinary or invalid anvil name");
                     }
                 });
                 try (var recording = diagnostics.startPacketRecording()) {
                     context.runOnClient(mc -> {
                         ItemStack stack = new ItemStack(Items.STONE);
                         stack.setHoverName(Component.literal("Name ").append(Component.keybind("key.sneak")));
-                        ((AnvilScreen) mc.screen).getMenu().setItem(0, 3, stack);
+                        ((AnvilScreen) mc.screen).getMenu().setItem(0, 4, stack);
                     });
                     waitForPrivacyDisconnect(context, diagnostics, "key.sneak");
                 }
