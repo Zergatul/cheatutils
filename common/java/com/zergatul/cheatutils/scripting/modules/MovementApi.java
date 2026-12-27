@@ -61,7 +61,7 @@ public class MovementApi {
 
     @ApiVisibility(ApiType.UPDATE)
     public void toggleAntiPush() {
-        update(c -> c.withAntiKnockback(!c.antiKnockback()));
+        update(c -> c.withAntiPush(!c.antiPush()));
     }
 
     private void update(UnaryOperator<MovementHackConfig> consumer) {
