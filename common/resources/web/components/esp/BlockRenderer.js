@@ -47,6 +47,8 @@ class BlockRenderingCanvas {
         this.canvas.width = INTERNAL_CANVAS_SIZE;
         this.canvas.height = INTERNAL_CANVAS_SIZE;
 
+        // atlas texture has paddings between quads, have antialias=true works fine
+        // pixels from surrounding quads don't leak at the borders during rendering
         const gl = this.canvas.getContext('webgl');
         this.gl = gl;
         this.buildProgram();
