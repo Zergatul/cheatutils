@@ -196,10 +196,13 @@ public class McpHttpHandler implements HttpHandler {
 
         if (result.isStructured()) {
             String resultJson = new String(serializeJson(result.getStructuredContent()), StandardCharsets.UTF_8);
-            sendJsonRpcResult(exchange, rpcRequest.id, new CallToolResult(
+            JsonObject resultObject = gson.toJsonTree(new CallToolResult(
                     new ContentBlock[] { new TextContent(resultJson) },
-                    result.getStructuredContent(),
-                    null));
+                    null,
+                    null)).getAsJsonObject();
+            // gson drops null properties, but output schema can require them
+            resultObject.add("structuredContent", result.getStructuredContent());
+            sendJsonRpcResult(exchange, rpcRequest.id, resultObject);
             return;
         }
 
@@ -289,8 +292,12 @@ public class McpHttpHandler implements HttpHandler {
     }
 
     private void sendJsonRpcResult(HttpExchange exchange, RequestId id, Object result) throws IOException {
+        sendJsonRpcResult(exchange, id, gson.toJsonTree(result));
+    }
+
+    private void sendJsonRpcResult(HttpExchange exchange, RequestId id, JsonElement result) throws IOException {
         JsonObject response = createBaseJsonRpcResponse(id);
-        response.add("result", gson.toJsonTree(result));
+        response.add("result", result);
 
         sendJson(exchange, response);
     }
