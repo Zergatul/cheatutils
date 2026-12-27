@@ -1,11 +1,13 @@
 <div class="module-main" v-if="config">
     <div class="description">
-        Automatically uses water bucket when you fall.<br>
-        Module only searches water bucket on your hotbar.<br>
+        Automatically uses water bucket or other selected items when you fall.<br>
+        Module only searches items on your hotbar.<br>
+        Water, powder snow, slime block and cobweb completely negate fall damage. Honey block and hay block only reduce it to 20%.<br>
+        Module prefers items that completely negate fall damage, and uses an item only if it is better than the block you are going to land on.
+        For example, if you fall on hay block, module uses water bucket, but it doesn't use honey block.<br>
         Don't rely solely on this module, since you can die just because of bad ping.<br>
         Don't fall on waterloggable blocks like leaves, since your water cannot be placed on top of such blocks.<br>
-        Module doesn't check if you already are falling into water.<br>
-        There was plans to add other items like cobweb or slime block.
+        Module doesn't check if you already are falling into waterlogged block.
     </div>
 
     <div class="module-sections">
@@ -20,7 +22,7 @@
             <div>
                 <input type="text" class="w3" v-model="config.speedThreshold" @change="update()">
                 <div class="section-description">
-                    Module tries to use water bucket only if your speed (blocks/sec) if greater than specified value.
+                    Module tries to use water bucket only if your speed (blocks/sec) is greater than specified value.
                 </div>
             </div>
         </fieldset>
