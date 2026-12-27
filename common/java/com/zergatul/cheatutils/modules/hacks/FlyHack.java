@@ -14,8 +14,9 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 
 @NullMarked
 public class FlyHack implements Module {
@@ -28,13 +29,15 @@ public class FlyHack implements Module {
     private boolean oldFlying;
     private float oldFlyingSpeed;
     private int tickCounter;
-    private @Nullable ServerboundMovePlayerPacket antiKickPacket;
+    private double lastY = Double.NaN;
+    private boolean sendingBypass;
 
     private FlyHack() {
         Events.BeforeSendPacketClientThread.add(this::onClientPacket);
         Events.BeforePlayerAiStep.add(this::onBeforePlayerAiStep);
         Events.AfterPlayerAiStep.add(this::onAfterPlayerAiStep);
         Events.InGameTickEnd.add(this::onTickEnd);
+        Events.LevelUnload.add(this::resetBypass);
 
         WebApiRegistry.INSTANCE.register("fly-hack", settings, FlyHackConfig.class);
     }
@@ -44,17 +47,18 @@ public class FlyHack implements Module {
     }
 
     private boolean onClientPacket(Connection connection, Packet<?> packet) {
-        if (packet instanceof ServerboundMovePlayerPacket movePlayerPacket) {
-            if (antiKickPacket != null) {
-                if (movePlayerPacket != antiKickPacket) {
-                    // don't send other movement packets for 1 tick
-                    return false;
-                }
-            }
-
+        if (packet instanceof ServerboundMovePlayerPacket move && !sendingBypass) {
             FlyHackConfig config = settings.get();
             if (config.enabled()) {
-                ((ServerboundMovePlayerPacketExtension) packet).setOnGround_CU(config.onGroundFlag());
+                ((ServerboundMovePlayerPacketExtension) move).setOnGround_CU(config.onGroundFlag());
+                if (move.hasPosition()) {
+                    double y = move.getY(0);
+                    // Natural descent clears the floating check, but gravity still accumulates on the server.
+                    if (config.bypassMode() == FlyHackConfig.BypassMode.VANILLA_ANTI_FLY && y - lastY < -0.03125) {
+                        tickCounter = 0;
+                    }
+                    lastY = y;
+                }
             }
         }
         return true;
@@ -71,9 +75,7 @@ public class FlyHack implements Module {
             oldFlyingSpeed = player.getAbilities().getFlyingSpeed();
 
             player.getAbilities().flying = true;
-            if (config.overrideFlyingSpeed()) {
-                player.getAbilities().setFlyingSpeed(config.flyingSpeed());
-            }
+            player.getAbilities().setFlyingSpeed(config.abilitySpeed());
 
             abilitiesOverridden = true;
         }
@@ -90,33 +92,56 @@ public class FlyHack implements Module {
         }
     }
 
+    private void resetBypass() {
+        tickCounter = 0;
+        lastY = Double.NaN;
+    }
+
     private void onTickEnd() {
-        if (antiKickPacket != null) {
-            // clear field on the next tick
-            antiKickPacket = null;
-        }
-
         FlyHackConfig config = settings.get();
-        if (!config.enabled() || !config.vanillaAntiFlyBypass()) {
-            tickCounter = 0;
-            return;
-        }
-
         LocalPlayer player = mc.player;
-        if (player == null) {
+        if (!config.enabled() || !config.bypassesEnabled() || player == null || player.isPassenger()) {
+            resetBypass();
             return;
         }
 
-        tickCounter++;
-        if (tickCounter >= config.antiFlyInterval()) {
-            tickCounter = 0;
-            antiKickPacket = new ServerboundMovePlayerPacket.Pos(
-                    player.getX(),
-                    player.getY() - config.antiFlyDistance(),
-                    player.getZ(),
-                    config.onGroundFlag(),
-                    false);
-            PacketUtils.send(player, antiKickPacket, new ServerboundClientTickEndPacket());
+        boolean jump = config.bypassMode() == FlyHackConfig.BypassMode.SERVER_JUMP;
+        if (++tickCounter < (jump ? config.serverJumpInterval() : config.antiFlyInterval())) {
+            return;
         }
+        tickCounter = 0;
+
+        if (!jump && !isOnAir(player)) {
+            return;
+        }
+
+        // Vanilla already sent its tick end. Separate each additional position in 26.4.
+        sendingBypass = true;
+        try {
+            if (jump) {
+                // Establish ground before moving up, then finish with a drop so the last
+                // movement leaves the server's floating check cleared.
+                PacketUtils.send(player,
+                        new ServerboundMovePlayerPacket.StatusOnly(true, false),
+                        new ServerboundMovePlayerPacket.Pos(player.position().add(0, config.antiFlyDistance(), 0), false, false),
+                        new ServerboundClientTickEndPacket(),
+                        new ServerboundMovePlayerPacket.Pos(player.position(), config.onGroundFlag(), false),
+                        new ServerboundClientTickEndPacket());
+                lastY = player.getY();
+            } else {
+                lastY = player.getY() - config.antiFlyDistance();
+                PacketUtils.send(player,
+                        new ServerboundMovePlayerPacket.Pos(player.getX(), lastY, player.getZ(), config.onGroundFlag(), false),
+                        new ServerboundClientTickEndPacket());
+            }
+        } finally {
+            sendingBypass = false;
+        }
+    }
+
+    // Match ServerGamePacketListenerImpl.noBlocksAround.
+    private boolean isOnAir(LocalPlayer player) {
+        AABB box = player.getBoundingBox().inflate(0.0625).expandTowards(0, -0.55, 0);
+        return player.level().findBlocksIn(box).filterState(BlockBehaviour.BlockStateBase::isAir).allMatched();
     }
 }
