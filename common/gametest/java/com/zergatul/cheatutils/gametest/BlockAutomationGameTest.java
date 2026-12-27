@@ -24,8 +24,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * A Block Automation script places cobblestone west of the player and then mines it with a pickaxe in survival.
  * Both actions use continuous silent aim, so the player must turn before each of them, and the server confirms both.
  * <p>
- * Inspect {@code packets.log}: rotation packets come before {@code UseItemOn} and its swing.
- * Mining sends {@code START_DESTROY_BLOCK}, swings while the block breaks, and then {@code STOP_DESTROY_BLOCK}.
+ * In {@code packets.log}, rotation packets precede {@code ServerboundUseItemOnPacket}.
+ * Mining sends {@code START_DESTROY_BLOCK}, repeated {@code ServerboundPunchPacket}s and {@code STOP_DESTROY_BLOCK}.
  */
 public class BlockAutomationGameTest implements ClientGameTest {
 

@@ -29,7 +29,7 @@ import java.util.List;
  * Kill Aura attacks a husk with each aim mode, and the server applies the damage.
  * The husk stands east of the player, so the rotating modes must turn the player before attacking.
  * <p>
- * Inspect {@code packets.log}: every mode sends {@code INTERACT ... ATTACK} followed by a swing.
+ * In {@code packets.log}, every mode sends {@code ServerboundAttackPacket} followed by {@code ServerboundPunchPacket}.
  * INSTANT sends one rotation packet before the attack.
  * CONTINUOUS_SILENT sends several rotation packets as the player turns step by step.
  * <p>

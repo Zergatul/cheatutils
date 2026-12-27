@@ -18,7 +18,7 @@ import net.minecraft.world.entity.npc.villager.VillagerProfession;
 /**
  * {@link EntityAction#INTERACT}, which Villager Roller uses, opens trades with a farmer villager.
  * <p>
- * Inspect {@code packets.log}: {@code INTERACT_AT}, then {@code INTERACT}, then a swing.
+ * Check {@code packets.log} for a single {@code ServerboundInteractPacket} with the main hand.
  * The {@code merchant} screenshot shows the trading screen with the farmer's trades.
  */
 public class EntityActionGameTest implements ClientGameTest {

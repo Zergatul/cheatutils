@@ -32,7 +32,8 @@ import java.util.List;
  * The setup steps (placing the first lectern, choosing the villager, breaking the lectern) are done by the test.
  * The villager has AI, because it must gain and lose the profession, but it can't walk.
  * <p>
- * Inspect {@code packets.log}: every cycle places the lectern, interacts with the villager and mines the lectern.
+ * In {@code packets.log}, each cycle places the lectern and interacts with the villager.
+ * The roller mines the lectern only when it needs another trade.
  * The {@code offers} record shows what the script received.
  */
 public class VillagerRollerGameTest implements ClientGameTest {
