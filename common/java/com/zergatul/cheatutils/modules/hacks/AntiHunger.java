@@ -1,18 +1,15 @@
 package com.zergatul.cheatutils.modules.hacks;
 
 import com.zergatul.cheatutils.common.Events;
+import com.zergatul.cheatutils.common.events.ModifyOnGroundEvent;
 import com.zergatul.cheatutils.configs.SettingHandle;
 import com.zergatul.cheatutils.configs.Settings;
 import com.zergatul.cheatutils.configs.modules.AntiHungerConfig;
 import com.zergatul.cheatutils.controllers.BlockBreaking;
-import com.zergatul.cheatutils.extensions.ServerboundMovePlayerPacketExtension;
 import com.zergatul.cheatutils.modules.Module;
 import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.Connection;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 public class AntiHunger implements Module {
 
@@ -22,7 +19,7 @@ public class AntiHunger implements Module {
     private final Minecraft mc = Minecraft.getInstance();
 
     private AntiHunger() {
-        Events.BeforeSendPacketClientThread.add(this::onClientPacket);
+        Events.ModifyOnGround.add(this::onModifyOnGround);
 
         WebApiRegistry.INSTANCE.register("anti-hunger", settings, AntiHungerConfig.class);
     }
@@ -31,31 +28,19 @@ public class AntiHunger implements Module {
         return settings;
     }
 
-    private boolean onClientPacket(Connection connection, Packet<?> packet) {
-        if (packet instanceof ServerboundMovePlayerPacket) {
-            AntiHungerConfig config = settings.get();
-            if (!config.enabled()) {
-                return true;
-            }
-            if (NoFall.INSTANCE.isActive()) {
-                return true;
-            }
-            if (FlyHack.INSTANCE.getSettings().get().enabled()) {
-                return true;
-            }
-            LocalPlayer player = mc.player;
-            if (player == null) {
-                return true;
-            }
-            if (player.isFallFlying()) {
-                return true;
-            }
-            if (BlockBreaking.INSTANCE.isActive()) {
-                // module break packets go after this packet, server would use 5x slower mining speed in the air
-                return true;
-            }
-            ((ServerboundMovePlayerPacketExtension) packet).setOnGround_CU(false);
+    private void onModifyOnGround(ModifyOnGroundEvent event) {
+        if (!settings.get().enabled() || FlyHack.INSTANCE.getSettings().get().enabled() || NoFall.INSTANCE.isActive()) {
+            return;
         }
-        return true;
+
+        LocalPlayer player = mc.player;
+        if (player == null || player.isFallFlying()) {
+            return;
+        }
+
+        // Block breaking packets follow movement. Mining in the air is five times slower.
+        if (!BlockBreaking.INSTANCE.isActive()) {
+            event.onGround = false;
+        }
     }
 }

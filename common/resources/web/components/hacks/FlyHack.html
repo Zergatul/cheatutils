@@ -1,7 +1,7 @@
 <div class="module-main" v-if="config">
     <div class="description">
         <div>
-            Fly using Jump to rise and Sneak to descend.
+            Fly using Jump to rise and Sneak to descend. Enable <b>No Fall</b> to report being on the ground while flying.
         </div>
         <div class="additional">
             Gravity still builds up falling speed on the server. You can catch fire above lava
@@ -32,48 +32,6 @@
                         (7.5 blocks/s by default). Sprinting does not affect vertical speed.
                     </template>
                 </description>
-            </div>
-        </fieldset>
-
-        <fieldset class="flex-column">
-            <legend>
-                OnGround flag
-            </legend>
-            <table style="align-self: flex-start;">
-                <tr>
-                    <td>
-                        <radio name="on-ground" :value="false" v-model="config.onGroundFlag" @change="update()">
-                            OnGround = false
-                        </radio>
-                    </td>
-                    <td>
-                        <description>
-                            You can get accidental fall damage even with <b>No Fall</b> enabled.
-                            <template #additional>
-                                Sometimes if you turn off fly hack close to surface (1-2 blocks) you can take a lot of fall damage and die (even with <b>No Fall</b>).
-                                Workaround: before turning off fly hack, fly upwards (even 0.5 seconds can be enough).
-                                If you move upwards server resets internal fall distance value and sets it to zero.
-                                If you move downwards for a long time server accumulates fall distance, and that's why you take fall damage.
-                            </template>
-                        </description>
-                    </td>
-                </tr>
-                <tr>
-                    <td>
-                        <radio name="on-ground" :value="true" v-model="config.onGroundFlag" @change="update()">
-                            OnGround = true
-                        </radio>
-                    </td>
-                    <td>
-                        <description>
-                            Recommended. Works best with <b>No Fall</b> enabled.
-                        </description>
-                    </td>
-                </tr>
-            </table>
-            <div class="section-description">
-                While flying this module overrides onGround flag in MovePlayerPacket.
-                Both options work fine in vanilla.
             </div>
         </fieldset>
 
