@@ -12,10 +12,13 @@ export function createComponent(template) {
     const args = {
         template: template,
         created() {
-            this.refresh();
+            this.refresh().then(() => {
+                this.code = this.config.code || '';
+            });
         },
         data() {
             return {
+                code: '',
                 config: null,
                 mode: modes.SCRIPT,
                 refs: null,
@@ -33,12 +36,12 @@ export function createComponent(template) {
                 return this.mode == modes.FONT;
             },
             refresh() {
-                http.get('/api/status-overlay').then(response => {
+                return http.get('/api/status-overlay').then(response => {
                     this.config = response;
                 });
             },
             save() {
-                handleCodeSave('/api/status-overlay-code', this.config.code);
+                handleCodeSave('/api/status-overlay-code', this.code);
             },
             showApiRef() {
                 if (this.mode == modes.REFS) {
