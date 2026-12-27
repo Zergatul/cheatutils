@@ -4,6 +4,7 @@ import com.zergatul.cheatutils.clienttest.ClientSession;
 import com.zergatul.cheatutils.clienttest.ClientTicks;
 import com.zergatul.cheatutils.clienttest.ClientWorld;
 import com.zergatul.cheatutils.collections.ImmutableList;
+import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.configs.modules.CrystalAuraConfig;
 import com.zergatul.cheatutils.configs.utility.AimMode;
 import com.zergatul.cheatutils.configs.utility.InteractionConfig;
@@ -31,6 +32,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -196,12 +198,53 @@ public class CrystalAuraTests {
         enable(rankingConfig());
 
         List<Packet<?>> packets = tick(world);
-        List<Integer> attacked = packets.stream()
-                .filter(ServerboundAttackPacket.class::isInstance)
-                .map(packet -> ((ServerboundAttackPacket) packet).entityId())
-                .toList();
-        assertEquals(List.of(near.getId()), attacked);
+        assertEquals(List.of(near.getId()), attackedEntityIds(packets));
         assertTrue(packets.stream().noneMatch(ServerboundUseItemOnPacket.class::isInstance), "No placement in " + packets);
+    }
+
+    @Test
+    public void fastBreakSkipsRelogBatch() {
+        joinWithFastBreak();
+        session.disconnect();
+
+        // Login and both spawns are processed together, before the first tick in the new world.
+        Events.BeforeProcessQueuedPackets.trigger();
+        ClientWorld world = session.join(1);
+        checkFastBreakAfterTransition(world);
+    }
+
+    @Test
+    public void fastBreakWorksInFirstBatchAfterLogin() {
+        joinWithFastBreak();
+        session.disconnect();
+
+        Events.BeforeProcessQueuedPackets.trigger();
+        ClientWorld world = session.join(1);
+        Events.AfterProcessQueuedPackets.trigger();
+
+        Events.BeforeProcessQueuedPackets.trigger();
+        world.addPlayer("Target", 3.5, ClientWorld.DEFAULT_Y, 0.5);
+        EndCrystal crystal = world.addEndCrystal(2, GROUND_Y, 0);
+        Events.AfterProcessQueuedPackets.trigger();
+        assertEquals(List.of(crystal.getId()), attackedEntityIds(world.takeSentPackets()));
+    }
+
+    @Test
+    public void fastBreakSkipsDimensionChangeBatch() {
+        joinWithFastBreak();
+
+        Events.BeforeProcessQueuedPackets.trigger();
+        ClientWorld world = session.changeDimension(Level.NETHER);
+        checkFastBreakAfterTransition(world);
+    }
+
+    @Test
+    public void fastBreakSkipsRespawnBatchInSameLevel() {
+        ClientWorld world = joinWithFastBreak();
+
+        Events.BeforeProcessQueuedPackets.trigger();
+        session.respawn();
+        checkFastBreakAfterTransition(world);
     }
 
     @Test
@@ -459,6 +502,38 @@ public class CrystalAuraTests {
 
     private static void enable(CrystalAuraConfig config) {
         CrystalAura.INSTANCE.getSettings().set(config);
+    }
+
+    private ClientWorld joinWithFastBreak() {
+        CrystalAuraConfig config = rankingConfig();
+        enable(config.withAutoPlace(false).withAutoBreak(true).withFastBreak(true)
+                .withAttack(config.attack().withAimMode(AimMode.NONE)));
+        Events.BeforeProcessQueuedPackets.trigger();
+        ClientWorld world = session.join(1);
+        Events.AfterProcessQueuedPackets.trigger();
+        // Prime eye position and reach. At the same coordinates after relog, stale values pass the range check.
+        session.tick(1);
+        return world;
+    }
+
+    /** Finish the batch that replaced the player, then process another spawn without an intervening tick. */
+    private static void checkFastBreakAfterTransition(ClientWorld world) {
+        world.addPlayer("Target", 3.5, ClientWorld.DEFAULT_Y, 0.5);
+        world.addEndCrystal(2, GROUND_Y, 0);
+        Events.AfterProcessQueuedPackets.trigger();
+        assertEquals(List.of(), attackedEntityIds(world.takeSentPackets()));
+
+        Events.BeforeProcessQueuedPackets.trigger();
+        EndCrystal next = world.addEndCrystal(-2, GROUND_Y, 0);
+        Events.AfterProcessQueuedPackets.trigger();
+        assertEquals(List.of(next.getId()), attackedEntityIds(world.takeSentPackets()));
+    }
+
+    private static List<Integer> attackedEntityIds(List<Packet<?>> packets) {
+        return packets.stream()
+                .filter(ServerboundAttackPacket.class::isInstance)
+                .map(packet -> ((ServerboundAttackPacket) packet).entityId())
+                .toList();
     }
 
     private static List<Packet<?>> tick(ClientWorld world) {
