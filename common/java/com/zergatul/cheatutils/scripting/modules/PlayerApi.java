@@ -775,7 +775,7 @@ public class PlayerApi {
             // copy from Minecraft.startUseItem
             if (mc.gameMode.interact(mc.player, entity, new EntityHitResult(entity), hand) instanceof InteractionResult.Success success) {
                 if (success.swingSource() == InteractionResult.SwingSource.PREDICTED) {
-                    mc.player.swing(hand, mc.player.getMainHandItem().getInteractAnimation(), false);
+                    mc.player.swing(hand, mc.player.getItemInHand(hand).getInteractAnimation(), false);
                 }
             }
         }
