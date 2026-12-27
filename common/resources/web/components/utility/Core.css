@@ -4,3 +4,12 @@ div.core table {
 div.core table > tr > td:first-child {
     padding-right: 1em;
 }
+div.core .inputs-table :is(input, textarea) {
+    box-sizing: border-box;
+}
+div.core textarea {
+    display: block;
+    field-sizing: content;
+    resize: none;
+    padding: 1px 2px;
+}

@@ -3,7 +3,9 @@ package com.zergatul.cheatutils.web;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.sun.net.httpserver.HttpServer;
+import com.zergatul.cheatutils.collections.ImmutableList;
 import com.zergatul.cheatutils.configs.adapters.ImmutableConfigAdapterFactory;
+import com.zergatul.cheatutils.configs.adapters.ImmutableListSerializer;
 import com.zergatul.cheatutils.configs.modules.CoreConfig;
 import org.junit.jupiter.api.Test;
 
@@ -17,7 +19,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 public class HttpServerBindingTests {
 
-    private final Gson gson = new GsonBuilder().registerTypeAdapterFactory(new ImmutableConfigAdapterFactory()).create();
+    private final Gson gson = new GsonBuilder()
+            .registerTypeAdapterFactory(new ImmutableConfigAdapterFactory())
+            .registerTypeAdapter(ImmutableList.class, new ImmutableListSerializer())
+            .create();
 
     @Test
     public void legacyConfigKeepsSettingsAndUsesLocalhost() throws IOException {
@@ -26,8 +31,18 @@ public class HttpServerBindingTests {
                 """, CoreConfig.class);
         assertEquals(CoreConfig.ListenMode.LOCALHOST, config.listenMode());
         assertEquals("127.0.0.1", config.listenIp());
+        assertTrue(config.allowedHosts().isEmpty());
         assertTrue(config.advancedScripting());
         assertEquals(new InetSocketAddress(InetAddress.getLoopbackAddress(), 8123), HttpServerBinding.resolve(config));
+    }
+
+    @Test
+    public void normalizesAllowedHosts() {
+        CoreConfig config = gson.fromJson("""
+                {"allowedHosts":[" My-PC ",null,"","nas.local","my-pc"]}
+                """, CoreConfig.class);
+        assertEquals(ImmutableList.from("my-pc", "nas.local"), config.allowedHosts());
+        assertEquals(config, gson.fromJson(gson.toJson(config), CoreConfig.class));
     }
 
     @Test
