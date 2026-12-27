@@ -1,0 +1,8 @@
+tasks.named('processResources') {
+    // Fail the build if the shared web submodule has not been initialized.
+    inputs.file('../cheatutils-web/web/index.html')
+    from('../cheatutils-web/web') {
+        into 'web'
+        duplicatesStrategy = DuplicatesStrategy.FAIL
+    }
+}

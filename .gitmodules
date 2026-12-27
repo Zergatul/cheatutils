@@ -7,3 +7,6 @@
 [submodule "script-examples"]
 	path = script-examples
 	url = https://github.com/Zergatul/cheatutils-examples.git
+[submodule "cheatutils-web"]
+	path = cheatutils-web
+	url = https://github.com/Zergatul/cheatutils-web.git
