@@ -3,10 +3,10 @@ package com.zergatul.cheatutils.clienttest.modules;
 import com.zergatul.cheatutils.clienttest.ClientSession;
 import com.zergatul.cheatutils.clienttest.ClientWorld;
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.common.events.BlockUpdateEvent;
 import com.zergatul.cheatutils.configs.modules.LightLevelConfig;
 import com.zergatul.cheatutils.modules.esp.LightLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -72,18 +72,18 @@ public class LightLevelTests {
             assertEquals(above, module.getBlockForRendering());
 
             // ceiling of 2 blocks high tunnel
-            changeBlock(world, new BlockPos(2, 67, 3), Blocks.STONE);
+            changeBlock(new BlockPos(2, 67, 3), Blocks.STONE);
             assertEquals(Set.of(above.getFirst(), new BlockPos(2, 68, 3)), Set.copyOf(module.getBlockForRendering()));
-            changeBlock(world, new BlockPos(2, 67, 3), Blocks.AIR);
+            changeBlock(new BlockPos(2, 67, 3), Blocks.AIR);
             assertEquals(above, module.getBlockForRendering());
 
             // not enough space
-            changeBlock(world, new BlockPos(2, 66, 3), Blocks.STONE);
+            changeBlock(new BlockPos(2, 66, 3), Blocks.STONE);
             assertEquals(List.of(new BlockPos(2, 67, 3)), module.getBlockForRendering());
-            changeBlock(world, new BlockPos(2, 66, 3), Blocks.AIR);
+            changeBlock(new BlockPos(2, 66, 3), Blocks.AIR);
             assertEquals(above, module.getBlockForRendering());
 
-            changeBlock(world, new BlockPos(2, 64, 3), Blocks.AIR);
+            changeBlock(new BlockPos(2, 64, 3), Blocks.AIR);
             assertTrue(module.getBlockForRendering().isEmpty());
         } finally {
             settings.set(original);
@@ -91,9 +91,7 @@ public class LightLevelTests {
         }
     }
 
-    private static void changeBlock(ClientWorld world, BlockPos pos, Block block) {
-        world.setBlock(pos.getX(), pos.getY(), pos.getZ(), block);
-        LevelChunk chunk = world.level().getChunkAt(pos);
-        Events.RawBlockUpdated.trigger(new BlockUpdateEvent(chunk, pos, block.defaultBlockState()));
+    private void changeBlock(BlockPos pos, Block block) {
+        session.receive(new ClientboundBlockUpdatePacket(pos, block.defaultBlockState()));
     }
 }
