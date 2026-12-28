@@ -136,8 +136,8 @@
                     </switch-checkbox>
                 </div>
                 <div class="flex-row">
-                    <span class="field-description">Max Distance:</span>
-                    <input type="text" class="w5" v-model="selectedConfig.maxDistance" @change="update(selectedConfig)">
+                    <span class="field-description"><label for="block-max-distance">Max Distance:</label></span>
+                    <input id="block-max-distance" type="text" class="w5" v-model="selectedConfig.maxDistance" @change="update(selectedConfig)">
                 </div>
                 <fieldset>
                     <legend>
@@ -149,31 +149,7 @@
                         v-model="selectedConfig.tracerColor"
                         @update:model-value="update(selectedConfig)">
                     </color-picker>
-                    <div>
-                        <div class="flex-row">
-                            <table>
-                                <tr>
-                                    <td>
-                                        <span class="field-description">Line Width:</span>
-                                    </td>
-                                    <td>
-                                        <input type="number" min="0.5" max="100" step="0.1" class="w5" v-model="selectedConfig.tracerWidth" @change="update(selectedConfig)">
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        <span class="field-description">Max Distance Override:</span>
-                                    </td>
-                                    <td>
-                                        <input type="text" class="w5" v-model="selectedConfig.tracerMaxDistance" @change="update(selectedConfig)">
-                                    </td>
-                                </tr>
-                            </table>
-                        </div>
-                        <div class="section-description">
-                            Leave this empty to use Max Distance value specified at the top.
-                        </div>
-                    </div>
+                    <esp-line-settings line="tracer" :config="selectedConfig" @change="update(selectedConfig)" />
                 </fieldset>
                 <fieldset>
                     <legend>
@@ -185,31 +161,7 @@
                         v-model="selectedConfig.boundingBoxColor"
                         @update:model-value="update(selectedConfig)">
                     </color-picker>
-                    <div>
-                        <div class="flex-row">
-                            <table>
-                                <tr>
-                                    <td>
-                                        <span class="field-description">Line Width:</span>
-                                    </td>
-                                    <td>
-                                        <input type="number" min="0.5" max="100" step="0.1" class="w5" v-model="selectedConfig.boundingBoxWidth" @change="update(selectedConfig)">
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        <span class="field-description">Max Distance Override:</span>
-                                    </td>
-                                    <td>
-                                        <input type="text" class="w5" v-model="selectedConfig.boundingBoxMaxDistance" @change="update(selectedConfig)">
-                                    </td>
-                                </tr>
-                            </table>
-                        </div>
-                        <div class="section-description">
-                            Leave this empty to use Max Distance value specified at the top.
-                        </div>
-                    </div>
+                    <esp-line-settings line="boundingBox" :config="selectedConfig" @change="update(selectedConfig)" />
                 </fieldset>
                 <fieldset>
                     <legend>
@@ -221,9 +173,6 @@
                         v-model="selectedConfig.overlayColor"
                         @update:model-value="update(selectedConfig)">
                     </color-picker>
-                    <div>
-
-                    </div>
                 </fieldset>
                 <fieldset style="flex-direction: column;">
                     <legend>

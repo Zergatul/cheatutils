@@ -1,15 +1,42 @@
 package com.zergatul.cheatutils.configs;
 
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.zergatul.cheatutils.configs.adapters.ColorTypeAdapter;
+import com.zergatul.cheatutils.configs.adapters.ImmutableConfigAdapterFactory;
+import com.zergatul.cheatutils.configs.modules.EntityEspEntry;
 import com.zergatul.cheatutils.configs.modules.EventsScriptingConfig;
 import com.zergatul.cheatutils.configs.modules.VillagerRollerConfig;
 import com.zergatul.cheatutils.configs.utility.AimMode;
 import com.zergatul.cheatutils.configs.utility.InteractionConfig;
 import org.junit.jupiter.api.Test;
 
+import java.awt.Color;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 public class ImmutableConfigUpdateOptionsTests {
+
+    @Test
+    public void entityOutlineDefaultsAndOptionsPreserveScript() {
+        Gson gson = new GsonBuilder()
+                .registerTypeAdapterFactory(new ImmutableConfigAdapterFactory())
+                .registerTypeAdapter(Color.class, new ColorTypeAdapter())
+                .create();
+        EntityEspEntry entry = gson.fromJson("""
+                {"outlineMethod":1,"outlineMaxDistance":72,"code":"working script"}
+                """, EntityEspEntry.class);
+        assertEquals(1, entry.outlineWidth());
+        assertEquals(EntityEspEntry.OutlineAlignment.INSIDE, entry.outlineAlignment());
+
+        var json = gson.toJsonTree(entry).getAsJsonObject();
+        json.addProperty("outlineWidth", 2.5);
+        json.addProperty("outlineAlignment", "OUTSIDE");
+        json.addProperty("code", "stale script");
+        EntityEspEntry updated = entry.withOptions(gson.fromJson(json, EntityEspEntry.UpdateOptions.class));
+        assertEquals(entry.withOutlineWidth(2.5).withOutlineAlignment(EntityEspEntry.OutlineAlignment.OUTSIDE), updated);
+        assertEquals(updated, gson.fromJson(gson.toJson(updated), EntityEspEntry.class));
+    }
 
     @Test
     public void villagerOptionsPreserveTheLatestCode() {

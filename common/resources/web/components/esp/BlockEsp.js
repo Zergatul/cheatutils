@@ -1,5 +1,5 @@
 import * as FallbackLoader from '/fallback-loader.js'
-import { withCss } from '/components/Loader.js'
+import { getComponent, withCss } from '/components/Loader.js'
 import { BlockRenderingCanvas } from './BlockRenderer.js'
 import { formatCodeResponse } from '/components/MonacoEditor.js'
 import * as http from '/http.js'
@@ -21,6 +21,9 @@ const blockInfoPromise = http.get('/api/block-info').then(blocksList => {
 export function createComponent(template) {
     const args = {
         template: template,
+        components: {
+            EspLineSettings: getComponent('esp/EspLineSettings')
+        },
         setup() {
             const root = ref(null);
             const state = ref('list');

@@ -1,5 +1,5 @@
 import * as FallbackLoader from '/fallback-loader.js'
-import { withCss } from '/components/Loader.js'
+import { getComponent, withCss } from '/components/Loader.js'
 import { formatCodeResponse } from '/components/MonacoEditor.js'
 import * as http from '/http.js'
 import { components } from '../../components.js'
@@ -20,6 +20,9 @@ const entityInfoPromise = http.get('/api/entity-info').then(entitiesList => {
 export function createComponent(template) {
     const args = {
         template: template,
+        components: {
+            EspLineSettings: getComponent('esp/EspLineSettings')
+        },
         setup() {
             const state = ref('list');
             const search = ref('');

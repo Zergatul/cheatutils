@@ -5,6 +5,7 @@ import com.zergatul.cheatutils.collections.ImmutableList;
 import com.zergatul.cheatutils.configs.SettingHandle;
 import com.zergatul.cheatutils.configs.modules.EntityEspConfig;
 import com.zergatul.cheatutils.configs.modules.EntityEspEntry;
+import com.zergatul.cheatutils.configs.modules.EntityEspEntry.OutlineAlignment;
 import com.zergatul.cheatutils.gametest.framework.ClientGameTest;
 import com.zergatul.cheatutils.gametest.framework.ClientGameTestContext;
 import com.zergatul.cheatutils.gametest.framework.TestServerConnection;
@@ -149,6 +150,59 @@ public class EntityEspOverlayGameTest implements ClientGameTest {
                 settings.set(EntityEspConfig.defaults().withEntries(ImmutableList.from(near, disabled)));
                 checkColors(context, "no-match", false, false);
             });
+            diagnostics.step("Mod outline width and alignment", () -> {
+                EntityEspEntry entry = outline.withDrawOverlay(true).withOverlayColor(OVERLAY_COLOR);
+                try (NativeImage mask = renderMannequin(context, entry.withDrawOutline(false), "mask")) {
+                    Point edge = findTopEdge(mask);
+                    checkOutline(context, mask, edge, entry, 1, 0);
+                    checkOutline(context, mask, edge, entry.withOutlineWidth(2.5), 2.5, 0);
+                    checkOutline(context, mask, edge, entry.withOutlineAlignment(OutlineAlignment.CENTER), 0.5, 0.5);
+                    checkOutline(context, mask, edge, entry.withOutlineAlignment(OutlineAlignment.CENTER).withOutlineWidth(4), 2, 2);
+                    checkOutline(context, mask, edge, entry.withOutlineAlignment(OutlineAlignment.OUTSIDE).withOutlineWidth(3), 0, 3);
+                }
+            });
+        }
+    }
+
+    private static NativeImage renderMannequin(ClientGameTestContext context, EntityEspEntry entry, String name) {
+        EntityEsp.INSTANCE.getSettings().set(EntityEspConfig.defaults().withEntries(ImmutableList.from(entry)));
+        context.waitTicks(2);
+        Path path = context.takeScreenshot("EntityEspOverlayGameTest-" + name);
+        try (InputStream stream = Files.newInputStream(path)) {
+            return NativeImage.read(stream);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    // Find a flat stretch of the mannequin's magenta head against the sky.
+    private static Point findTopEdge(NativeImage mask) {
+        for (int y = 4; y < mask.getHeight() / 2; y++) {
+            int run = 0;
+            for (int x = mask.getWidth() / 2; x < mask.getWidth(); x++) {
+                int color = mask.getPixel(x, y);
+                run = ARGB.red(color) > 220 && ARGB.green(color) < 10 && ARGB.blue(color) > 220 ? run + 1 : 0;
+                if (run == 17) {
+                    return new Point(x - 8, y);
+                }
+            }
+        }
+        throw new AssertionError("Cannot find top edge of mannequin");
+    }
+
+    private static void checkOutline(ClientGameTestContext context, NativeImage mask, Point edge, EntityEspEntry entry, double inner, double outer) {
+        String name = entry.outlineAlignment() + "-" + entry.outlineWidth();
+        try (NativeImage image = renderMannequin(context, entry, name)) {
+            // Cyan has no red, so the drop in red measures coverage on both the sky and the overlay.
+            for (int dy = -4; dy < 4; dy++) {
+                double coverage = Math.clamp(dy >= 0 ? inner - dy : outer + dy + 1, 0, 1);
+                int original = ARGB.red(mask.getPixel(edge.x, edge.y + dy));
+                int actual = ARGB.red(image.getPixel(edge.x, edge.y + dy));
+                double expected = original * (1 - coverage);
+                if (Math.abs(actual - expected) > 5) {
+                    throw new AssertionError("%s at dy=%d: expected red %.1f, got %d".formatted(name, dy, expected, actual));
+                }
+            }
         }
     }
 
@@ -158,11 +212,16 @@ public class EntityEspOverlayGameTest implements ClientGameTest {
         int cyan = 0;
         int magenta = 0;
         int red = 0;
+        int diagonal = 0;
         try (InputStream stream = Files.newInputStream(path); NativeImage image = NativeImage.read(stream)) {
             // The mannequin is on the right. Exclude the crosshair and HUD.
             for (int x = image.getWidth() / 2 + 10; x < image.getWidth(); x++) {
                 for (int y = 0; y < image.getHeight() * 3 / 4; y++) {
                     int rgb = image.getPixel(x, y) & 0xFFFFFF;
+                    // A diagonal-only contact blends ~41% cyan into the magenta overlay.
+                    if (ARGB.blue(rgb) > 230 && Math.abs(ARGB.green(rgb) - 105) < 10 && Math.abs(ARGB.red(rgb) - 149) < 10) {
+                        diagonal++;
+                    }
                     switch (rgb) {
                         case 0x00FFFF -> cyan++;
                         case 0xFF00FF -> magenta++;
@@ -175,6 +234,9 @@ public class EntityEspOverlayGameTest implements ClientGameTest {
         }
         if ((cyan > 50) != outline || (magenta > 50) != overlay || red > 50) {
             throw new AssertionError("%s: %d cyan outline, %d magenta overlay and %d unexpected red pixels".formatted(name, cyan, magenta, red));
+        }
+        if (outline && overlay && diagonal == 0) {
+            throw new AssertionError("Missing partial coverage on diagonal edges");
         }
     }
 

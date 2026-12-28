@@ -319,7 +319,13 @@ public class EntityEsp implements Module {
             try (FeatureRenderDispatcher.PreparedFrame frame = dispatcher.prepareFrame(submitNodeStorage)) {
                 renderer.draw(frame);
             }
-            renderer.end(config.outlineColor());
+            float width = (float) config.outlineWidth();
+            float innerWidth = switch (config.outlineAlignment()) {
+                case INSIDE -> width;
+                case CENTER -> width / 2;
+                case OUTSIDE -> 0;
+            };
+            renderer.end(config.outlineColor(), innerWidth, width - innerWidth);
         }
     }
 
