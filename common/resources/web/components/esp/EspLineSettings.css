@@ -1,0 +1,12 @@
+.esp-line-settings .field-description {
+    min-width: 5em;
+}
+
+.esp-line-settings :is(input, select) {
+    box-sizing: border-box;
+    width: 5.5em;
+}
+
+.esp-line-settings .input-description {
+    white-space: nowrap;
+}

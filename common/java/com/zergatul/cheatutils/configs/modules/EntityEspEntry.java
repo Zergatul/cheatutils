@@ -19,6 +19,8 @@ public record EntityEspEntry(
         Color outlineColor,
         Double outlineMaxDistance,
         int outlineMethod,
+        double outlineWidth,
+        OutlineAlignment outlineAlignment,
         boolean drawBoundingBox,
         double boundingBoxWidth,
         Color boundingBoxColor,
@@ -35,6 +37,8 @@ public record EntityEspEntry(
         @Nullable String code
 ) implements ImmutableConfigWithUpdateOptions<EntityEspEntry.UpdateOptions> {
 
+    public enum OutlineAlignment { INSIDE, CENTER, OUTSIDE }
+
     public EntityEspEntry {
         tracerWidth = MathUtils.clamp(tracerWidth, 0.5, 100);
         if (tracerMaxDistance != null) {
@@ -43,6 +47,11 @@ public record EntityEspEntry(
 
         if (outlineMaxDistance != null) {
             outlineMaxDistance = MathUtils.clamp(outlineMaxDistance, 0, 1e9);
+        }
+        // The shader searches a neighborhood per pixel, so work grows quadratically with width.
+        outlineWidth = outlineWidth > 0 ? MathUtils.clamp(outlineWidth, 0.5, 8) : 1;
+        if (outlineAlignment == null) {
+            outlineAlignment = OutlineAlignment.INSIDE;
         }
 
         boundingBoxWidth = MathUtils.clamp(boundingBoxWidth, 0.5, 100);
@@ -72,6 +81,8 @@ public record EntityEspEntry(
                 .outlineColor(Color.WHITE)
                 .outlineMaxDistance(null)
                 .outlineMethod(0)
+                .outlineWidth(1)
+                .outlineAlignment(OutlineAlignment.INSIDE)
                 .drawBoundingBox(false)
                 .boundingBoxWidth(1)
                 .boundingBoxColor(Color.WHITE)
@@ -175,6 +186,14 @@ public record EntityEspEntry(
         return Builder.from(this).outlineMethod(outlineMethod).build();
     }
 
+    public EntityEspEntry withOutlineWidth(double outlineWidth) {
+        return Builder.from(this).outlineWidth(outlineWidth).build();
+    }
+
+    public EntityEspEntry withOutlineAlignment(OutlineAlignment outlineAlignment) {
+        return Builder.from(this).outlineAlignment(outlineAlignment).build();
+    }
+
     public EntityEspEntry withDrawBoundingBox(boolean drawBoundingBox) {
         return Builder.from(this).drawBoundingBox(drawBoundingBox).build();
     }
@@ -245,6 +264,8 @@ public record EntityEspEntry(
                 .outlineColor(options.outlineColor())
                 .outlineMaxDistance(options.outlineMaxDistance())
                 .outlineMethod(options.outlineMethod())
+                .outlineWidth(options.outlineWidth())
+                .outlineAlignment(options.outlineAlignment())
                 .drawBoundingBox(options.drawBoundingBox())
                 .boundingBoxWidth(options.boundingBoxWidth())
                 .boundingBoxColor(options.boundingBoxColor())
@@ -273,6 +294,8 @@ public record EntityEspEntry(
             Color outlineColor,
             Double outlineMaxDistance,
             int outlineMethod,
+            double outlineWidth,
+            OutlineAlignment outlineAlignment,
             boolean drawBoundingBox,
             double boundingBoxWidth,
             Color boundingBoxColor,
@@ -301,6 +324,8 @@ public record EntityEspEntry(
         private Color outlineColor;
         private Double outlineMaxDistance;
         private int outlineMethod;
+        private double outlineWidth;
+        private OutlineAlignment outlineAlignment;
         private boolean drawBoundingBox;
         private double boundingBoxWidth;
         private Color boundingBoxColor;
@@ -331,6 +356,8 @@ public record EntityEspEntry(
                     .outlineColor(config.outlineColor)
                     .outlineMaxDistance(config.outlineMaxDistance)
                     .outlineMethod(config.outlineMethod)
+                    .outlineWidth(config.outlineWidth)
+                    .outlineAlignment(config.outlineAlignment)
                     .drawBoundingBox(config.drawBoundingBox)
                     .boundingBoxWidth(config.boundingBoxWidth)
                     .boundingBoxColor(config.boundingBoxColor)
@@ -399,6 +426,16 @@ public record EntityEspEntry(
 
         public Builder outlineMethod(int outlineMethod) {
             this.outlineMethod = outlineMethod;
+            return this;
+        }
+
+        public Builder outlineWidth(double outlineWidth) {
+            this.outlineWidth = outlineWidth;
+            return this;
+        }
+
+        public Builder outlineAlignment(OutlineAlignment outlineAlignment) {
+            this.outlineAlignment = outlineAlignment;
             return this;
         }
 
@@ -473,7 +510,7 @@ public record EntityEspEntry(
         }
 
         public EntityEspEntry build() {
-            return new EntityEspEntry(enabled, type, maxDistance, drawTracers, tracerWidth, tracerColor, tracerMaxDistance, drawOutline, outlineColor, outlineMaxDistance, outlineMethod, drawBoundingBox, boundingBoxWidth, boundingBoxColor, boundingBoxMaxDistance, drawOverlay, overlayColor, drawTitles, showDefaultNames, useRawNames, showHp, showEquippedItems, showOwner, scriptEnabled, code);
+            return new EntityEspEntry(enabled, type, maxDistance, drawTracers, tracerWidth, tracerColor, tracerMaxDistance, drawOutline, outlineColor, outlineMaxDistance, outlineMethod, outlineWidth, outlineAlignment, drawBoundingBox, boundingBoxWidth, boundingBoxColor, boundingBoxMaxDistance, drawOverlay, overlayColor, drawTitles, showDefaultNames, useRawNames, showHp, showEquippedItems, showOwner, scriptEnabled, code);
         }
     }
 
