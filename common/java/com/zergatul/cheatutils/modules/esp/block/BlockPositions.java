@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Consumer;
 
 // An immutable index for one block type. Only occupied rows and chunks are stored,
 // sorted by world coordinates so queries never depend on the current view distance.
@@ -31,6 +32,13 @@ public final class BlockPositions {
         Chunk chunk = findChunk(pos.getX() >> 4, pos.getZ() >> 4);
         SectionPositions section = chunk == null ? null : chunk.section(pos.getY() >> 4);
         return section != null && section.contains(index(pos.getX(), pos.getY(), pos.getZ()));
+    }
+
+    public void forEach(Consumer<BlockPos> action) {
+        visit(new BlockRange(0, 0, 0, Double.POSITIVE_INFINITY, 0, 0, (x, y, z, _) -> {
+            action.accept(new BlockPos(x, y, z));
+            return true;
+        }));
     }
 
     void visit(BlockRange range) {

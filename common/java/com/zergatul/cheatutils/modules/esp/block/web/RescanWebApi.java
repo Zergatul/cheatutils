@@ -1,6 +1,6 @@
 package com.zergatul.cheatutils.modules.esp.block.web;
 
-import com.zergatul.cheatutils.modules.esp.block.BlockFinder;
+import com.zergatul.cheatutils.modules.esp.block.BlockEsp;
 import com.zergatul.cheatutils.web.WebApiBase;
 
 public class RescanWebApi extends WebApiBase {
@@ -12,7 +12,7 @@ public class RescanWebApi extends WebApiBase {
 
     @Override
     public String post(String body) {
-        BlockFinder.INSTANCE.rescan();
+        BlockEsp.INSTANCE.rescan();
         return "{}";
     }
 }
