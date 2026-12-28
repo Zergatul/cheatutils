@@ -14,6 +14,7 @@ public record BlockEspEntry(
         boolean enabled,
         ImmutableList<Block> blocks,
         double maxDistance,
+        Source source,
         boolean drawTracers,
         double tracerWidth,
         Color tracerColor,
@@ -28,6 +29,9 @@ public record BlockEspEntry(
         @Nullable String code
 ) implements ImmutableConfigWithUpdateOptions<BlockEspEntry.UpdateOptions> {
 
+    /** Where block positions come from. */
+    public enum Source { LEVEL, PHANTOM_SERVER }
+
     public BlockEspEntry {
         if (blocks == null) {
             blocks = ImmutableList.empty();
@@ -37,6 +41,10 @@ public record BlockEspEntry(
                 .removeAll(Objects::isNull)
                 .removeAll(b -> b == RegistryExtensions.DEFAULT_BLOCK)
                 .distinct();
+
+        if (source == null) {
+            source = Source.LEVEL;
+        }
 
         tracerWidth = MathUtils.clamp(tracerWidth, 0.5, 100);
         if (tracerMaxDistance != null) {
@@ -58,6 +66,7 @@ public record BlockEspEntry(
                 .enabled(false)
                 .blocks(ImmutableList.empty())
                 .maxDistance(64 * 16)
+                .source(Source.LEVEL)
                 .drawTracers(true)
                 .tracerWidth(1)
                 .tracerColor(Color.WHITE)
@@ -105,6 +114,10 @@ public record BlockEspEntry(
 
     public BlockEspEntry withMaxDistance(double maxDistance) {
         return Builder.from(this).maxDistance(maxDistance).build();
+    }
+
+    public BlockEspEntry withSource(Source source) {
+        return Builder.from(this).source(source).build();
     }
 
     public BlockEspEntry withDrawTracers(boolean drawTracers) {
@@ -161,6 +174,7 @@ public record BlockEspEntry(
                 .enabled(options.enabled())
                 .blocks(options.blocks())
                 .maxDistance(options.maxDistance())
+                .source(options.source())
                 .drawTracers(options.drawTracers())
                 .tracerWidth(options.tracerWidth())
                 .tracerColor(options.tracerColor())
@@ -179,6 +193,7 @@ public record BlockEspEntry(
             boolean enabled,
             ImmutableList<Block> blocks,
             double maxDistance,
+            Source source,
             boolean drawTracers,
             double tracerWidth,
             Color tracerColor,
@@ -197,6 +212,7 @@ public record BlockEspEntry(
         private boolean enabled;
         private ImmutableList<Block> blocks;
         private double maxDistance;
+        private Source source;
         private boolean drawTracers;
         private double tracerWidth;
         private Color tracerColor;
@@ -217,6 +233,7 @@ public record BlockEspEntry(
                     .enabled(config.enabled)
                     .blocks(config.blocks)
                     .maxDistance(config.maxDistance)
+                    .source(config.source)
                     .drawTracers(config.drawTracers)
                     .tracerWidth(config.tracerWidth)
                     .tracerColor(config.tracerColor)
@@ -243,6 +260,11 @@ public record BlockEspEntry(
 
         public Builder maxDistance(double maxDistance) {
             this.maxDistance = maxDistance;
+            return this;
+        }
+
+        public Builder source(Source source) {
+            this.source = source;
             return this;
         }
 
@@ -307,7 +329,7 @@ public record BlockEspEntry(
         }
 
         public BlockEspEntry build() {
-            return new BlockEspEntry(enabled, blocks, maxDistance, drawTracers, tracerWidth, tracerColor, tracerMaxDistance, drawBoundingBox, boundingBoxWidth, boundingBoxColor, boundingBoxMaxDistance, drawOverlay, overlayColor, scriptEnabled, code);
+            return new BlockEspEntry(enabled, blocks, maxDistance, source, drawTracers, tracerWidth, tracerColor, tracerMaxDistance, drawBoundingBox, boundingBoxWidth, boundingBoxColor, boundingBoxMaxDistance, drawOverlay, overlayColor, scriptEnabled, code);
         }
     }
 
