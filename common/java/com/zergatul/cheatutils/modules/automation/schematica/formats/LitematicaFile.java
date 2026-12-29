@@ -77,6 +77,11 @@ public class LitematicaFile implements SchemaFile {
         return regions[0].rawPalette;
     }
 
+    /** Bits per block, should match Litematica */
+    static int getBitSize(int paletteSize) {
+        return Math.max(2, 32 - Integer.numberOfLeadingZeros(paletteSize - 1));
+    }
+
     private static LitematicaFile parse(CompoundTag compound) throws InvalidFormatException {
         validateRequiredTags(compound);
 
@@ -172,7 +177,7 @@ public class LitematicaFile implements SchemaFile {
             this.palette = Arrays.stream(palette).map(PaletteEntry::state).toArray(BlockState[]::new);
             this.rawPalette = Arrays.stream(palette).map(PaletteEntry::raw).toArray(String[]::new);
             this.blocks = blocks;
-            this.bitSize = 32 - Integer.numberOfLeadingZeros(palette.length);
+            this.bitSize = getBitSize(palette.length);
             this.bitMask = (1L << bitSize) - 1L;
 
             int[] summary = new int[palette.length];
