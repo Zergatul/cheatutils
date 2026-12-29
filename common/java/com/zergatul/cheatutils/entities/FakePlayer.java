@@ -12,9 +12,11 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class FakePlayer extends RemotePlayer {
 
+    private static final AtomicInteger nextId = new AtomicInteger(-1);
     private static final List<FakePlayer> list = new ArrayList<>();
 
     private final ClientAvatarState state;
@@ -28,6 +30,7 @@ public class FakePlayer extends RemotePlayer {
 
     public FakePlayer(LocalPlayer player) {
         super((ClientLevel) player.level(), player.getGameProfile());
+        this.setId(nextId.getAndDecrement());
         list.add(this);
 
         this.state = new SnapshotClientAvatarState(player.avatarState());
