@@ -1,0 +1,66 @@
+<div class="esp-line-settings">
+    <table class="inputs-table">
+        <tr v-if="!isOutline || config.outlineMethod === 1">
+            <td>
+                <span class="field-description"><label :for="line + '-width'">Width:</label></span>
+            </td>
+            <td>
+                <input :id="line + '-width'" type="number" min="0.5" :max="isOutline ? 8 : 100" step="0.1"
+                    v-model="config[line + 'Width']" @change="$emit('change')">
+            </td>
+            <td>
+                <description>
+                    In pixels
+                    <template #additional>
+                        <template v-if="isOutline">
+                            Wider outlines use more GPU time, especially at high resolutions.
+                            Inside is usually the fastest alignment.
+                        </template>
+                        <template v-else>
+                            The line stays the same width on screen as you move closer or farther away.
+                        </template>
+                    </template>
+                </description>
+            </td>
+        </tr>
+        <tr v-if="isOutline && config.outlineMethod === 1">
+            <td>
+                <span class="field-description"><label for="outline-alignment">Alignment:</label></span>
+            </td>
+            <td>
+                <select id="outline-alignment" v-model="config.outlineAlignment" @change="$emit('change')">
+                    <option value="INSIDE">Inside</option>
+                    <option value="CENTER">Center</option>
+                    <option value="OUTSIDE">Outside</option>
+                </select>
+            </td>
+            <td>
+                <description>
+                    <template v-if="config.outlineAlignment === 'INSIDE'">On the entity</template>
+                    <template v-else-if="config.outlineAlignment === 'CENTER'">Half on each side</template>
+                    <template v-else>Around the entity</template>
+                    <template #additional>
+                        Inside draws over the entity's edge. Center splits the width equally across the edge.
+                        Outside keeps the entire entity visible.
+                    </template>
+                </description>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <span class="field-description"><label :for="line + '-distance'">Distance:</label></span>
+            </td>
+            <td>
+                <input :id="line + '-distance'" type="text" v-model="config[line + 'MaxDistance']" @change="$emit('change')">
+            </td>
+            <td>
+                <description>
+                    Blocks (optional)
+                    <template #additional>
+                        Leave blank to use Max Distance above. A value here overrides it for this effect only.
+                    </template>
+                </description>
+            </td>
+        </tr>
+    </table>
+</div>

@@ -4,31 +4,51 @@ uniform sampler2D Texture0;
 
 layout(std140) uniform Inputs {
     vec4 OutlineColor;
-    float PixelWidth;
-    float PixelHeight;
+    vec2 PixelSize;
+    float InnerWidth;
+    float OuterWidth;
 };
 
 in vec2 TexCoordinates;
 
 out vec4 FragColor;
 
+bool inMask(vec2 uv) {
+    return textureLod(Texture0, uv, 0.0).a > 0.5;
+}
+
+float outlineCoverage(bool inside, float width) {
+    if (width == 0.0) {
+        return 0.0;
+    }
+
+    // Approximate a disk with an octagon. At 1 px a diagonal-only contact
+    // contributes sqrt(2) - 1 instead of a second fully opaque pixel.
+    float radius = max(width, 1.0);
+    float diagonal = sqrt(2.0) * radius;
+    int extent = int(ceil(radius));
+    float coverage = 0.0;
+    for (int y = -extent; y <= extent; y++) {
+        for (int x = -extent; x <= extent; x++) {
+            vec2 d = abs(vec2(x, y));
+            float weight = 1.0 + min(radius - max(d.x, d.y), diagonal - d.x - d.y);
+            if (weight <= coverage || (x == 0 && y == 0)) {
+                continue;
+            }
+            if (inMask(TexCoordinates + vec2(x, y) * PixelSize) != inside) {
+                if (weight >= 1.0) {
+                    return min(width, 1.0);
+                }
+                coverage = weight;
+            }
+        }
+    }
+    // Subpixel strokes (including each half of a centered 1 px line) fade uniformly.
+    return coverage * min(width, 1.0);
+}
+
 void main() {
-    float x1 = TexCoordinates.x - PixelWidth;
-    float x2 = TexCoordinates.x;
-    float x3 = TexCoordinates.x + PixelWidth;
-    float y1 = TexCoordinates.y - PixelHeight;
-    float y2 = TexCoordinates.y;
-    float y3 = TexCoordinates.y + PixelHeight;
-    vec4 sum =
-        8 * texture(Texture0, vec2(x2, y2))
-        - texture(Texture0, vec2(x1, y1))
-        - texture(Texture0, vec2(x1, y2))
-        - texture(Texture0, vec2(x1, y3))
-        - texture(Texture0, vec2(x2, y1))
-        - texture(Texture0, vec2(x2, y3))
-        - texture(Texture0, vec2(x3, y1))
-        - texture(Texture0, vec2(x3, y2))
-        - texture(Texture0, vec2(x3, y3));
-    float sf = sum.r + sum.g + sum.b + sum.a;
-    FragColor = clamp(vec4(sf / 2.0), 0.0, 1.0) * OutlineColor;
+    bool inside = inMask(TexCoordinates);
+    float coverage = outlineCoverage(inside, inside ? InnerWidth : OuterWidth);
+    FragColor = vec4(OutlineColor.rgb, OutlineColor.a * coverage);
 }

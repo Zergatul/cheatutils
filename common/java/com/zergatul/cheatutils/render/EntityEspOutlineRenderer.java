@@ -39,7 +39,7 @@ public class EntityEspOutlineRenderer {
                 .withColorTargetState(new ColorTargetState(Optional.of(BlendFunctions.DEFAULT), GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_COLOR))
                 .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
                 .build();
-        ubo = RenderSystem.getDevice().createBuffer(() -> "Entity ESP Outline UBO", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 24);
+        ubo = RenderSystem.getDevice().createBuffer(() -> "Entity ESP Outline UBO", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 32);
     }
 
     public static EntityEspOutlineRenderer getInstance() {
@@ -56,18 +56,20 @@ public class EntityEspOutlineRenderer {
         RenderSystem.outputDepthTextureOverride = renderTarget.getDepthTextureView();
     }
 
-    public void end(Color color) {
+    public void end(Color color, float innerWidth, float outerWidth) {
         RenderSystem.outputColorTextureOverride = null;
         RenderSystem.outputDepthTextureOverride = null;
 
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            ByteBuffer buffer = stack.malloc(24);
+            ByteBuffer buffer = stack.malloc(32);
             buffer.putFloat(color.getRed() / 255f);
             buffer.putFloat(color.getGreen() / 255f);
             buffer.putFloat(color.getBlue() / 255f);
             buffer.putFloat(color.getAlpha() / 255f);
             buffer.putFloat(1f / renderTarget.width);
             buffer.putFloat(1f / renderTarget.height);
+            buffer.putFloat(innerWidth);
+            buffer.putFloat(outerWidth);
             RenderSystem.getDevice().createCommandEncoder().writeToBuffer(ubo.slice(), buffer.flip());
         }
 
