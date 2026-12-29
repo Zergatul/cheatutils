@@ -2,9 +2,12 @@ package com.zergatul.cheatutils.modules.automation;
 
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.common.events.BeforeAttackEvent;
-import com.zergatul.cheatutils.configs.ConfigStore;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.Settings;
+import com.zergatul.cheatutils.configs.modules.AutoStunnerConfig;
 import com.zergatul.cheatutils.extensions.MultiPlayerGameModeExtension;
 import com.zergatul.cheatutils.modules.Module;
+import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.Entity;
@@ -16,15 +19,24 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 public class AutoStunner implements Module {
-    public static final AutoStunner instance = new AutoStunner();
+
+    public static final AutoStunner INSTANCE = new AutoStunner();
+
+    private final SettingHandle<AutoStunnerConfig> settings = Settings.get(AutoStunnerConfig.class);
     private final Minecraft mc = Minecraft.getInstance();
 
-    AutoStunner() {
+    private AutoStunner() {
         Events.BeforeAttack.add(this::onBeforeAttack, 1);
+
+        WebApiRegistry.INSTANCE.register("auto-stunner", settings, AutoStunnerConfig.class);
+    }
+
+    public SettingHandle<AutoStunnerConfig> getSettings() {
+        return settings;
     }
 
     private void onBeforeAttack(BeforeAttackEvent event) {
-        if (!ConfigStore.instance.getConfig().autoStunnerConfig.enabled) return;
+        if (!settings.get().enabled()) return;
 
         if (mc.player == null) return;
 

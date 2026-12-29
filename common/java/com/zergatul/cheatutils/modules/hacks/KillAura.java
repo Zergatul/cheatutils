@@ -1,12 +1,20 @@
 package com.zergatul.cheatutils.modules.hacks;
 
 import com.zergatul.cheatutils.common.Events;
-import com.zergatul.cheatutils.configs.ConfigStore;
-import com.zergatul.cheatutils.configs.KillAuraConfig;
+import com.zergatul.cheatutils.concurrent.ClientTickEndExecutor;
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.Settings;
+import com.zergatul.cheatutils.configs.modules.KillAuraConfig;
+import com.zergatul.cheatutils.configs.modules.KillAuraPredefinedPriority;
+import com.zergatul.cheatutils.configs.modules.KillAuraPredefinedPriorityEntry;
+import com.zergatul.cheatutils.configs.modules.KillAuraPriorityEntry;
 import com.zergatul.cheatutils.controllers.FakeRotation;
-import com.zergatul.cheatutils.controllers.NetworkPacketsController;
 import com.zergatul.cheatutils.modules.Module;
+import com.zergatul.cheatutils.modules.scripting.EventsScripting;
+import com.zergatul.cheatutils.utils.ClassUtils;
 import com.zergatul.cheatutils.utils.MathUtils;
+import com.zergatul.cheatutils.utils.PacketUtils;
+import com.zergatul.cheatutils.web.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -24,13 +32,14 @@ import java.util.List;
 
 public class KillAura implements Module {
 
-    public static final KillAura instance = new KillAura();
+    public static final KillAura INSTANCE = new KillAura();
 
+    private final SettingHandle<KillAuraConfig> settings = Settings.get(KillAuraConfig.class);
     private final Minecraft mc = Minecraft.getInstance();
+    private final List<Entity> targets = new ArrayList<>();
     private long ticks;
     private long lastAttackTick;
     private Entity target;
-    private final List<Entity> targets = new ArrayList<>();
     private TargetPredicate targetPredicate;
 
     private KillAura() {
@@ -39,10 +48,15 @@ public class KillAura implements Module {
         Events.InGameTickStart.add(this::onClientTickStart);
         Events.ClientPlayerLoggingIn.add(this::onPlayerLoggingIn);
         Events.DimensionChange.add(this::onDimensionChange);
+        settings.onChanged(this::onConfigChanged);
+
+        WebApiRegistry.INSTANCE.register("kill-aura", settings, KillAuraConfig.class);
+        WebApiRegistry.INSTANCE.register(new PredefinedPrioritiesWebApi());
+        WebApiRegistry.INSTANCE.register(new ClassNameWebApi());
     }
 
-    public void onEnabled() {
-        lastAttackTick = 0;
+    public SettingHandle<KillAuraConfig> getSettings() {
+        return settings;
     }
 
     public void clearTargetPredicate() {
@@ -55,6 +69,14 @@ public class KillAura implements Module {
         targets.clear();
     }
 
+    private void onConfigChanged(KillAuraConfig prev, KillAuraConfig curr) {
+        ClientTickEndExecutor.INSTANCE.execute(() -> {
+            if (!prev.enabled() && curr.enabled()) {
+                lastAttackTick = 0;
+            }
+        });
+    }
+
     private void onClientTickStart() {
         ticks++;
     }
@@ -64,8 +86,8 @@ public class KillAura implements Module {
         assert mc.player != null;
         assert mc.level != null;
 
-        KillAuraConfig config = ConfigStore.instance.getConfig().killAuraConfig;
-        if (!config.enabled) {
+        KillAuraConfig config = settings.get();
+        if (!config.enabled()) {
             target = null;
             targets.clear();
             return;
@@ -103,37 +125,37 @@ public class KillAura implements Module {
                 continue;
             }
 
-            if (config.maxHorizontalAngle != null || config.maxVerticalAngle != null) {
+            if (config.maxHorizontalAngle() != null || config.maxVerticalAngle() != null) {
                 Vec3 attackPoint = getAttackPoint(entity);
                 Vec3 diff = attackPoint.subtract(eyePos);
                 double diffXZ = Math.sqrt(diff.x * diff.x + diff.y * diff.y);
 
-                if (config.maxHorizontalAngle != null) {
+                if (config.maxHorizontalAngle() != null) {
                     double targetYRot = Math.toDegrees(Math.atan2(diff.z, diff.x)) - 90F;
                     double delta = MathUtils.deltaAngle180((float) targetYRot, player.getYRot());
-                    if (delta > config.maxHorizontalAngle) {
+                    if (delta > config.maxHorizontalAngle()) {
                         continue;
                     }
                 }
 
-                if (config.maxVerticalAngle != null) {
+                if (config.maxVerticalAngle() != null) {
                     double targetXRot = Math.toDegrees(-Math.atan2(diff.y, diffXZ));
                     double delta = MathUtils.deltaAngle180((float) targetXRot, player.getXRot());
-                    if (delta > config.maxVerticalAngle) {
+                    if (delta > config.maxVerticalAngle()) {
                         continue;
                     }
                 }
             }
 
             TargetPredicate predicate = targetPredicate;
-            if (predicate != null && ConfigStore.instance.getConfig().eventsScriptingConfig.enabled) {
+            if (predicate != null && EventsScripting.INSTANCE.getSettings().get().enabled()) {
                 boolean matches = predicate.test(entity.getId());
                 // Failure replaces the predicate and clears pending attacks; abort this selection pass too.
                 if (targetPredicate != predicate) return;
                 if (!matches) continue;
             }
 
-            if (config.attackAll) {
+            if (config.attackAll()) {
                 targets.add(entity);
             } else {
                 if (priority < targetPriority || (priority == targetPriority && distance2 < targetDistance2)) {
@@ -148,9 +170,9 @@ public class KillAura implements Module {
             targets.sort(Comparator.comparingDouble(e -> getEntityInteractionDistance2(mc.player, e)));
         }
 
-        if (config.autoRotate) {
+        if (config.autoRotate()) {
             if (target != null) {
-                FakeRotation.instance.setServerRotation(getAttackPoint(target));
+                FakeRotation.INSTANCE.setServerRotation(getAttackPoint(target));
             }
         }
     }
@@ -172,7 +194,7 @@ public class KillAura implements Module {
             LocalPlayer player = mc.player;
             mc.gameMode.attack(player, targets.getFirst());
             for (int i = 1; i < targets.size(); i++) {
-                NetworkPacketsController.instance.sendPacket(new ServerboundAttackPacket(targets.get(i).getId()));
+                PacketUtils.send(mc.player, new ServerboundAttackPacket(targets.get(i).getId()));
             }
             mc.player.swing(InteractionHand.MAIN_HAND);
             targets.clear();
@@ -195,12 +217,11 @@ public class KillAura implements Module {
     }
 
     private int getPriority(KillAuraConfig config, Entity entity) {
-        int i = 0;
-        for (KillAuraConfig.PriorityEntry entry: config.priorities) {
-            if (entry.enabled && entry.predicate.test(entity)) {
+        for (int i = 0; i < config.priorities().size(); i++) {
+            KillAuraPriorityEntry entry = config.priorities().get(i);
+            if (entry.enabled() && entry.matches(entity)) {
                 return i;
             }
-            i++;
         }
         return -1;
     }
@@ -208,7 +229,7 @@ public class KillAura implements Module {
     private double getRangeSquared(KillAuraConfig config) {
         assert mc.player != null;
 
-        double range = config.overrideAttackRange ? config.maxRange : mc.player.entityInteractionRange();
+        double range = config.overrideAttackRange() ? config.maxRange() : mc.player.entityInteractionRange();
         return range * range;
     }
 
@@ -221,14 +242,14 @@ public class KillAura implements Module {
             return false;
         }
 
-        if (config.doNotAttackOnItemUse && mc.player.isUsingItem()) {
+        if (config.doNotAttackOnItemUse() && mc.player.isUsingItem()) {
             return false;
         }
 
-        if (KillAuraConfig.Cooldown.equals(config.delayMode)) {
-            return mc.player.getAttackStrengthScale((float) -config.extraTicks) == 1;
+        if (KillAuraConfig.Cooldown.equals(config.delayMode())) {
+            return mc.player.getAttackStrengthScale((float) -config.extraTicks()) == 1;
         } else {
-            return ticks - lastAttackTick >= config.attackTickInterval;
+            return ticks - lastAttackTick >= config.attackTickInterval();
         }
     }
 
@@ -240,5 +261,48 @@ public class KillAura implements Module {
     @FunctionalInterface
     public interface TargetPredicate {
         boolean test(int entityId);
+    }
+
+    private static final class PredefinedPrioritiesWebApi extends WebApiBase {
+
+        @Override
+        public String getRoute() {
+            return "kill-aura-predefined-priorities";
+        }
+
+        @Override
+        public String get() {
+            record PriorityInfo(String priority, String name, String description) {}
+
+            List<PriorityInfo> priorities = new ArrayList<>();
+            for (KillAuraPredefinedPriority priority : KillAuraPredefinedPriority.values()) {
+                KillAuraPredefinedPriorityEntry entry = new KillAuraPredefinedPriorityEntry(priority, false);
+                priorities.add(new PriorityInfo(priority.name(), entry.name(), entry.description()));
+            }
+            return gson.toJson(priorities);
+        }
+    }
+
+    private static final class ClassNameWebApi extends WebApiBase {
+
+        @Override
+        public String getRoute() {
+            return "class-name";
+        }
+
+        @Override
+        public String get(String className) {
+            if (className == null) {
+                throw new ApiException("Class not found", HttpResponseCodes.NOT_FOUND);
+            }
+
+            try {
+                ClassUtils.forName(className);
+            } catch (ClassNotFoundException e) {
+                throw new ApiException("Class not found", HttpResponseCodes.NOT_FOUND);
+            }
+
+            return "{ \"ok\": true }";
+        }
     }
 }

@@ -1,5 +1,9 @@
 package com.zergatul.cheatutils.modules.visuals;
 
+import com.zergatul.cheatutils.configs.SettingHandle;
+import com.zergatul.cheatutils.configs.Settings;
+import com.zergatul.cheatutils.configs.modules.ArmorOverlayConfig;
+import com.zergatul.cheatutils.web.WebApiRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -8,11 +12,18 @@ import net.minecraft.world.item.ItemStack;
 
 public class ArmorOverlay {
 
-    public static final ArmorOverlay instance = new ArmorOverlay();
+    public static final ArmorOverlay INSTANCE = new ArmorOverlay();
 
+    private final SettingHandle<ArmorOverlayConfig> settings = Settings.get(ArmorOverlayConfig.class);
     private final Minecraft mc = Minecraft.getInstance();
 
-    private ArmorOverlay() {}
+    private ArmorOverlay() {
+        WebApiRegistry.INSTANCE.register("armor-overlay", settings, ArmorOverlayConfig.class);
+    }
+
+    public SettingHandle<ArmorOverlayConfig> getSettings() {
+        return settings;
+    }
 
     public void render(GuiGraphicsExtractor graphics, Player player, int left, int top) {
         renderItem(graphics, player.getItemBySlot(EquipmentSlot.HEAD), left, top);

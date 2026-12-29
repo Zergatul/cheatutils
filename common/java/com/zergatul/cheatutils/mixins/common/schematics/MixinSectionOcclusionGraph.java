@@ -1,6 +1,6 @@
 package com.zergatul.cheatutils.mixins.common.schematics;
 
-import com.zergatul.cheatutils.modules.automation.Schematica;
+import com.zergatul.cheatutils.modules.automation.schematica.Schematica;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.client.renderer.SectionOcclusionGraph;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,6 +17,6 @@ public abstract class MixinSectionOcclusionGraph {
         if (!set.contains(index)) {
             return false;
         }
-        return !Schematica.instance.hasBlocksAtSection(index);
+        return !Schematica.INSTANCE.hasBlocksAtSection(index);
     }
 }

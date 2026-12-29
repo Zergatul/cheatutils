@@ -1,7 +1,7 @@
 package com.zergatul.cheatutils.mixins.common;
 
 import com.llamalad7.mixinextras.sugar.Local;
-import com.zergatul.cheatutils.modules.esp.EntityEsp;
+import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -29,6 +29,6 @@ public abstract class MixinLevelExtractor {
             @Local(name = "entity") Entity entity,
             @Local(name = "state") EntityRenderState state
     ) {
-        EntityEsp.instance.captureEntityRenderState(entity, state);
+        EntityEsp.INSTANCE.captureEntityRenderState(entity, state);
     }
 }
