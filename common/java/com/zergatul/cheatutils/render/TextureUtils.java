@@ -2,13 +2,10 @@ package com.zergatul.cheatutils.render;
 
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.opengl.GlStateManager;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
 import org.lwjgl.opengl.GL30;
-import org.lwjgl.stb.STBImageWrite;
 import org.lwjgl.system.MemoryUtil;
 
 import javax.imageio.ImageIO;
@@ -28,7 +25,6 @@ public class TextureUtils {
     }
 
     // logic copied from Screenshot.takeScreenshot
-    // current bug in Mojang code cause OpenGL error being logged in snapshot 6, verify if this is fixed later
     public static CompletableFuture<byte[]> toPng(GpuTexture texture) {
         CompletableFuture<byte[]> future = new CompletableFuture<>();
 
@@ -37,7 +33,7 @@ public class TextureUtils {
         int size = width * height * texture.getFormat().blockSize();
         GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "Texture dump buffer", GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST, size);
         RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(texture, buffer, 0L, () -> {
-            try (GpuBufferSlice.MappedView read = buffer.map(true, false);) {
+            try (buffer; GpuBufferSlice.MappedView read = buffer.map(true, false)) {
                 try (NativeImage image = new NativeImage(width, height, true)) {
                     for (int y = 0; y < height; y++) {
                         for (int x = 0; x < width; x++) {
@@ -47,16 +43,17 @@ public class TextureUtils {
 
                     future.complete(ImageUtils.toPng(image));
                 }
+            } catch (Exception e) {
+                future.completeExceptionally(e);
             }
-
-            buffer.close();
         }, 0);
 
         return future;
     }
 
     public static byte[] glTextureToPng(int id) throws IOException {
-        GlStateManager._bindTexture(id);
+        int prevTexture = GL30.glGetInteger(GL30.GL_TEXTURE_BINDING_2D);
+        GL30.glBindTexture(GL30.GL_TEXTURE_2D, id);
 
         pushState();
         try {
@@ -90,6 +87,7 @@ public class TextureUtils {
             return result;
         } finally {
             popState();
+            GL30.glBindTexture(GL30.GL_TEXTURE_2D, prevTexture);
         }
     }
 
