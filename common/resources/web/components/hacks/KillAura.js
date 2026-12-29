@@ -132,10 +132,10 @@ export function createComponent(template) {
                 this.config.priorities[index2] = item;
             },
             update(config = this.config) {
-                if (config.maxHorizontalAngle == '') {
+                if (config.maxHorizontalAngle === '') {
                     config.maxHorizontalAngle = null;
                 }
-                if (config.maxVerticalAngle == '') {
+                if (config.maxVerticalAngle === '') {
                     config.maxVerticalAngle = null;
                 }
                 return http.post('/api/kill-aura', config).then(response => {

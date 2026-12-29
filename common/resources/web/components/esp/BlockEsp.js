@@ -183,10 +183,10 @@ export function createComponent(template) {
             const update = config => updateByBlocksKey(config.blocks, config);
 
             const updateByBlocksKey = (blocks, config) => {
-                if (config.tracerMaxDistance == '') {
+                if (config.tracerMaxDistance === '') {
                     config.tracerMaxDistance = null;
                 }
-                if (config.boundingBoxMaxDistance == '') {
+                if (config.boundingBoxMaxDistance === '') {
                     config.boundingBoxMaxDistance = null;
                 }
                 return http.put('/api/blocks/' + encodeURIComponent(getEntryKey(blocks)), config);
