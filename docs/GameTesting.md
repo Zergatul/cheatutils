@@ -28,7 +28,7 @@ Use disposable tests for exploration, debugging and one-off checks. Put a public
 
 ## Running game tests
 
-**Never run two `runClientGameTest` invocations in parallel in the same checkout, even for different tests or mod loaders.** Each launch clears the `build/run/clientGameTest` directory before each launch. A second run can delete the first client's results or fail on locked logs. Before retrying after a timeout or an early return, confirm that the previous Gradle build has finished and its Minecraft client has exited.
+**Never run two `runClientGameTest` invocations in parallel in the same checkout, even for different tests or mod loaders.** Each launch first clears the `build/run/clientGameTest` directory. A second run can delete the first client's results or fail on locked logs. Before retrying after a timeout or an early return, confirm that the previous Gradle build has finished and its Minecraft client has exited.
 
 For example, piping live Gradle output through PowerShell's `Select-String ... | Select-Object -First 10` can return after ten matches while the build continues. If you need to limit output, capture the full log and filter it after the build finishes.
 
