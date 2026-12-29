@@ -26,7 +26,7 @@ public class PlaceWebApi extends WebApiBase {
 
         // replace palette
         for (PaletteEntry entry : request.palette) {
-            if (0 < entry.id && entry.id < schema.getPalette().length) {
+            if (0 <= entry.id && entry.id < schema.getPalette().length) {
                 schema.getPalette()[entry.id] = entry.state;
             }
         }
