@@ -62,6 +62,7 @@ public class FreeCam implements Module {
     private boolean moveAlongPath;
     private long pathStartTime;
     private long doNotMoveFreeCamBefore;
+    private boolean renderingPlayerInInventory;
 
     private FreeCam() {
         Events.PlayerTurnByMouse.add(this::onPlayerTurnByMouse);
@@ -196,7 +197,7 @@ public class FreeCam implements Module {
             mc.gameRenderer.checkEntityPostEffect(mc.options.getCameraType().isFirstPerson() ? mc.getCameraEntity() : null);
         }
 
-        if (getConfig().rememberInputState()) {
+        if (settings.get().rememberInputState()) {
             doNotMoveFreeCamBefore = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(REMEMBER_STATE_DELAY_MS);
         }
 
@@ -240,7 +241,7 @@ public class FreeCam implements Module {
     }
 
     public boolean onRenderCrosshairIsFirstPerson(boolean isFirstPerson) {
-        FreeCamConfig config = getConfig();
+        FreeCamConfig config = settings.get();
         if (active) {
             return !cameraLock && !eyeLock && !followCamera && config.target();
         } else {
@@ -248,17 +249,17 @@ public class FreeCam implements Module {
         }
     }
 
-    public boolean onRenderItemInHandIsFirstPerson(CameraType cameraType) {
-        FreeCamConfig config = getConfig();
+    public boolean onRenderItemInHandIsFirstPerson(boolean isFirstPerson) {
+        FreeCamConfig config = settings.get();
         if (active && config.renderHands() && !cameraLock && !eyeLock && !followCamera) {
             return true;
         } else {
-            return cameraType.isFirstPerson();
+            return isFirstPerson;
         }
     }
 
     public boolean isCameraDetached(boolean value) {
-        FreeCamConfig config = getConfig();
+        FreeCamConfig config = settings.get();
         if (active && config.renderHands() && !cameraLock && !eyeLock && !followCamera) {
             return false;
         } else {
@@ -266,12 +267,25 @@ public class FreeCam implements Module {
         }
     }
 
+    public boolean shouldShowMyName() {
+        FreeCamConfig config = settings.get();
+        return active && config.showMyName() && !renderingPlayerInInventory;
+    }
+
+    public void onBeforeRenderPlayerInInventory() {
+        renderingPlayerInInventory = true;
+    }
+
+    public void onAfterRenderPlayerInInventory() {
+        renderingPlayerInInventory = false;
+    }
+
     private void onPlayerTurnByMouse(PlayerTurnByMouseEvent event) {
         if (active && !cameraLock && !followCamera) {
             if (!eyeLock && !moveAlongPath) {
                 this.xRot += (float) event.getXRot() * 0.15F;
                 this.yRot += (float) event.getYRot() * 0.15F;
-                this.xRot = Mth.clamp(this.xRot, -90, 90);
+                this.xRot = Math.clamp(this.xRot, -90, 90);
                 calculateVectors();
             }
             event.cancel();
@@ -304,7 +318,7 @@ public class FreeCam implements Module {
         float frameTime = (currTime - lastTime) / 1e9f;
         lastTime = currTime;
 
-        FreeCamConfig config = getConfig();
+        FreeCamConfig config = settings.get();
 
         if (moveAlongPath) {
             FreeCamPath.Entry entry = path.interpolate((currTime - pathStartTime) / 1e6);
@@ -422,7 +436,7 @@ public class FreeCam implements Module {
     }
 
     public boolean shouldOverrideCameraEntityPosition(Entity entity) {
-        FreeCamConfig config = getConfig();
+        FreeCamConfig config = settings.get();
         if (active && !cameraLock && !eyeLock && !followCamera && config.target()) {
             return entity == mc.getCameraEntity() && picking || freecamHitResultPicking;
         } else {
@@ -437,7 +451,7 @@ public class FreeCam implements Module {
         if (cameraLock || eyeLock || followCamera) {
             return null;
         }
-        if (!getConfig().target()) {
+        if (!settings.get().target()) {
             return null;
         }
 
@@ -451,7 +465,7 @@ public class FreeCam implements Module {
     }
 
     private ClientInput createFreeCamInput(ClientInput playerInput) {
-        if (getConfig().rememberInputState()) {
+        if (settings.get().rememberInputState()) {
             return new FreeCamInput(new Input(
                     playerInput.keyPresses.forward(),
                     playerInput.keyPresses.backward(),
@@ -481,14 +495,15 @@ public class FreeCam implements Module {
         double dz = z - pos.z;
         this.xRot = (float) (Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)) / Math.PI * 180);
         this.yRot = (float) (Math.atan2(dz, dx) / Math.PI * 180 + 90);
-        this.xRot = Mth.clamp(this.xRot, -90, 90);
+        this.xRot = Math.clamp(this.xRot, -90, 90);
         calculateVectors();
     }
 
     private void calculateVectors() {
+        FreeCamConfig config = settings.get();
         rotation.rotationYXZ(
                 -yRot * ((float)Math.PI / 180F),
-                (getConfig().spectatorFlight() ? 0 : xRot) * ((float)Math.PI / 180F),
+                (config.spectatorFlight() ? 0 : xRot) * ((float)Math.PI / 180F),
                 0.0F);
         forwards.set(0.0F, 0.0F, 1.0F).rotate(rotation);
         up.set(0.0F, 1.0F, 0.0F).rotate(rotation);
@@ -508,10 +523,6 @@ public class FreeCam implements Module {
             velocity *= slowdown;
         }
         return velocity;
-    }
-
-    private FreeCamConfig getConfig() {
-        return settings.get();
     }
 
     private static class FreeCamInput extends ClientInput {

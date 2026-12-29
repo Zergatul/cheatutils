@@ -76,6 +76,17 @@
 
         <fieldset>
             <legend>
+                <switch-checkbox v-model="config.showMyName" @change="update()">Show My Name</switch-checkbox>
+            </legend>
+            <div class="section-description">
+                When Entity Titles/Custom Title System is enabled for Players - your name is rendered always, and this setting does nothing.
+                <br>
+                Works only when you Player name tags are rendered in vanilla way.
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>
                 <switch-checkbox v-model="config.rememberInputState" @change="update()">Remember Input State</switch-checkbox>
             </legend>
             <div class="section-description">
