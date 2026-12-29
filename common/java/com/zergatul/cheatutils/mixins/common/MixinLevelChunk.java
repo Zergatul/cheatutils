@@ -1,6 +1,5 @@
 package com.zergatul.cheatutils.mixins.common;
 
-import com.zergatul.cheatutils.controllers.CoordinatesLeakProtectionController;
 import com.zergatul.cheatutils.controllers.WorldDownloadController;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
@@ -19,7 +18,6 @@ public abstract class MixinLevelChunk {
 
     @Inject(at = @At("TAIL"), method = "replaceWithPacketData")
     private void onAfterReplaceWithPacketData(FriendlyByteBuf buffer, Map<Heightmap.Types, long[]> heightmaps, Consumer<ClientboundLevelChunkPacketData.BlockEntityTagOutput> blockEntities, CallbackInfo info) {
-        CoordinatesLeakProtectionController.instance.processChunk((LevelChunk) (Object) this);
         WorldDownloadController.instance.onChunkFilledFromPacket((LevelChunk) (Object) this);
     }
 }
