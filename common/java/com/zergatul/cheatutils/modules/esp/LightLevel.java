@@ -107,7 +107,7 @@ public class LightLevel implements Module {
         assert mc.player != null;
 
         LightLevelConfig config = settings.get();
-        if (!config.enabled()) {
+        if (!config.enabled() || !EspGlobal.enabled) {
             return;
         }
 
