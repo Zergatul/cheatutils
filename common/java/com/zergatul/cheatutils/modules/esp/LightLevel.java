@@ -263,9 +263,8 @@ public class LightLevel implements Module {
             set.remove(pos);
             set.remove(above);
             set.remove(below);
-            set.remove(below2);
+            // checkBlock adds position above
             checkBlock(chunk, pos, set);
-            checkBlock(chunk, above, set);
             checkBlock(chunk, below, set);
             checkBlock(chunk, below2, set);
         }
