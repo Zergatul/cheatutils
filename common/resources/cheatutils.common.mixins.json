@@ -8,6 +8,7 @@
   "client": [
     "common.accessors.AbstractRecipeBookScreenAccessor",
     "common.accessors.ChunkAccessAccessor",
+    "common.accessors.ChunkMapAccessor",
     "common.accessors.ClientChunkCacheAccessor",
     "common.accessors.ClientChunkCacheStorageAccessor",
     "common.accessors.ClientLevelAccessor",
@@ -17,6 +18,7 @@
     "common.accessors.FogRendererAccessor",
     "common.accessors.HudAccessor",
     "common.accessors.HeightmapAccessor",
+    "common.accessors.HolderSetNamedAccessor",
     "common.accessors.InputConstantsKeyAccessor",
     "common.accessors.KeyboardHandlerAccessor",
     "common.accessors.KeyMappingAccessor",
@@ -34,6 +36,13 @@
     "common.accessors.SimpleFeatureRenderPhaseFeatureSubmitsAccessor",
     "common.accessors.TranslucentFeatureRenderPhaseAccessor",
     "common.accessors.WalkAnimationStateAccessor",
+
+    "common.phantom.MixinChunkMap",
+    "common.phantom.MixinGenerationChunkHolder",
+    "common.phantom.MixinIOWorker",
+    "common.phantom.MixinLevelStorageAccess",
+    "common.phantom.MixinReloadableServerResources",
+    "common.phantom.MixinServerChunkCache",
 
     "common.schematics.MixinRenderRegionCache",
     "common.schematics.MixinRenderSectionRegion",
