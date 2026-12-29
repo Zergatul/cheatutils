@@ -68,25 +68,23 @@ public class BlockEventsProcessor {
 
     // any thread
     public void requestFullScan() {
-        MainLoopEndExecutor.INSTANCE.execute(() -> {
-            ChunkPos[] positions = getLoadedChunksPosition();
-            executor.execute(() -> {
-                for (ChunkPos pos : positions) {
-                    ChunkScanTaskGroup group = getOrCreateChunkTaskGroup(pos);
-                    group.markForScanAll();
-                }
-            });
-        });
+        requestScan(ChunkScanTaskGroup::markForScanAll);
     }
 
-    // any thread
     public void requestScan(List<Block> blocks) {
+        requestScan(group -> group.markForScan(blocks));
+    }
+
+    private void requestScan(Consumer<ChunkScanTaskGroup> mark) {
         MainLoopEndExecutor.INSTANCE.execute(() -> {
             ChunkPos[] positions = getLoadedChunksPosition();
             executor.execute(() -> {
                 for (ChunkPos pos : positions) {
-                    ChunkScanTaskGroup group = getOrCreateChunkTaskGroup(pos);
-                    group.markForScan(blocks);
+                    // Don't let the client dequeue an update-only batch and skip
+                    // copying the chunk between finding the group and marking it.
+                    synchronized (collectionsLock) {
+                        mark.accept(getOrCreateChunkTaskGroup(pos));
+                    }
                 }
             });
         });
@@ -106,9 +104,9 @@ public class BlockEventsProcessor {
     private void onChunkUnloaded(LevelChunk chunk) {
         capturedChunks.remove(chunk.getPos());
 
-        // no need to update queue, since task group for uploaded chunk will not do anything
+        // no need to update queue, since task group for unloaded chunk will not do anything
         ChunkPos pos = chunk.getPos();
-        executor.execute(() -> Events.ChunkUnloaded.trigger(pos));
+        executor.execute(() -> BlockFinder.INSTANCE.onChunkUnloaded(pos));
     }
 
     // main thread
@@ -141,9 +139,6 @@ public class BlockEventsProcessor {
         // when Snapshot chunk gets created and sent to executor right before level unload occurs
         executor.execute(BlockFinder.INSTANCE::clearPositions);
 
-        for (ChunkPos pos : capturedChunks.keySet()) {
-            executor.execute(() -> Events.ChunkUnloaded.trigger(pos));
-        }
         capturedChunks.clear();
     }
 
@@ -172,7 +167,7 @@ public class BlockEventsProcessor {
             if (entry.getValue() == Boolean.FALSE) {
                 ChunkPos pos = entry.getKey();
                 iterator.remove();
-                executor.execute(() -> Events.ChunkUnloaded.trigger(pos));
+                executor.execute(() -> BlockFinder.INSTANCE.onChunkUnloaded(pos));
             }
         }
     }
@@ -227,34 +222,19 @@ public class BlockEventsProcessor {
             return;
         }
 
-        SnapshotChunk snapshot = SnapshotChunk.from(chunk);
-        executor.execute(() -> processSnapshot(group, snapshot));
+        // Verified block updates already carry their states. Only scans need a chunk copy.
+        SnapshotChunk snapshot = group.scanAllConfigs || group.queuedBlocksForScan != null ? SnapshotChunk.from(chunk) : null;
+        executor.execute(() -> BlockFinder.INSTANCE.processChunk(group, snapshot));
     }
 
-    // worker thread: BlockEventsProcessor.executor
-    private void processSnapshot(ChunkScanTaskGroup group, SnapshotChunk chunk) {
-        if (group.scanAllConfigs) {
-            Events.ChunkLoaded.trigger(chunk);
-        }
-        if (group.queuedBlocksForScan != null) {
-            BlockFinder.INSTANCE.scanChunkForBlocks(chunk, group.queuedBlocksForScan);
-        }
-        if (group.queuedBlockUpdates != null) {
-            group.queuedBlockUpdates.forEach(Events.BlockUpdated::trigger);
-        }
-    }
-
-    // any thread
+    // Caller holds collectionsLock until it has finished modifying the group.
     private ChunkScanTaskGroup getOrCreateChunkTaskGroup(ChunkPos pos) {
-        synchronized (collectionsLock) {
-            ChunkScanTaskGroup group = lookup.get(pos);
-            if (group == null) {
-                lookup.put(pos, group = new ChunkScanTaskGroup(pos));
-                queue.add(group);
-            }
-
-            return group;
+        ChunkScanTaskGroup group = lookup.get(pos);
+        if (group == null) {
+            lookup.put(pos, group = new ChunkScanTaskGroup(pos));
+            queue.add(group);
         }
+        return group;
     }
 
     // main thread
