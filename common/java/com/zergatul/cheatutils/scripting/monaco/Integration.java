@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
-import com.sun.net.httpserver.HttpServer;
 import com.zergatul.cheatutils.scripting.ScriptCompilerRegistry;
 import com.zergatul.cheatutils.scripting.ScriptType;
 import com.zergatul.cheatutils.utils.ClassPathExplorer;
@@ -39,7 +38,7 @@ import java.util.regex.Pattern;
 
 public class Integration {
 
-    public void attach(HttpServer server, String prefix) {
+    public HttpHandler createHandler(String prefix) {
         CompilationParametersResolver resolver = type -> ScriptCompilerRegistry.INSTANCE.getParameters(ScriptType.valueOf(type));
 
         TypeDisplayFormatter typeFormatter = new TypeDisplayFormatter(clazz ->
@@ -60,7 +59,7 @@ public class Integration {
 
         Gson gson = new GsonBuilder().create();
 
-        server.createContext(prefix, new HttpHandler() {
+        return new HttpHandler() {
             @Override
             public void handle(HttpExchange exchange) throws IOException {
                 try {
@@ -146,7 +145,7 @@ public class Integration {
                     WebHelper.sendException(exchange, throwable);
                 }
             }
-        });
+        };
     }
 
     public record TokenizeRequest(String code, String type) {}

@@ -120,13 +120,13 @@
                     </div>
                 </template>
 
-                <table>
+                <table class="inputs-table">
                     <tr v-if="server.listenMode == 'SPECIFIC'">
                         <td>
-                            <span class="field-description">IP Address</span>
+                            <span class="field-description"><label for="listen-ip">IP Address</label></span>
                         </td>
                         <td>
-                            <input type="text" class="w8" v-model.trim="server.listenIp" required>
+                            <input id="listen-ip" type="text" class="w10" v-model.trim="server.listenIp" required>
                         </td>
                         <td>
                             <description>
@@ -136,10 +136,10 @@
                     </tr>
                     <tr>
                         <td>
-                            <span class="field-description">Port</span>
+                            <span class="field-description"><label for="server-port">Port</label></span>
                         </td>
                         <td>
-                            <input type="number" class="w8" min="1" max="65535" required v-model.number="server.port">
+                            <input id="server-port" type="number" class="w10" min="1" max="65535" required v-model.number="server.port">
                         </td>
                         <td>
                             <description>
@@ -152,6 +152,29 @@
                                     <div>
                                         For example, with port 5005 and two Minecraft instances running,
                                         the first one uses 5005 and the second one uses 5006.
+                                    </div>
+                                </template>
+                            </description>
+                        </td>
+                    </tr>
+                    <tr v-if="server.listenMode != 'LOCALHOST'">
+                        <td>
+                            <span class="field-description"><label for="allowed-hosts">Allowed Hosts</label></span>
+                        </td>
+                        <td>
+                            <textarea id="allowed-hosts" class="w10" v-model="hostNames" :rows="server.allowedHosts.length || 1"
+                                placeholder="Optional" spellcheck="false" autocapitalize="none"></textarea>
+                        </td>
+                        <td>
+                            <description>
+                                Enter one host name per line. IP addresses and localhost always work
+                                <template #additional>
+                                    <div>
+                                        Only add names you use to open this page, for example <b>my-pc</b> for http://my-pc:{{ server.port }}.
+                                    </div>
+                                    <div>
+                                        Requests with other host names are rejected.
+                                        Otherwise a malicious website could point its own domain to this computer and control CheatUtils from your browser.
                                     </div>
                                 </template>
                             </description>

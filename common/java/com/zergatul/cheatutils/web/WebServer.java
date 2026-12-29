@@ -1,5 +1,6 @@
 package com.zergatul.cheatutils.web;
 
+import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.configs.modules.CoreConfig;
@@ -22,6 +23,7 @@ public class WebServer {
 
     public static final WebServer INSTANCE = new WebServer();
 
+    private final AllowedHostsFilter allowedHostsFilter = new AllowedHostsFilter(Core.INSTANCE.getSettings()::get);
     private final Logger logger = LogManager.getLogger(WebServer.class);
     // we may need more threads, but they will not eat CPU,
     // since most likely they will be waiting for Future to be completed in the main thread
@@ -70,20 +72,25 @@ public class WebServer {
             return;
         }
 
-        new Integration().attach(server, "/api/code/");
-        server.createContext("/api/", new ApiHandler());
-        server.createContext("/assets/", new AssetsHandler());
-        server.createContext("/textures/", new TexturesHandler());
-        server.createContext("/local/", new LocalFilesHandler());
-        server.createContext("/llm/cheatutils-llm-guide.md", new LargeLanguageModelGuideHandler());
-        server.createContext("/llm/cheatutils-api.txt", new ApiGenHandler());
-        server.createContext("/mcp", new McpHttpHandler());
-        server.createContext("/", new StaticFilesHandler());
+        addHandler("/api/code/", new Integration().createHandler("/api/code/"));
+        addHandler("/api/", new ApiHandler());
+        addHandler("/assets/", new AssetsHandler());
+        addHandler("/textures/", new TexturesHandler());
+        addHandler("/local/", new LocalFilesHandler());
+        addHandler("/llm/cheatutils-llm-guide.md", new LargeLanguageModelGuideHandler());
+        addHandler("/llm/cheatutils-api.txt", new ApiGenHandler());
+        addHandler("/mcp", new McpHttpHandler());
+        addHandler("/", new StaticFilesHandler());
 
         server.setExecutor(executor);
         server.start();
 
         logger.info("HTTP server started at {}", server.getAddress());
+    }
+
+    // Register all handlers here, so none of them can be reached without the Host check.
+    private void addHandler(String path, HttpHandler handler) {
+        server.createContext(path, handler).getFilters().add(allowedHostsFilter);
     }
 
     private void onConfigUpdated(CoreConfig prev, CoreConfig curr) {
