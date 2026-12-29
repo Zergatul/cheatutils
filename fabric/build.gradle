@@ -57,9 +57,25 @@ sourceSets {
 
         compileClasspath = configurations.compileClasspath
     }
+
+    // tests running inside Fabric Loader with mixins applied, see ClientTestEnvironment
+    clientTest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
 }
 
 sourceSets.main.compileClasspath += sourceSets.compatStubs.output
+
+configurations {
+    // Loom adds Minecraft to test classpaths only
+    clientTestCompileClasspath.extendsFrom testCompileClasspath
+    clientTestRuntimeClasspath.extendsFrom testRuntimeClasspath
+}
+
+dependencies {
+    clientTestImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
+}
 
 // fix for universal jar build to force fabric build to generate single @At(...) when new API changed to array
 configurations.named('compileClasspath') {
@@ -82,6 +98,25 @@ tasks.withType(JavaCompile).configureEach {
 
 tasks.named('test', Test) {
     useJUnitPlatform()
+}
+
+// not part of check: meant for complex scenarios and benchmarks
+tasks.register('clientTest', Test) {
+    description = 'Runs tests inside Fabric Loader with mixins applied, without launching the game.'
+    group = 'verification'
+    testClassesDirs = sourceSets.clientTest.output.classesDirs
+    classpath = sourceSets.clientTest.runtimeClasspath
+    useJUnitPlatform()
+    // test class scanning would load mixin classes directly, Mixin rejects that
+    exclude 'com/zergatul/cheatutils/clienttest/mixins/**'
+
+    // failed cheatutils mixins are fatal, same as in runClient
+    systemProperty 'cheatutils.strictMixins', 'true'
+    // Fabric Loader creates the mods folder when it is missing; this one exists and has no jars
+    systemProperty 'fabric.modsFolder', sourceSets.clientTest.output.resourcesDir.absolutePath
+
+    // benchmarks print timings
+    testLogging.showStandardStreams = true
 }
 
 java {
