@@ -9,6 +9,7 @@ import com.zergatul.cheatutils.modules.esp.entity.EntityEsp;
 import com.zergatul.cheatutils.modules.hacks.AirPlace;
 import com.zergatul.cheatutils.modules.hacks.InvMove;
 import com.zergatul.cheatutils.modules.utilities.UserName;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -33,6 +34,9 @@ public abstract class MixinMinecraft {
 
     @Shadow
     public abstract boolean isGameLoadFinished();
+
+    @Shadow
+    public abstract DeltaTracker getDeltaTracker();
 
     //Start Attack method, event triggers ==================================
     @Inject(at = @At("HEAD"), method = "startAttack")
@@ -108,6 +112,13 @@ public abstract class MixinMinecraft {
     @Inject(method = "runTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/PacketProcessor;processQueuedPackets()V", shift = At.Shift.AFTER))
     public void onAfterProcessQueuedPackets(boolean advanceGameTime, CallbackInfo info) {
         Events.AfterProcessQueuedPackets.trigger();
+    }
+
+    // Before the camera is set up, otherwise changes of camera and player rotation are visible only in the next frame.
+    // GameRenderer.update is also called for each side of panorama, which is not a separate frame.
+    @Inject(method = "renderFrame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;update(Lnet/minecraft/client/DeltaTracker;)V"))
+    private void onBeforeUpdateCamera(boolean advanceGameTime, CallbackInfo info) {
+        Events.RenderTickStart.trigger(this.getDeltaTracker());
     }
 
     @Inject(at = @At("TAIL"), method = "runTick")

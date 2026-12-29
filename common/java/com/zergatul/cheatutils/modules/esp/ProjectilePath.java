@@ -16,6 +16,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.util.Mth;
+import net.minecraft.util.Util;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -72,7 +73,7 @@ public class ProjectilePath {
         }
 
         if (config.showTraces()) {
-            long time = System.nanoTime();
+            long time = Util.getNanos();
             for (Entity entity : mc.level.entitiesForRendering()) {
                 if (entity instanceof Projectile) {
                     if (!traces.containsKey(entity.getId())) {
