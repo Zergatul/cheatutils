@@ -16,6 +16,7 @@ import com.zergatul.cheatutils.modules.hacks.KillAura;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
@@ -124,7 +125,9 @@ public class KillAuraGameTest implements ClientGameTest {
             settings.set(KillAuraConfig.defaults().withEnabled(true).withAttack(attack));
             world.getServer().waitFor(server -> {
                 Entity entity = connection.getServerLevel().getEntity(huskId);
-                return entity == null || (entity instanceof Husk husk && husk.getLastHurtByMob() == connection.getServerPlayer());
+                // NeoForge 26.2.0.0-beta skips resolveMobResponsibleForDamage, leaving getLastHurtByMob() empty.
+                DamageSource source = entity instanceof Husk husk ? husk.getLastDamageSource() : null;
+                return source != null && source.getEntity() == connection.getServerPlayer();
             }, 100);
             settings.set(settings.get().withEnabled(false));
             connection.waitForServerboundPackets();
