@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
@@ -136,21 +137,29 @@ public final class GameLoop {
 
     Path takeScreenshot(String name) {
         frame();
-        NativeImage[] result = new NativeImage[1];
-        Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> result[0] = image);
-        while (result[0] == null) {
-            frame();
-        }
+        CompletableFuture<NativeImage> result = new CompletableFuture<>();
+        try {
+            Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), result::complete);
+            // Each frame resets the watchdog, even if the screenshot callback never runs.
+            long start = System.nanoTime();
+            while (!result.isDone()) {
+                if (System.nanoTime() - start >= REAL_TIMEOUT_NANOS) {
+                    throw new AssertionError("Timed out waiting for screenshot: " + name);
+                }
+                frame();
+            }
 
-        Path directory = mc.gameDirectory.toPath().resolve("screenshots");
-        Path path = directory.resolve(String.format(Locale.ROOT, "%04d_%s.png", screenshots++, name));
-        try (NativeImage image = result[0]) {
+            Path directory = mc.gameDirectory.toPath().resolve("screenshots");
+            Path path = directory.resolve(String.format(Locale.ROOT, "%04d_%s.png", screenshots++, name));
             Files.createDirectories(directory);
-            image.writeToFile(path);
+            result.join().writeToFile(path);
+            return path;
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        } finally {
+            // Also release images delivered after a timeout or a failed frame.
+            result.thenAccept(NativeImage::close);
         }
-        return path;
     }
 
     void assertClientThread() {
