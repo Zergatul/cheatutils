@@ -1,30 +1,178 @@
-<div class="module-main" v-if="config">
-    <div class="description">
-        
-    </div>
-
+<div class="module-main core" v-if="config">
     <div class="module-sections">
-        <fieldset>
-            <legend>
-                HTTP Server Default Port
-            </legend>
-            <div>
-                <input type="text" v-model="config.port" @change="update()">
-            </div>
-            <div class="section-description">
-                Default value: 5005
-            </div>
-        </fieldset>
+        <form @submit.prevent="applyServer()">
+            <fieldset class="flex-column">
+                <legend>HTTP Server Access</legend>
+
+                <table>
+                    <tr>
+                        <td>
+                            <radio name="listen-mode" value="LOCALHOST" v-model="server.listenMode">
+                                This computer only
+                            </radio>
+                        </td>
+                        <td>
+                            <description>
+                                Recommended
+                                <template #additional>
+                                    <div>
+                                        The server listens on localhost (127.0.0.1).
+                                        You can open this page only in a browser on the computer running Minecraft.
+                                    </div>
+                                    <div>
+                                        Other devices can't connect. Programs on this computer still can.
+                                    </div>
+                                </template>
+                            </description>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <radio name="listen-mode" value="ALL" v-model="server.listenMode">
+                                All networks
+                            </radio>
+                        </td>
+                        <td>
+                            <description>
+                                Allow other devices, like your phone
+                                <template #additional>
+                                    <div>
+                                        The server listens on all network interfaces (0.0.0.0):
+                                        Wi-Fi, Ethernet, VPN, virtual adapters and so on.
+                                        Any device that can reach this computer through any of them can open this page.
+                                    </div>
+                                    <div>
+                                        There is no password. Anyone who opens this page can change CheatUtils settings and run scripts.
+                                        With Advanced Scripting enabled, scripts can also read and write files and start programs on this computer.
+                                    </div>
+                                    <div>
+                                        Use only on networks you trust, and don't forward this port on your router.
+                                    </div>
+                                </template>
+                            </description>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <radio name="listen-mode" value="SPECIFIC" v-model="server.listenMode">
+                                Specific network
+                            </radio>
+                        </td>
+                        <td>
+                            <description>
+                                Allow devices from one network only
+                                <template #additional>
+                                    <div>
+                                        The server listens only on the IP address you enter,
+                                        so only devices from the network this address belongs to can connect.
+                                    </div>
+                                    <div>
+                                        Enter this computer's own address in that network, for example 192.168.1.10 to allow your home Wi-Fi but not a VPN.
+                                        To find it, run <b>ipconfig</b> on Windows, <b>ifconfig</b> on macOS or <b>ip addr</b> on Linux.
+                                    </div>
+                                    <div>
+                                        If the address is no longer assigned to this computer when Minecraft starts,
+                                        for example when the router gives it a new one, the server falls back to <b>This computer only</b>.
+                                    </div>
+                                    <div>
+                                        There is no password. Anyone who opens this page can change CheatUtils settings and run scripts.
+                                        With Advanced Scripting enabled, scripts can also read and write files and start programs on this computer.
+                                    </div>
+                                </template>
+                            </description>
+                        </td>
+                    </tr>
+                </table>
+
+                <template v-if="server.listenMode != 'LOCALHOST'">
+                    <description>
+                        There is no password. Anyone who can open this page can change settings and run scripts.
+                    </description>
+                    <div>
+                        <description>
+                            Your firewall may still block other devices
+                            <template #additional>
+                                <div>
+                                    This setting only tells the server where to listen.
+                                    Firewalls usually block incoming connections from other devices until you allow them.
+                                </div>
+                                <div>
+                                    <b>Windows:</b> when the server starts listening on a network for the first time,
+                                    Windows may ask whether to allow Java to communicate.
+                                    Make sure the network type you are connected to is checked.
+                                    Windows recommends <b>Public</b> even for home networks, so allowing only <b>Private</b> is often not enough.
+                                    If you closed this prompt or it didn't appear, add an inbound rule for TCP port {{ server.port }}
+                                    (or the port the server actually uses) in Windows Defender Firewall, Advanced settings.
+                                    To keep the rule narrow, limit its remote IP addresses to your local network instead of allowing everyone.
+                                </div>
+                                <div>
+                                    <b>macOS</b> may ask to accept incoming connections for Java.
+                                    On <b>Linux</b>, check ufw or firewalld if they are enabled.
+                                </div>
+                                <div>
+                                    Routers may also block devices from seeing each other, for example on guest Wi-Fi networks.
+                                </div>
+                                <div>
+                                    To test, open http://&lt;this computer's IP&gt;:{{ server.port }} on the other device.
+                                </div>
+                            </template>
+                        </description>
+                    </div>
+                </template>
+
+                <table>
+                    <tr v-if="server.listenMode == 'SPECIFIC'">
+                        <td>
+                            <span class="field-description">IP Address</span>
+                        </td>
+                        <td>
+                            <input type="text" class="w8" v-model.trim="server.listenIp" required>
+                        </td>
+                        <td>
+                            <description>
+                                This computer's address in that network
+                            </description>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <span class="field-description">Port</span>
+                        </td>
+                        <td>
+                            <input type="number" class="w8" min="1" max="65535" required v-model.number="server.port">
+                        </td>
+                        <td>
+                            <description>
+                                If busy, the next free port is used
+                                <template #additional>
+                                    <div>
+                                        If the port is already used by another program or another Minecraft instance,
+                                        the server tries the following ports, up to 99 more.
+                                    </div>
+                                    <div>
+                                        For example, with port 5005 and two Minecraft instances running,
+                                        the first one uses 5005 and the second one uses 5006.
+                                    </div>
+                                </template>
+                            </description>
+                        </td>
+                    </tr>
+                </table>
+
+                <div>
+                    <button type="submit" class="w20" :disabled="!changed">Apply server settings</button>
+                </div>
+            </fieldset>
+        </form>
 
         <fieldset>
             <legend>
-                <switch-checkbox v-model="config.advancedScripting" @change="update()">Advanced Scripting</switch-checkbox>
+                <switch-checkbox v-model="config.advancedScripting" @change="updateScripting()">Advanced Scripting</switch-checkbox>
             </legend>
             <div class="section-description">
-                Allows to use <b>http</b>, <b>os</b> APIs from scripting.
-                These methods are considered more dangereous, and if you don't understand what script is doing and just copy paste something from internet, it can potentially do as much as installing malware or stealing your data.
-                <br>
-                It also enables usage of Java Interop (Java&lt;...&gt; types).
+                Lets scripts use the <b>http</b> and <b>os</b> APIs, and Java Interop (Java&lt;...&gt; types).
+                These are more dangerous: they can send data over the internet, read and write files, and start programs.
+                Don't run scripts you copied from the internet unless you understand what they do, they could install malware or steal your data.
             </div>
         </fieldset>
     </div>
