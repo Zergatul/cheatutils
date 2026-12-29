@@ -1,8 +1,12 @@
 package com.zergatul.cheatutils.mixins.common;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.mojang.authlib.GameProfile;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.controllers.FakeRotation;
+import com.zergatul.cheatutils.common.events.ModifyPlayerMovementEvent;
 import com.zergatul.cheatutils.configs.modules.MovementHackConfig;
 import com.zergatul.cheatutils.configs.modules.ReachConfig;
 import com.zergatul.cheatutils.configs.modules.StepUpConfig;
@@ -10,6 +14,7 @@ import com.zergatul.cheatutils.modules.hacks.ElytraFly;
 import com.zergatul.cheatutils.modules.hacks.Movement;
 import com.zergatul.cheatutils.modules.hacks.Reach;
 import com.zergatul.cheatutils.modules.hacks.StepUp;
+import com.zergatul.cheatutils.modules.hacks.fly.FlyHack;
 import com.zergatul.cheatutils.modules.utilities.Privacy;
 import com.zergatul.mixin.ExecuteAfterIfElseCondition;
 import com.zergatul.mixin.ModifyInvocationResult;
@@ -18,9 +23,11 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.NonNull;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -47,6 +54,52 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
                     target = "Lnet/minecraft/client/player/LocalPlayer;isPassenger()Z"))
     private void onBeforeSendPosition(CallbackInfo info) {
         Events.BeforeSendPlayerPos.trigger();
+    }
+
+    // Resolve once, before vanilla compares movement. The packet and the cached
+    // last position must use the same coordinates, even when the player is stationary.
+    @Inject(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getX()D", ordinal = 0))
+    private void onPrepareMovement(CallbackInfo info, @Share("movement") LocalRef<ModifyPlayerMovementEvent> shared) {
+        var event = new ModifyPlayerMovementEvent(position(), onGround());
+        Events.ModifyPlayerMovement.trigger(event);
+        shared.set(event);
+    }
+
+    @ModifyExpressionValue(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getX()D"))
+    private double onSendPositionModifyX(double original, @Share("movement") LocalRef<ModifyPlayerMovementEvent> shared) {
+        return shared.get().position.x;
+    }
+
+    @ModifyExpressionValue(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getY()D"))
+    private double onSendPositionModifyY(double original, @Share("movement") LocalRef<ModifyPlayerMovementEvent> shared) {
+        return shared.get().position.y;
+    }
+
+    @ModifyExpressionValue(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getZ()D"))
+    private double onSendPositionModifyZ(double original, @Share("movement") LocalRef<ModifyPlayerMovementEvent> shared) {
+        return shared.get().position.z;
+    }
+
+    @ModifyExpressionValue(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;position()Lnet/minecraft/world/phys/Vec3;"))
+    private Vec3 onSendPositionModifyPosition(Vec3 original, @Share("movement") LocalRef<ModifyPlayerMovementEvent> shared) {
+        return shared.get().position;
+    }
+
+    @ModifyExpressionValue(
+            method = "sendPosition",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;onGround()Z"))
+    private boolean onSendPositionModifyOnGround(boolean original, @Share("movement") LocalRef<ModifyPlayerMovementEvent> shared) {
+        return shared.get().onGround;
     }
 
     @ExecuteAfterIfElseCondition(
@@ -94,6 +147,24 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
     @ModifyConstant(method = "aiStep()V", constant = @Constant(floatValue = 3.0f))
     private float onModifyFlyingHorizontalMultiplier(float value) {
         return ElytraFly.INSTANCE.onModifyFlyingHorizontalMultiplier(value);
+    }
+
+    @ModifyExpressionValue(
+            method = "tick",
+            at = @At(value = "FIELD", target = "Lnet/minecraft/client/player/ClientInput;keyPresses:Lnet/minecraft/world/entity/player/Input;", opcode = Opcodes.GETFIELD))
+    private static Input onTickModifyKeyPresses(Input original) {
+        if (FlyHack.INSTANCE.getSettings().get().enabled() && original.shift()) {
+            return new Input(
+                    original.forward(),
+                    original.backward(),
+                    original.left(),
+                    original.right(),
+                    original.jump(),
+                    false,
+                    original.sprint());
+        } else {
+            return original;
+        }
     }
 
     // Vanilla 26.2 skips interpolation for the local player. Only interpolate visible automated turns.

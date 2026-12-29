@@ -26,6 +26,14 @@ public class MovementApi {
         return getConfig().scaleInputVector();
     }
 
+    public boolean isAntiKnockbackEnabled() {
+        return getConfig().antiKnockback();
+    }
+
+    public boolean isAntiPushEnabled() {
+        return getConfig().antiPush();
+    }
+
     @ApiVisibility(ApiType.UPDATE)
     public void setJumpFactor(double value) {
         update(c -> c.withJumpHeightFactor(value));
@@ -44,6 +52,16 @@ public class MovementApi {
     @ApiVisibility(ApiType.UPDATE)
     public void toggleSpeedMultiplier() {
         update(c -> c.withScaleInputVector(!c.scaleInputVector()));
+    }
+
+    @ApiVisibility(ApiType.UPDATE)
+    public void toggleAntiKnockback() {
+        update(c -> c.withAntiKnockback(!c.antiKnockback()));
+    }
+
+    @ApiVisibility(ApiType.UPDATE)
+    public void toggleAntiPush() {
+        update(c -> c.withAntiKnockback(!c.antiKnockback()));
     }
 
     private void update(UnaryOperator<MovementHackConfig> consumer) {
