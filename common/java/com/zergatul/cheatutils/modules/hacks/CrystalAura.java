@@ -67,6 +67,8 @@ public class CrystalAura implements Module {
     private final Minecraft mc = Minecraft.getInstance();
     private final List<LivingEntity> targets = new ArrayList<>();
     private final List<EndCrystal> spawnedCrystals = new ArrayList<>();
+    /** Player at the start of a Fast-Break batch, null outside the batch or when we should ignore spawns. */
+    private @Nullable LocalPlayer fastBreakPlayer;
     private final Int2IntMap recentlyAttackedCrystals = new Int2IntArrayMap();
     /** Damage of crystals in attack reach, calculated on first request in the current tick or packet batch */
     private final Int2FloatMap crystalDamage = new Int2FloatOpenHashMap();
@@ -137,42 +139,33 @@ public class CrystalAura implements Module {
     private void onBeforeProcessQueuedPackets() {
         resetStateIfRequired();
         config = settings.get();
-
-        if (mc.level == null || mc.player == null) {
-            return;
-        }
-
         spawnedCrystals.clear();
-        if (isFastBreakEnabled()) {
-            beginCalculations(mc.level, mc.player);
-        }
+
+        // Login and crystal spawns can arrive in the same batch. A batch that starts without a level
+        // can end with a player, a target and a crystal already in reach. Ignore those spawns until
+        // we have a player who was present for the whole batch.
+        fastBreakPlayer = mc.level != null && isFastBreakEnabled() ? mc.player : null;
     }
 
     private void onEntityAdded(Entity entity) {
-        if (!isFastBreakEnabled()) {
-            return;
-        }
-
-        if (entity instanceof EndCrystal crystal) {
+        if (fastBreakPlayer != null && entity instanceof EndCrystal crystal) {
             spawnedCrystals.add(crystal);
         }
     }
 
     private void onAfterProcessQueuedPackets() {
-        if (mc.level == null || mc.player == null || mc.gameMode == null) {
+        LocalPlayer player = fastBreakPlayer;
+        fastBreakPlayer = null;
+        // A dimension change replaces the level and player. Respawn can replace just the player.
+        // Skip either transition so we never evaluate new crystals against the previous player's state.
+        if (player == null || player != mc.player || mc.level == null || player.level() != mc.level ||
+                mc.gameMode == null || spawnedCrystals.isEmpty()) {
             return;
         }
 
-        if (!isFastBreakEnabled()) {
-            return;
-        }
-
-        if (spawnedCrystals.isEmpty()) {
-            calculator.end();
-            return;
-        }
-
-        LocalPlayer player = mc.player;
+        // Keep begin() and end() in this callback. Starting before packet processing used to skip begin()
+        // on relog, then stale eye position and reach let us query damage with a null level.
+        beginCalculations(mc.level, player);
         findTargets(mc.level, player, mc.gameMode);
         if (targets.isEmpty()) {
             calculator.end();
