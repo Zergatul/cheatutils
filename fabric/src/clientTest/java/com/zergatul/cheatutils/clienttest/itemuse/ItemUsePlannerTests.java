@@ -4,14 +4,14 @@ import com.zergatul.cheatutils.blocks.itemuse.ItemSource;
 import com.zergatul.cheatutils.blocks.itemuse.ItemUsePlanner;
 import com.zergatul.cheatutils.blocks.itemuse.ItemUseRequest;
 import com.zergatul.cheatutils.blocks.itemuse.ItemUseTarget;
-import com.zergatul.cheatutils.clienttest.ClientTestEnvironment;
+import com.zergatul.cheatutils.clienttest.ClientSession;
 import com.zergatul.cheatutils.clienttest.ClientWorld;
 import com.zergatul.cheatutils.configs.utility.InteractionConfig;
 import com.zergatul.cheatutils.configs.utility.RangeMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -21,15 +21,13 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Planner offers only targets server accepts, otherwise calculator keeps clicking the same position. */
 public class ItemUsePlannerTests {
 
-    @BeforeAll
-    public static void init() {
-        ClientTestEnvironment.minecraft();
-    }
+    @AutoClose
+    private final ClientSession session = new ClientSession();
 
     /** Clicked block is inside build height, but block above it would be outside. */
     @Test
     public void placementAboveMaxHeightIsImpossible() {
-        ClientWorld world = ClientWorld.create(1);
+        ClientWorld world = session.join(1);
         int top = world.level().getMaxY();
         world.setBlock(0, top, 0, Blocks.STONE);
         world.player().snapTo(2.5, top + 1, 0.5);
@@ -43,7 +41,7 @@ public class ItemUsePlannerTests {
     /** Clicked block is inside build height, but block below it would be outside. */
     @Test
     public void placementBelowMinHeightIsImpossible() {
-        ClientWorld world = ClientWorld.create(1);
+        ClientWorld world = session.join(1);
         int bottom = world.level().getMinY();
         world.setBlock(0, bottom, 0, Blocks.STONE);
         world.player().snapTo(2.5, bottom, 0.5);
@@ -57,7 +55,7 @@ public class ItemUsePlannerTests {
     /** Client doesn't send item use or start breaking when clicked block is outside world border. */
     @Test
     public void clickedBlockMustBeInsideWorldBorder() {
-        ClientWorld world = ClientWorld.create(1);
+        ClientWorld world = session.join(1);
         // blocks with x from -5 to 4 are inside
         world.level().getWorldBorder().setSize(10);
         int y = ClientWorld.DEFAULT_Y;

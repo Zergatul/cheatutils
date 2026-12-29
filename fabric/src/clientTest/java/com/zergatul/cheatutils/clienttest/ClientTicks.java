@@ -3,6 +3,7 @@ package com.zergatul.cheatutils.clienttest;
 import com.zergatul.cheatutils.clienttest.mixins.EventExecutorAccessor;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.concurrent.AfterSendPlayerPosExecutor;
+import net.minecraft.client.Minecraft;
 
 import java.util.Queue;
 
@@ -14,11 +15,14 @@ public final class ClientTicks {
 
     private ClientTicks() {}
 
-    /** One tick with all its steps. */
+    /** One tick, including the player steps only while in a world. */
     public static void run() {
         start();
-        afterPlayerAiStep();
-        sendPlayerPosition();
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null && mc.player != null) {
+            afterPlayerAiStep();
+            sendPlayerPosition();
+        }
         end();
     }
 

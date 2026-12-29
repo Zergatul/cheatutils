@@ -1,0 +1,101 @@
+package com.zergatul.cheatutils.clienttest;
+
+import com.zergatul.cheatutils.common.Events;
+import com.zergatul.cheatutils.concurrent.LevelUnloadedException;
+import com.zergatul.cheatutils.controllers.FakeRotation;
+import com.zergatul.cheatutils.scripting.modules.DelayApi;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.level.Level;
+import org.junit.jupiter.api.AutoClose;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Future;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+public class ClientSessionTests {
+
+    private static int dimensionChanges;
+
+    @AutoClose
+    private final ClientSession session = new ClientSession();
+
+    @BeforeAll
+    public static void init() {
+        ClientTestEnvironment.minecraft();
+        Events.DimensionChange.add(() -> dimensionChanges++);
+    }
+
+    @Test
+    public void rejoiningAfterDimensionChangeDoesNotFireAnotherDimensionChange() {
+        int before = dimensionChanges;
+        ClientWorld overworld = session.join(0);
+        assertEquals(before, dimensionChanges, "initial join");
+
+        ClientWorld nether = session.changeDimension(Level.NETHER);
+        assertEquals(before + 1, dimensionChanges, "travel to the Nether");
+        assertSame(Level.NETHER, nether.level().dimension());
+        assertSame(overworld.listener(), nether.listener());
+        assertNotSame(overworld.player(), nether.player());
+
+        session.disconnect();
+        assertEquals(before + 1, dimensionChanges, "disconnect");
+        Minecraft mc = Minecraft.getInstance();
+        assertNull(mc.level);
+        assertNull(mc.player);
+        assertNull(mc.gameMode);
+        assertFalse(nether.listener().getConnection().isConnected());
+
+        ClientWorld rejoined = session.join(0);
+        assertNotSame(nether.listener(), rejoined.listener());
+        assertSame(Level.OVERWORLD, mc.level.dimension());
+        assertEquals(before + 1, dimensionChanges, "fresh login after disconnect");
+    }
+
+    @Test
+    public void respawnReplacesOnlyThePlayerAndKeepsLevelDelays() {
+        int before = dimensionChanges;
+        ClientWorld world = session.join(0);
+        LocalPlayer original = world.player();
+        CompletableFuture<Void> delay = new DelayApi().ticks(1);
+
+        LocalPlayer replacement = session.respawn();
+        assertNotSame(original, replacement);
+        assertSame(replacement, world.player());
+        assertSame(replacement, Minecraft.getInstance().player);
+        assertSame(replacement, world.level().getEntity(original.getId()));
+        assertSame(world.listener(), replacement.connection);
+        assertEquals(before, dimensionChanges);
+        assertFalse(delay.isDone());
+        session.tick(1);
+        assertEquals(Future.State.SUCCESS, delay.state());
+    }
+
+    @Test
+    public void onlyClientDelaysContinueInTheMenu() {
+        DelayApi delay = new DelayApi();
+        FakeRotation rotation = FakeRotation.INSTANCE;
+        session.join(0);
+        CompletableFuture<Void> inGame = delay.ticks(3);
+        CompletableFuture<Void> client = delay.clientTicks(3);
+        session.tick(1);
+        assertNotNull(rotation.getLastSentRotation());
+
+        session.disconnect();
+        assertInstanceOf(LevelUnloadedException.class, inGame.exceptionNow());
+        session.tick(1);
+        assertFalse(client.isDone());
+        session.tick(1);
+        assertEquals(Future.State.SUCCESS, client.state());
+        assertNull(rotation.getLastSentRotation());
+
+        session.join(0);
+        CompletableFuture<Void> next = delay.ticks(1);
+        session.tick(1);
+        assertEquals(Future.State.SUCCESS, next.state());
+        assertNotNull(rotation.getLastSentRotation());
+    }
+}

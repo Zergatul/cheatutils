@@ -2,16 +2,26 @@ package com.zergatul.cheatutils.clienttest.mixins;
 
 import com.zergatul.mixin.CancellableLiteInject;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.PacketProcessor;
 import org.objectweb.asm.Opcodes;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Minecraft.class)
 public abstract class MixinMinecraft {
 
     @Shadow
     private Thread gameThread;
+
+    @Shadow
+    @Final
+    @Mutable
+    private PacketProcessor packetProcessor;
 
     /**
      * Returns from the constructor right after {@code Minecraft.instance} is set. The event loop and field initializers
@@ -28,6 +38,13 @@ public abstract class MixinMinecraft {
     private boolean onInit() {
         // the thread that creates the client is the client thread
         gameThread = Thread.currentThread();
+        packetProcessor = new PacketProcessor(gameThread);
         return true;
+    }
+
+    // Keep Minecraft.setLevel and its mod mixins, skip the missing sound and rendering engines.
+    @Inject(method = "updateLevelInEngines(Lnet/minecraft/client/multiplayer/ClientLevel;)V", at = @At("HEAD"), cancellable = true)
+    private void onUpdateLevelInEngines(CallbackInfo info) {
+        info.cancel();
     }
 }
