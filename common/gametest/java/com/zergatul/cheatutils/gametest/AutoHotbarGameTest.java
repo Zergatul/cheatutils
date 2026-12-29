@@ -38,6 +38,39 @@ public class AutoHotbarGameTest implements ClientGameTest {
                 world.getServer().runOnServer(server -> checkRefill(connection.getServerPlayer()));
                 context.runOnClient(mc -> checkRefill(mc.player));
             });
+
+            diagnostics.step("Predict refill of an empty slot", () -> {
+                settings.set(AutoHotbarConfig.defaults());
+                setSlots(world, connection, new ItemStack(Items.COBBLESTONE, 40), new ItemStack(Items.COBBLESTONE, 64));
+                context.waitFor(mc -> mc.player.getInventory().getItem(0).getCount() == 40
+                        && mc.player.getInventory().getItem(9).getCount() == 64);
+                settings.set(AutoHotbarConfig.defaults().withEnabled(true).withRefillSlot1(true));
+                context.waitTicks(2);
+
+                setSlots(world, connection, ItemStack.EMPTY, new ItemStack(Items.COBBLESTONE, 64));
+                // checks client state right after the click, before the server can correct it
+                context.waitFor(mc -> mc.player.getInventory().getItem(9).isEmpty());
+                context.runOnClient(mc -> checkMoved(mc.player));
+                context.waitTicks(2);
+                context.runOnClient(mc -> checkMoved(mc.player));
+                world.getServer().runOnServer(server -> checkMoved(connection.getServerPlayer()));
+            });
+        }
+    }
+
+    private static void setSlots(TestSingleplayerContext world, TestServerConnection connection, ItemStack hotbar, ItemStack source) {
+        world.getServer().runOnServer(server -> {
+            var inventory = connection.getServerPlayer().getInventory();
+            inventory.setItem(0, hotbar);
+            inventory.setItem(9, source);
+        });
+    }
+
+    private static void checkMoved(Player player) {
+        ItemStack hotbar = player.getInventory().getItem(0);
+        ItemStack source = player.getInventory().getItem(9);
+        if (!hotbar.is(Items.COBBLESTONE) || hotbar.getCount() != 64 || !source.isEmpty()) {
+            throw new AssertionError(player.getClass().getSimpleName() + " hotbar=" + hotbar + ", source=" + source);
         }
     }
 
