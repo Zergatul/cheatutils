@@ -642,7 +642,7 @@ module({
     name: 'Core Config',
     component: 'Core',
     path: 'core',
-    tags: ['core', 'port', 'advanced', 'scripting']
+    tags: ['core', 'web', 'http', 'server', 'port', 'advanced', 'scripting']
 });
 module({
     group: 'utility',
