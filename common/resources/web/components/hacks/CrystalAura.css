@@ -17,18 +17,18 @@ ul.crystal-aura-targets {
 
 ul.crystal-aura-targets > li {
     align-items: center;
-    border: 0.2em solid var(--color1);
+    border: 0.2em solid var(--section-border);
     border-radius: 1em;
     box-sizing: border-box;
     display: flex;
     gap: 0.25em;
-    font-family: var(--font2);
+    font-family: var(--font-body);
     max-width: 100%;
     padding: 0em 0.5em;
 }
 
 ul.crystal-aura-targets > li.new {
-    background-color: var(--color2);
+    background-color: var(--button-background);
     cursor: pointer;
 }
 
@@ -65,7 +65,7 @@ ul.crystal-aura-targets > li.target > button.remove {
 }
 
 ul.crystal-aura-targets > li.target > button.remove::before {
-    background-color: var(--color1);
+    background-color: var(--section-border);
     content: ' ';
     height: 100%;
     left: 0;
@@ -75,7 +75,7 @@ ul.crystal-aura-targets > li.target > button.remove::before {
 }
 
 ul.crystal-aura-targets > li.target > button.remove:hover {
-    background-color: #bd9494;
+    background-color: var(--remove-hover);
 }
 
 ul.crystal-aura-targets > li.target > button.remove > span {
@@ -86,7 +86,7 @@ ul.crystal-aura-targets > li.target > button.remove > span {
 
 ul.crystal-aura-targets > li.target > button.remove > span::before,
 ul.crystal-aura-targets > li.target > button.remove > span::after {
-    background-color: #880000;
+    background-color: var(--remove-icon);
     border-radius: 0.05em;
     content: ' ';
     height: 0.6em;

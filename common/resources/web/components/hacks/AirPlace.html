@@ -31,16 +31,20 @@
             <legend>
                 Range
             </legend>
-            <div class="flex-vertical">
-                <div class="flex-horizontal">
-                    <div>Min Range:</div>
-                    <input type="text" class="w3" v-model="config.minRange" @change="update()">
-                </div>
-                <div class="flex-horizontal">
-                    <div>Max Range:</div>
-                    <input type="text" class="w3" v-model="config.maxRange" @change="update()">
-                </div>
-            </div>
+            <table>
+                <tr>
+                    <td>Min Range:</td>
+                    <td>
+                        <input type="text" class="w3" v-model="config.minRange" @change="update()">
+                    </td>
+                </tr>
+                <tr>
+                    <td>Max Range:</td>
+                    <td>
+                        <input type="text" class="w3" v-model="config.maxRange" @change="update()">
+                    </td>
+                </tr>
+            </table>
         </fieldset>
     </div>
 </div>
