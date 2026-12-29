@@ -80,6 +80,37 @@ public class BlockEsp {
         customEntries.removeIf(e -> e.pos.equals(pos));
     }
 
+    /** Total for all blocks in the entry. */
+    public int getPositionsCount(BlockEspEntry entry) {
+        Map<Block, BlockPositions> snapshot = getPositionSource(entry.source()).getSnapshot();
+        int total = 0;
+        for (Block block : entry.blocks()) {
+            BlockPositions positions = snapshot.get(block);
+            if (positions != null) {
+                total += positions.size();
+            }
+        }
+        return total;
+    }
+
+    public void rescan() {
+        for (BlockEspEntry.Source source : BlockEspEntry.Source.values()) {
+            getPositionSource(source).rescan();
+        }
+    }
+
+    public void addBlackList(BlockPos pos) {
+        for (BlockEspEntry.Source source : BlockEspEntry.Source.values()) {
+            getPositionSource(source).addBlackList(pos);
+        }
+    }
+
+    public void clearBlackList() {
+        for (BlockEspEntry.Source source : BlockEspEntry.Source.values()) {
+            getPositionSource(source).clearBlackList();
+        }
+    }
+
     public void setScript(BlockGroupKey key, @Nullable BlockEspConsumer script) {
         ClientThread.assertCurrent();
 
@@ -126,14 +157,23 @@ public class BlockEsp {
 
     private void onConfigChanged(SettingNotificationReason reason, BlockEspConfig prev, BlockEspConfig curr) {
         // Runs under the store lock, so calls are ordered. trackBlocks() only queues work for the block scanner.
-        Set<Block> blocks = new HashSet<>();
-        for (BlockEspEntry config : curr.entries()) {
-            for (Block block : config.blocks()) {
-                blocks.add(block);
+        for (BlockEspEntry.Source source : BlockEspEntry.Source.values()) {
+            Set<Block> blocks = new HashSet<>();
+            for (BlockEspEntry config : curr.entries()) {
+                if (config.source() == source) {
+                    config.blocks().forEach(blocks::add);
+                }
             }
-        }
 
-        BlockFinder.INSTANCE.trackBlocks(blocks);
+            getPositionSource(source).trackBlocks(blocks);
+        }
+    }
+
+    private static BlockPositionSource getPositionSource(BlockEspEntry.Source source) {
+        return switch (source) {
+            case LEVEL -> BlockFinder.INSTANCE;
+            case PHANTOM_SERVER -> PhantomBlockFinder.INSTANCE;
+        };
     }
 
     private void render(RenderWorldLastEvent event) {
@@ -156,7 +196,8 @@ public class BlockEsp {
             return;
         }
 
-        Map<Block, BlockPositions> snapshot = BlockFinder.INSTANCE.getSnapshot();
+        Map<Block, BlockPositions> level = BlockFinder.INSTANCE.getSnapshot();
+        Map<Block, BlockPositions> phantom = PhantomBlockFinder.INSTANCE.getSnapshot();
         Vec3 playerPos = event.getPlayerPos();
         double playerX = playerPos.x;
         double playerY = playerPos.y;
@@ -180,6 +221,10 @@ public class BlockEsp {
             tracerList.clear();
             overlayList.clear();
 
+            Map<Block, BlockPositions> snapshot = switch (config.source()) {
+                case LEVEL -> level;
+                case PHANTOM_SERVER -> phantom;
+            };
             for (Block block : config.blocks()) {
                 BlockPositions positions = snapshot.get(block);
                 if (positions == null || positions.size() == 0) {
