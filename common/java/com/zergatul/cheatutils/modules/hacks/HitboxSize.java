@@ -25,7 +25,7 @@ public class HitboxSize implements Module {
         return settings;
     }
 
-    public AABB get(Entity entity) {
+    public AABB get(Entity entity, AABB original) {
         HitboxSizeConfig config = settings.get();
         if (config.enabled()) {
             Vec3 pos = entity.position();
@@ -38,7 +38,7 @@ public class HitboxSize implements Module {
                     pos.x - width, pos.y, pos.z - width,
                     pos.x + width, pos.y + height, pos.z + width);
         } else {
-            return entity.getBoundingBox();
+            return original;
         }
     }
 

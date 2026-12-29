@@ -3,7 +3,7 @@ package com.zergatul.cheatutils.mixins.forge;
 import com.zergatul.cheatutils.collections.TaggedArrayList;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.common.events.PreRenderTooltipEvent;
-import com.zergatul.mixin.ModifyMethodReturnValue;
+import com.zergatul.mixin.ModifyInvocationResult;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
@@ -47,7 +47,7 @@ public abstract class MixinGuiGraphicsExtractor {
         }
     }
 
-    @ModifyMethodReturnValue(
+    @ModifyInvocationResult(
             method = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;Lnet/minecraft/world/item/ItemStack;)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;positionTooltip(IIIIII)Lorg/joml/Vector2ic;"))
     private static Vector2ic onTooltipPositioned(Vector2ic position) {
