@@ -685,11 +685,11 @@ public class PlayerApi {
             BlockHitResult hit = HitResultHelper.calculate(mc.player, pos, mc.level.getBlockState(pos));
             InteractionHand hand = offhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
             InteractionResult result = mc.gameMode.useItemOn(mc.player, hand, hit);
-            if (result.consumesAction()) {
-                if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.CLIENT) {
+            if (result instanceof InteractionResult.Success success) {
+                if (success.swingSource() == InteractionResult.SwingSource.CLIENT) {
                     mc.player.swing(hand);
-                    return true;
                 }
+                return true;
             }
 
             return false;
