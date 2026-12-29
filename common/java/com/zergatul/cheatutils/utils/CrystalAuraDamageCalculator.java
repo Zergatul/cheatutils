@@ -26,6 +26,28 @@ public interface CrystalAuraDamageCalculator {
     void end();
     BlockGetter getBlockGetter();
     float calculateEndCrystalDamage(Vec3 crystalPosition, LivingEntity entity);
+
+    /**
+     * Upper bound of {@link #calculateEndCrystalDamage} without ray casts. Only the block crystal stands on covers the
+     * entity, any other block can be in the way or not.
+     */
+    float calculateMaxEndCrystalDamage(Vec3 crystalPosition, LivingEntity entity);
+
+    /**
+     * Doesn't check {@link #calculateMaxPossibleDamage}, call it first to skip positions without ray casts.
+     * @return total target damage, 0 when it is below Min Target Damage or self damage is above Max Self Damage
+     */
     float calculatePossibleDamage(LivingEntity self, List<LivingEntity> targets, Vec3 crystalPosition);
+
+    /** Same as {@link #calculatePossibleDamage(LivingEntity, List, Vec3)} with obsidian at {@code overridePos} */
     float calculatePossibleDamage(LivingEntity self, List<LivingEntity> targets, Vec3 crystalPosition, BlockPos overridePos);
+
+    /**
+     * Upper bound of {@link #calculatePossibleDamage} without ray casts: total of {@link #calculateMaxEndCrystalDamage}
+     * for targets, 0 when even that is below Min Target Damage. Self damage is not checked.
+     */
+    float calculateMaxPossibleDamage(List<LivingEntity> targets, Vec3 crystalPosition);
+
+    /** Same as {@link #calculateMaxPossibleDamage(List, Vec3)} with obsidian at {@code overridePos} */
+    float calculateMaxPossibleDamage(List<LivingEntity> targets, Vec3 crystalPosition, BlockPos overridePos);
 }

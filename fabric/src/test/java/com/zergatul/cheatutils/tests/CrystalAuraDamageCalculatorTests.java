@@ -138,4 +138,28 @@ public class CrystalAuraDamageCalculatorTests {
         Assertions.assertEquals(10.647066f, dmg1);
         Assertions.assertEquals(10.647066f, dmg2);
     }
+
+    /** Same distance as {@link #zeroHitsTest1()}, dirt covers player from one crystal */
+    @Test
+    public void maxDamageIgnoresCover() {
+        MockLevel level = MockLevel.create();
+        level.platform(-64, -50, -50, 50, 50, Blocks.BEDROCK);
+        level.block(20, -63, 20, Blocks.DIRT);
+
+        MockPlayer player = new MockPlayer(level, "Tester");
+        player.setPos(19.5, -63, 20.5);
+        level.addFreshEntity(player);
+
+        CrystalAuraConfig config = CrystalAuraConfig.defaults();
+        Vec3 covered = new Vec3(22.5, -63, 20.5);
+        Vec3 open = new Vec3(19.5, -63, 23.5);
+
+        for (CrystalAuraDamageCalculator calculator : new CrystalAuraDamageCalculator[] { new VanillaCrystalAuraDamageCalculator(), new FastCrystalAuraDamageCalculator() }) {
+            calculator.begin(level, config, player.getEyePosition(), 4);
+            Assertions.assertEquals(1.5f, calculator.calculateEndCrystalDamage(covered, player));
+            Assertions.assertEquals(84.1875f, calculator.calculateMaxEndCrystalDamage(covered, player));
+            Assertions.assertEquals(84.1875f, calculator.calculateEndCrystalDamage(open, player));
+            Assertions.assertEquals(84.1875f, calculator.calculateMaxEndCrystalDamage(open, player));
+        }
+    }
 }

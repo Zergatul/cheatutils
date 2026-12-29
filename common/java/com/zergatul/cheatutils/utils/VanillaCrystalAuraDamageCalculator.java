@@ -38,7 +38,8 @@ public class VanillaCrystalAuraDamageCalculator extends AbstractCrystalAuraDamag
     }
 
     @Override
-    protected float getSeenPercent(Vec3 center, AABB bb, LivingEntity entity) {
+    protected float getSeenPercent(Vec3 center, AABB bb, LivingEntity entity, double coveredBelowY) {
+        // reference implementation for tests, casts all rays
         double xs = 1.0 / ((bb.maxX - bb.minX) * 2.0 + 1.0);
         double ys = 1.0 / ((bb.maxY - bb.minY) * 2.0 + 1.0);
         double zs = 1.0 / ((bb.maxZ - bb.minZ) * 2.0 + 1.0);
