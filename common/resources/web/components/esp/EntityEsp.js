@@ -165,11 +165,14 @@ export function createComponent(template) {
             };
 
             const saveCode = () => {
+                const config = selectedConfig.value;
+                const newCode = code.value;
                 http.post('/api/entity-esp-code', {
-                    type: selectedConfig.value.type,
-                    code: code.value
+                    type: config.type,
+                    code: newCode
                 }).then(response => {
                     if (response.ok) {
+                        config.code = newCode;
                         alert('Saved');
                     } else {
                         alert(formatCodeResponse(response));
