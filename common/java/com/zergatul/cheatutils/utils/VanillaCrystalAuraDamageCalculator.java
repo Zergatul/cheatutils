@@ -21,8 +21,8 @@ public class VanillaCrystalAuraDamageCalculator extends AbstractCrystalAuraDamag
     private BlockGetter blockGetter;
 
     @Override
-    public void begin(Level level, CrystalAuraConfig config, Vec3 center) {
-        super.begin(level, config, center);
+    public void begin(Level level, CrystalAuraConfig config, Vec3 center, double reach) {
+        super.begin(level, config, center, reach);
         blockGetter = level;
     }
 

@@ -77,7 +77,7 @@ export function createComponent(template) {
             }
         }
     };
-    components.add(args, 'SwitchCheckbox');
     components.add(args, 'ScriptEditor');
+    components.add(args, 'InteractionEditor');
     return args;
 }

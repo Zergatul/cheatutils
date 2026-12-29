@@ -149,7 +149,7 @@ public class MockLevel extends Level {
 
     @Override
     public Collection<EnderDragonPart> dragonParts() {
-        throw new UnsupportedOperationException();
+        return List.of();
     }
 
     @Override

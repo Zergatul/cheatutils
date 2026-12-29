@@ -17,12 +17,16 @@
         <script-editor v-model="code" :type="'VILLAGER_ROLLER'" v-show="isScriptMode()"></script-editor>
 
         <div v-show="isSettingsMode()">
-            <switch-checkbox v-model="config.autoRotate" @change="update()">
-                Auto Rotate
-            </switch-checkbox>
-            <div class="section-description">
-                Some anti-cheats prevent you from placing blocks, interacting with entities if your character doesn't look in the proper direction.
-            </div>
+            <fieldset>
+                <legend>
+                    Interaction Settings
+                </legend>
+                <div class="section-description" style="padding-bottom: 0.5em;">
+                    Used for placing and breaking lectern, and for opening villager trades.
+                    Lectern is broken with the best tool, selected with Auto Tool settings, even if Auto Tool is disabled.
+                </div>
+                <interaction-editor v-model="config.interaction" :actions="['use-item', 'break-block', 'interact-entity']" @change="update()"></interaction-editor>
+            </fieldset>
         </div>
 
         <ul class="refs" v-show="isRefsMode()">

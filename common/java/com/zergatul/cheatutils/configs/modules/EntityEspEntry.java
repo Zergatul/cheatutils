@@ -227,7 +227,7 @@ public record EntityEspEntry(
         return Builder.from(this).scriptEnabled(scriptEnabled).build();
     }
 
-    public EntityEspEntry withCode(String code) {
+    public EntityEspEntry withCode(@Nullable String code) {
         return Builder.from(this).code(code).build();
     }
 
@@ -314,7 +314,7 @@ public record EntityEspEntry(
         private boolean showEquippedItems;
         private boolean showOwner;
         private boolean scriptEnabled;
-        private String code;
+        private @Nullable String code;
 
         private Builder() {}
 
@@ -467,7 +467,7 @@ public record EntityEspEntry(
             return this;
         }
 
-        public Builder code(String code) {
+        public Builder code(@Nullable String code) {
             this.code = code;
             return this;
         }

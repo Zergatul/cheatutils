@@ -3,56 +3,52 @@ package com.zergatul.cheatutils.configs.modules;
 import com.zergatul.cheatutils.collections.ImmutableList;
 import com.zergatul.cheatutils.configs.ImmutableConfig;
 import com.zergatul.cheatutils.configs.ToggleableConfig;
+import com.zergatul.cheatutils.configs.utility.InteractionConfig;
 import com.zergatul.cheatutils.utils.MathUtils;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 
 import java.util.Objects;
 
+/**
+ * @param place Placing crystals and support obsidian
+ * @param attack Breaking crystals
+ * @param breakDelay Ticks between crystal attacks, 0 and 1 both mean every tick
+ */
 public record CrystalAuraConfig(
         boolean enabled,
         double minTargetDamage,
         double maxSelfDamage,
-        String hotbarSwitchMode,
         boolean pauseOnItemUse,
         boolean pauseOnMining,
         ImmutableList<EntityType<?>> targets,
-        boolean autoRotate,
         boolean autoPlace,
-        double placeRange,
-        int placeDelay,
+        InteractionConfig place,
         boolean autoPlaceSupport,
-        boolean airPlace,
-        int placeSupportDelay,
         boolean autoBreak,
-        double breakRange,
+        InteractionConfig attack,
         int breakDelay,
         boolean fastBreak,
         int crystalAge
 ) implements ImmutableConfig, ToggleableConfig<CrystalAuraConfig> {
 
-    public static final String HOTBAR_SWITCH_NORMAL = "NORMAL";
-    public static final String HOTBAR_SWITCH_SILENT = "SILENT";
-
     public CrystalAuraConfig {
         minTargetDamage = MathUtils.clamp(minTargetDamage, 0, 100);
         maxSelfDamage = MathUtils.clamp(maxSelfDamage, 0, 100);
-        if (!HOTBAR_SWITCH_NORMAL.equals(hotbarSwitchMode) && !HOTBAR_SWITCH_SILENT.equals(hotbarSwitchMode)) {
-            hotbarSwitchMode = HOTBAR_SWITCH_SILENT;
-        }
 
         if (targets == null) {
             targets = ImmutableList.empty();
         }
         targets = targets.removeAll(Objects::isNull);
 
-        placeDelay = MathUtils.clamp(placeDelay, 0, 20);
-        placeRange = MathUtils.clamp(placeRange, 0, 10);
-
-        placeSupportDelay = MathUtils.clamp(placeSupportDelay, 0, 20);
+        if (place == null) {
+            place = InteractionConfig.defaults();
+        }
+        if (attack == null) {
+            attack = InteractionConfig.defaults();
+        }
 
         breakDelay = MathUtils.clamp(breakDelay, 0, 20);
-        breakRange = MathUtils.clamp(breakRange, 0, 10);
         crystalAge = MathUtils.clamp(crystalAge, 0, 20);
     }
 
@@ -61,19 +57,14 @@ public record CrystalAuraConfig(
                 .enabled(false)
                 .minTargetDamage(6)
                 .maxSelfDamage(6)
-                .hotbarSwitchMode(HOTBAR_SWITCH_SILENT)
                 .pauseOnItemUse(true)
                 .pauseOnMining(true)
                 .targets(ImmutableList.from(EntityTypes.PLAYER))
-                .autoRotate(false)
                 .autoPlace(true)
-                .placeRange(4.5)
-                .placeDelay(1)
+                .place(InteractionConfig.defaults())
                 .autoPlaceSupport(true)
-                .airPlace(false)
-                .placeSupportDelay(1)
                 .autoBreak(true)
-                .breakRange(4.5)
+                .attack(InteractionConfig.defaults())
                 .breakDelay(1)
                 .fastBreak(true)
                 .crystalAge(0)
@@ -94,10 +85,6 @@ public record CrystalAuraConfig(
         return Builder.from(this).maxSelfDamage(maxSelfDamage).build();
     }
 
-    public CrystalAuraConfig withHotbarSwitchMode(String hotbarSwitchMode) {
-        return Builder.from(this).hotbarSwitchMode(hotbarSwitchMode).build();
-    }
-
     public CrystalAuraConfig withPauseOnItemUse(boolean pauseOnItemUse) {
         return Builder.from(this).pauseOnItemUse(pauseOnItemUse).build();
     }
@@ -110,40 +97,24 @@ public record CrystalAuraConfig(
         return Builder.from(this).targets(targets).build();
     }
 
-    public CrystalAuraConfig withAutoRotate(boolean autoRotate) {
-        return Builder.from(this).autoRotate(autoRotate).build();
-    }
-
     public CrystalAuraConfig withAutoPlace(boolean autoPlace) {
         return Builder.from(this).autoPlace(autoPlace).build();
     }
 
-    public CrystalAuraConfig withPlaceRange(double placeRange) {
-        return Builder.from(this).placeRange(placeRange).build();
-    }
-
-    public CrystalAuraConfig withPlaceDelay(int placeDelay) {
-        return Builder.from(this).placeDelay(placeDelay).build();
+    public CrystalAuraConfig withPlace(InteractionConfig place) {
+        return Builder.from(this).place(place).build();
     }
 
     public CrystalAuraConfig withAutoPlaceSupport(boolean autoPlaceSupport) {
         return Builder.from(this).autoPlaceSupport(autoPlaceSupport).build();
     }
 
-    public CrystalAuraConfig withAirPlace(boolean airPlace) {
-        return Builder.from(this).airPlace(airPlace).build();
-    }
-
-    public CrystalAuraConfig withPlaceSupportDelay(int placeSupportDelay) {
-        return Builder.from(this).placeSupportDelay(placeSupportDelay).build();
-    }
-
     public CrystalAuraConfig withAutoBreak(boolean autoBreak) {
         return Builder.from(this).autoBreak(autoBreak).build();
     }
 
-    public CrystalAuraConfig withBreakRange(double breakRange) {
-        return Builder.from(this).breakRange(breakRange).build();
+    public CrystalAuraConfig withAttack(InteractionConfig attack) {
+        return Builder.from(this).attack(attack).build();
     }
 
     public CrystalAuraConfig withBreakDelay(int breakDelay) {
@@ -163,19 +134,14 @@ public record CrystalAuraConfig(
         private boolean enabled;
         private double minTargetDamage;
         private double maxSelfDamage;
-        private String hotbarSwitchMode;
         private boolean pauseOnItemUse;
         private boolean pauseOnMining;
         private ImmutableList<EntityType<?>> targets;
-        private boolean autoRotate;
         private boolean autoPlace;
-        private double placeRange;
-        private int placeDelay;
+        private InteractionConfig place;
         private boolean autoPlaceSupport;
-        private boolean airPlace;
-        private int placeSupportDelay;
         private boolean autoBreak;
-        private double breakRange;
+        private InteractionConfig attack;
         private int breakDelay;
         private boolean fastBreak;
         private int crystalAge;
@@ -187,19 +153,14 @@ public record CrystalAuraConfig(
                     .enabled(config.enabled)
                     .minTargetDamage(config.minTargetDamage)
                     .maxSelfDamage(config.maxSelfDamage)
-                    .hotbarSwitchMode(config.hotbarSwitchMode)
                     .pauseOnItemUse(config.pauseOnItemUse)
                     .pauseOnMining(config.pauseOnMining)
                     .targets(config.targets)
-                    .autoRotate(config.autoRotate)
                     .autoPlace(config.autoPlace)
-                    .placeRange(config.placeRange)
-                    .placeDelay(config.placeDelay)
+                    .place(config.place)
                     .autoPlaceSupport(config.autoPlaceSupport)
-                    .airPlace(config.airPlace)
-                    .placeSupportDelay(config.placeSupportDelay)
                     .autoBreak(config.autoBreak)
-                    .breakRange(config.breakRange)
+                    .attack(config.attack)
                     .breakDelay(config.breakDelay)
                     .fastBreak(config.fastBreak)
                     .crystalAge(config.crystalAge);
@@ -220,11 +181,6 @@ public record CrystalAuraConfig(
             return this;
         }
 
-        public Builder hotbarSwitchMode(String hotbarSwitchMode) {
-            this.hotbarSwitchMode = hotbarSwitchMode;
-            return this;
-        }
-
         public Builder pauseOnItemUse(boolean pauseOnItemUse) {
             this.pauseOnItemUse = pauseOnItemUse;
             return this;
@@ -240,23 +196,13 @@ public record CrystalAuraConfig(
             return this;
         }
 
-        public Builder autoRotate(boolean autoRotate) {
-            this.autoRotate = autoRotate;
-            return this;
-        }
-
         public Builder autoPlace(boolean autoPlace) {
             this.autoPlace = autoPlace;
             return this;
         }
 
-        public Builder placeRange(double placeRange) {
-            this.placeRange = placeRange;
-            return this;
-        }
-
-        public Builder placeDelay(int placeDelay) {
-            this.placeDelay = placeDelay;
+        public Builder place(InteractionConfig place) {
+            this.place = place;
             return this;
         }
 
@@ -265,23 +211,13 @@ public record CrystalAuraConfig(
             return this;
         }
 
-        public Builder airPlace(boolean airPlace) {
-            this.airPlace = airPlace;
-            return this;
-        }
-
-        public Builder placeSupportDelay(int placeSupportDelay) {
-            this.placeSupportDelay = placeSupportDelay;
-            return this;
-        }
-
         public Builder autoBreak(boolean autoBreak) {
             this.autoBreak = autoBreak;
             return this;
         }
 
-        public Builder breakRange(double breakRange) {
-            this.breakRange = breakRange;
+        public Builder attack(InteractionConfig attack) {
+            this.attack = attack;
             return this;
         }
 
@@ -301,7 +237,7 @@ public record CrystalAuraConfig(
         }
 
         public CrystalAuraConfig build() {
-            return new CrystalAuraConfig(enabled, minTargetDamage, maxSelfDamage, hotbarSwitchMode, pauseOnItemUse, pauseOnMining, targets, autoRotate, autoPlace, placeRange, placeDelay, autoPlaceSupport, airPlace, placeSupportDelay, autoBreak, breakRange, breakDelay, fastBreak, crystalAge);
+            return new CrystalAuraConfig(enabled, minTargetDamage, maxSelfDamage, pauseOnItemUse, pauseOnMining, targets, autoPlace, place, autoPlaceSupport, autoBreak, attack, breakDelay, fastBreak, crystalAge);
         }
     }
 

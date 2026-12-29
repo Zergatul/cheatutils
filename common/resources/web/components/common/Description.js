@@ -1,7 +1,7 @@
 import * as FallbackLoader from '/fallback-loader.js'
 import { withCss } from '/components/Loader.js'
 
-const { ref, computed } = await FallbackLoader.vue();
+const { ref, computed, Comment } = await FallbackLoader.vue();
 
 export function createComponent(template) {
     const args = {
@@ -11,9 +11,11 @@ export function createComponent(template) {
             const x = ref(0);
             const y = ref(0);
 
-            const hasAdditional = computed(() => {
-                return !!slots.additional && slots.additional().length > 0;
-            });
+            // function instead of computed, slot content depends on parent state and is re-evaluated on every render
+            const hasAdditional = () => {
+                // lines hidden with v-if render as comments, slot with only such lines is empty
+                return !!slots.additional && slots.additional().some(node => node.type !== Comment);
+            };
 
             const tooltipStyle = computed(() => {
                 return {
@@ -34,7 +36,7 @@ export function createComponent(template) {
             };
 
             const show = event => {
-                if (!hasAdditional.value) {
+                if (!hasAdditional()) {
                     return;
                 }
 

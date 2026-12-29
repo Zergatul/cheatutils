@@ -1,10 +1,12 @@
 package com.zergatul.cheatutils.features;
 
+import com.zergatul.cheatutils.calculators.AttackTracker;
 import com.zergatul.cheatutils.features.web.*;
 
 public class Features {
 
     public static void register() {
+        register(AttackTracker.INSTANCE);
         register(CommitsWebApi.INSTANCE);
         register(GeneralInformationWebApi.INSTANCE);
         register(FontsWebApi.INSTANCE);

@@ -35,7 +35,7 @@ object ImmutableConfigGenerator {
         val interfaces = source.substring(componentsEnd.range.last + 1).substringBefore("{")
         val withUpdateOptions = Regex("""\bImmutableConfigWithUpdateOptions\s*<""").containsMatchIn(interfaces)
         if (withUpdateOptions) {
-            require(components.any { it.name == "code" && it.type == "String" }) {
+            require(components.any { it.name == "code" && (it.type == "String" || it.type == "@Nullable String") }) {
                 "ImmutableConfigWithUpdateOptions requires a String code component"
             }
         }

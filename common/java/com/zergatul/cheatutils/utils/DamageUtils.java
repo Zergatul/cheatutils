@@ -21,6 +21,7 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 public class DamageUtils {
 
+    /** Explosion power, vanilla calls it radius; entities take damage up to twice this distance */
     public static final float END_CRYSTAL_EXPLOSION_RADIUS = 6.0F;
 
     private static final int NUM_ARMOR_ITEMS = 4; // from CombatRules

@@ -24,9 +24,9 @@ public class FastCrystalAuraDamageCalculator extends AbstractCrystalAuraDamageCa
     private LevelSlice levelSlice;
 
     @Override
-    public void begin(Level level, CrystalAuraConfig config, Vec3 center) {
-        super.begin(level, config, center);
-        this.levelSliceRadius = getLevelSliceRadius(config);
+    public void begin(Level level, CrystalAuraConfig config, Vec3 center, double reach) {
+        super.begin(level, config, center, reach);
+        this.levelSliceRadius = getLevelSliceRadius(reach);
         this.levelSliceCenter = center;
         this.levelSlice = null;
     }

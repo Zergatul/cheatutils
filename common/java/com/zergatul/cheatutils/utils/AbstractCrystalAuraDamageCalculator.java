@@ -23,7 +23,7 @@ public abstract class AbstractCrystalAuraDamageCalculator implements CrystalAura
     private double maxSelfDamage;
 
     @Override
-    public void begin(Level level, CrystalAuraConfig config, Vec3 center) {
+    public void begin(Level level, CrystalAuraConfig config, Vec3 center, double reach) {
         this.level = level;
         this.difficulty = level.getDifficulty();
         this.damageSource = level.damageSources().explosion(null);
@@ -87,7 +87,7 @@ public abstract class AbstractCrystalAuraDamageCalculator implements CrystalAura
 
     protected abstract void popBlockStateOverride();
 
-    protected static int getLevelSliceRadius(CrystalAuraConfig config) {
-        return (int) Math.ceil(Math.max(config.placeRange(), config.breakRange()) + DamageUtils.END_CRYSTAL_EXPLOSION_RADIUS) + 1;
+    protected static int getLevelSliceRadius(double reach) {
+        return (int) Math.ceil(reach + TARGET_SEARCH_MARGIN) + 1;
     }
 }

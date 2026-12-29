@@ -2,6 +2,7 @@ package com.zergatul.cheatutils.mixins.common;
 
 import com.mojang.authlib.GameProfile;
 import com.zergatul.cheatutils.common.Events;
+import com.zergatul.cheatutils.controllers.FakeRotation;
 import com.zergatul.cheatutils.configs.modules.MovementHackConfig;
 import com.zergatul.cheatutils.configs.modules.PrivacyConfig;
 import com.zergatul.cheatutils.configs.modules.ReachConfig;
@@ -98,6 +99,21 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer {
     @ModifyConstant(method = "aiStep()V", constant = @Constant(floatValue = 3.0f))
     private float onModifyFlyingHorizontalMultiplier(float value) {
         return ElytraFly.INSTANCE.onModifyFlyingHorizontalMultiplier(value);
+    }
+
+    // Vanilla 26.2 skips interpolation for the local player. Only interpolate visible automated turns.
+    @Inject(method = "getViewXRot", at = @At("HEAD"), cancellable = true)
+    private void onViewXRot(float partialTick, CallbackInfoReturnable<Float> info) {
+        if (FakeRotation.INSTANCE.shouldInterpolateView()) {
+            info.setReturnValue(getXRot(partialTick));
+        }
+    }
+
+    @Inject(method = "getViewYRot", at = @At("HEAD"), cancellable = true)
+    private void onViewYRot(float partialTick, CallbackInfoReturnable<Float> info) {
+        if (FakeRotation.INSTANCE.shouldInterpolateView()) {
+            info.setReturnValue(getYRot(partialTick));
+        }
     }
 
     @Override

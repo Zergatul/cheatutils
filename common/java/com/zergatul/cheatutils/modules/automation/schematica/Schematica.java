@@ -1,14 +1,15 @@
 package com.zergatul.cheatutils.modules.automation.schematica;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.zergatul.cheatutils.blocks.BlockPlacePlan;
-import com.zergatul.cheatutils.blocks.BlockPlacer;
+import com.zergatul.cheatutils.blocks.itemuse.ItemUseRequest;
+import com.zergatul.cheatutils.calculators.ItemUseCalculator;
 import com.zergatul.cheatutils.common.Events;
 import com.zergatul.cheatutils.concurrent.ClientTickEndExecutor;
 import com.zergatul.cheatutils.configs.SettingHandle;
 import com.zergatul.cheatutils.configs.Settings;
 import com.zergatul.cheatutils.configs.modules.SchematicaConfig;
 import com.zergatul.cheatutils.configs.modules.SchematicaWorldSlice;
+import com.zergatul.cheatutils.configs.utility.InteractionConfig;
 import com.zergatul.cheatutils.controllers.BlockEventsProcessor;
 import com.zergatul.cheatutils.modules.Module;
 import com.zergatul.cheatutils.modules.automation.schematica.formats.LitematicaOutputFile;
@@ -28,11 +29,12 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientChunkCache;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
-import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -40,6 +42,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.Strategy;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 import java.awt.*;
 import java.util.*;
@@ -59,13 +62,11 @@ public class Schematica implements Module {
     private final SettingHandle<SchematicaConfig> settings = Settings.get(SchematicaConfig.class);
     private final Minecraft mc = Minecraft.getInstance();
     private final List<Entry> entries = new ArrayList<>();
-    private final SlotSelector slotSelector = new SlotSelector();
     private volatile Long2ObjectMap<SectionInfo> lookup = new Long2ObjectOpenHashMap<>();
-    private double actionTickCounter;
-    private CompletableFuture<Void> applyFuture;
+    private CachedCalculator cachedCalculator;
 
     private Schematica() {
-        Events.RawChunkUnloaded.add(this::onChunkLoaded);
+        Events.RawChunkLoaded.add(this::onChunkLoaded);
         Events.RawBlockUpdated.add(this::onBlockUpdated);
         Events.AfterPlayerAiStep.add(this::onAfterPlayerAiStep);
         Events.AfterRenderWorld.add(this::onRender);
@@ -441,74 +442,42 @@ public class Schematica implements Module {
             return;
         }
 
-        if (mc.level == null || mc.player == null) {
+        if (mc.level == null || mc.player == null || mc.gameMode == null) {
             resetState();
             return;
         }
 
-        actionTickCounter += 1 / config.placementRate();
-        if (applyFuture != null) {
-            if (applyFuture.isDone()) {
-                applyFuture = null;
-            } else {
-                // block action is in progress
-                if (actionTickCounter > 1) {
-                    // don't accumulate too much while action is in progress
-                    actionTickCounter = 1;
-                }
-                return;
-            }
+        getCalculator(config.place()).tick(true);
+    }
+
+    // calculator is reused between ticks, so it can keep working on the same position
+    private ItemUseCalculator getCalculator(InteractionConfig config) {
+        assert mc.level != null;
+        assert mc.gameMode != null;
+        assert mc.player != null;
+
+        CachedCalculator cached = cachedCalculator;
+        if (cached != null && cached.level() == mc.level && cached.gameMode() == mc.gameMode && cached.player() == mc.player && cached.config().equals(config)) {
+            return cached.calculator();
         }
 
-        if (actionTickCounter >= 1) {
-            actionTickCounter -= 1;
+        ItemUseCalculator calculator = ItemUseCalculator.create(mc.level, mc.gameMode, mc.player, this::getPlaceRequest, config);
+        cachedCalculator = new CachedCalculator(mc.level, mc.gameMode, mc.player, config, calculator);
+        return calculator;
+    }
 
-            Vec3 eyePos = mc.player.getEyePosition();
-            ItemStack itemInHand = mc.player.getMainHandItem();
-
-            Block blockInHand;
-            if (itemInHand.getItem() instanceof BlockItem blockItem) {
-                blockInHand = blockItem.getBlock();
-            } else {
-                blockInHand = null;
+    private @Nullable ItemUseRequest getPlaceRequest(BlockPos pos) {
+        for (Entry entry : entries) {
+            BlockState state = entry.getBlockState(pos.getX(), pos.getY(), pos.getZ());
+            if (state.isAir()) {
+                continue;
             }
 
-            BlockPlacePlan plan = null;
-            BlockState state = null;
-            for (BlockPos pos : NearbyBlockEnumerator.getPositions(eyePos, config.maxRange())) {
-                for (Entry entry : entries) {
-                    state = entry.getBlockState(pos.getX(), pos.getY(), pos.getZ());
-                    if (state.isAir()) {
-                        continue;
-                    }
-
-                    plan = BlockPlacer.createPlan(state, pos, BlockPlacer.guessMethod(state), config);
-                    if (plan != null) {
-                        break;
-                    }
-                }
-
-                if (plan != null) {
-                    break;
-                }
-            }
-
-            if (plan == null) {
-                actionTickCounter = 0;
-                return;
-            }
-
-            int slot = slotSelector.selectBlock(config, state.getBlock());
-            if (slot >= 0) {
-                mc.player.getInventory().setSelectedSlot(slot);
-                blockInHand = state.getBlock();
-            }
-            if (blockInHand == state.getBlock()) {
-                applyFuture = plan.apply();
-            } else {
-                actionTickCounter = 0;
-            }
+            // planner rejects positions which are not replaceable, so correct blocks are skipped there
+            return ItemUseRequest.PlaceBlock.of(state);
         }
+
+        return null;
     }
 
     private void onRender(RenderWorldLastEvent event) {
@@ -648,9 +617,16 @@ public class Schematica implements Module {
     }
 
     private void resetState() {
-        actionTickCounter = 0;
-        applyFuture = null;
+        // calculator holds references to level and player
+        cachedCalculator = null;
     }
+
+    private record CachedCalculator(
+            Level level,
+            MultiPlayerGameMode gameMode,
+            LocalPlayer player,
+            InteractionConfig config,
+            ItemUseCalculator calculator) {}
 
     private static class Entry {
 
@@ -771,7 +747,13 @@ public class Schematica implements Module {
         }
 
         public void onBlockUpdated(BlockUpdateEvent event) {
-            long chunkIndex = blockToChunkIndex(event.pos().getX(), event.pos().getZ());
+            // sections cover whole 16x16x16 area, but only positions inside schematic bounds should be tracked
+            BlockPos pos = event.pos();
+            if (pos.getX() < x1 || pos.getX() >= x2 || pos.getY() < y1 || pos.getY() >= y2 || pos.getZ() < z1 || pos.getZ() >= z2) {
+                return;
+            }
+
+            long chunkIndex = blockToChunkIndex(pos.getX(), pos.getZ());
             Chunk chunk = chunks.get(chunkIndex);
             if (chunk != null) {
                 chunk.onBlockUpdated(event);
